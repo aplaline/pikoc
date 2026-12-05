@@ -1,0 +1,11 @@
+// expect: 1 none q 0 2 -1
+// `as` gives a value with no type of its own the type it names, as in TypeScript: an empty array,
+// `null`, an object literal.
+struct P { x: int; y: int }
+const a = [] as int[]
+a.push(4)
+const n = null as string?
+const s = [] as string[]
+const m = {} as Map<string, int>
+const p = { x: 1, y: 2 } as P
+println(`${a.length} ${n ?? "none"} ${s.concat(["q"]).join(",")} ${m.size} ${p.y} ${([] as int[]).indexOf(3)}`)

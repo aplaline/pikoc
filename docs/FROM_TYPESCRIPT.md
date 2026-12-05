@@ -26,6 +26,7 @@ These have JavaScript's semantics, so ported code keeps its meaning:
 - `fn.call`, `fn.apply` and `fn.bind`; `addEventListener(type, f, { once, signal })`;
   `const { promise, resolve } = Promise.withResolvers()`.
 - `===`/`!==`, `var`, `undefined`, `for (k in o)`, `export default` and `import x from`.
+- `[] as string[]`, `null as T?` and `{} as R` give a value its type, as an annotation does.
 - Property access on records: `rec.name` reads a `Map<string, V>`'s entry, so `m.groups?.year`
   works.
 

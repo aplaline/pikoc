@@ -1,0 +1,5 @@
+// expect: 7 7 3 2
+// A negated literal picks the literal's own overload however deeply it's negated: `-(-7)` is an
+// `int`, so `Math.abs` and `Math.max` aren't ambiguous between `int` and `number`.
+const a = 3
+println(`${Math.abs(-(-7))} ${Math.abs(-(7))} ${Math.abs(-(-a))} ${Math.max(-(-1), 2)}`)

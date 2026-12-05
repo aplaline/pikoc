@@ -12,8 +12,11 @@ use std::time::{Duration, SystemTime};
 
 /// Entries unused this long go whatever the cache's size.
 const MAX_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
-/// Entries used this recently always stay.
+/// Entries used this recently stay (the `KEEP_RECENT_COUNT` most recent of them).
 const KEEP_RECENT: Duration = Duration::from_secs(10 * 60);
+/// At most this many recent entries are kept over the limit: a loop running many programs (a
+/// fuzzer, a watch loop) would otherwise grow the cache without bound (#442).
+const KEEP_RECENT_COUNT: usize = 32;
 /// A scan at most this often (the `.pruned` marker in the cache).
 const SCAN_EVERY: Duration = Duration::from_secs(60);
 /// The default size limit, in MiB.
@@ -71,7 +74,8 @@ fn size_of(dir: &Path) -> u64 {
 }
 
 /// Removes `cache`'s entries unused for `MAX_AGE`, then the least recently used ones until the
-/// rest fit in `limit` bytes, keeping those used in the last `KEEP_RECENT`.
+/// rest fit in `limit` bytes, keeping those used in the last `KEEP_RECENT` (at most
+/// `KEEP_RECENT_COUNT` of them, the most recently used).
 pub fn prune(cache: &Path, now: SystemTime, limit: u64) {
     let Ok(entries) = std::fs::read_dir(cache) else {
         return;
@@ -97,8 +101,10 @@ pub fn prune(cache: &Path, now: SystemTime, limit: u64) {
     }
     let mut total: u64 = kept.iter().map(|k| k.1).sum();
     kept.sort_by_key(|k| std::cmp::Reverse(k.0));
-    for (used, size, p) in kept {
-        if total <= limit || used < KEEP_RECENT {
+    let n = kept.len();
+    for (i, (used, size, p)) in kept.into_iter().enumerate() {
+        let newest = n - i <= KEEP_RECENT_COUNT;
+        if total <= limit || (used < KEEP_RECENT && newest) {
             break;
         }
         if std::fs::remove_dir_all(&p).is_ok() {
@@ -147,6 +153,28 @@ mod tests {
         prune(&cache, now, 0);
         assert!(!left("000000000000000c"));
         assert!(left("000000000000000d") && left("000000000000000e"));
+        let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn keeps_only_the_newest_recent_entries_over_the_limit() {
+        let cache =
+            std::env::temp_dir().join(format!("pikoc-run-cache-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        std::fs::create_dir_all(&cache).unwrap();
+        let now = SystemTime::now();
+        // 40 entries all used in the last minute (#442): only the newest `KEEP_RECENT_COUNT` stay.
+        for i in 0..40u64 {
+            entry(&cache, &format!("{i:016x}"), 100, now, 60 - i);
+        }
+        prune(&cache, now, 0);
+        let left: Vec<u64> = (0..40)
+            .filter(|i| cache.join(format!("{i:016x}")).exists())
+            .collect();
+        assert_eq!(
+            left,
+            (40 - KEEP_RECENT_COUNT as u64..40).collect::<Vec<_>>()
+        );
         let _ = std::fs::remove_dir_all(&cache);
     }
 

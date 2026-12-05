@@ -14,7 +14,9 @@ is a `{ z: f64 }` when `point` is a `{ x, y, z }` (#53).
 
 `var` is accepted as `let` (#390), without JavaScript's function scoping or hoisting: every binding is block-scoped. Using a binding before its
 declaration is a compile error. Top-level function and type declarations are an exception: they
-can be referenced from anywhere in the module.
+can be referenced from anywhere in the module. So a function can be called before a top-level
+binding it uses has been declared; using the binding then panics ("`x` used before its
+declaration ran"), as JavaScript throws a `ReferenceError` (#439).
 
 ## 4.2 Top-level code
 A program's root module runs top to bottom. Top-level statements in imported modules run once,

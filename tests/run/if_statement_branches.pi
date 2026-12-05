@@ -1,0 +1,52 @@
+// expect: 1
+// expect: 2
+// expect: 3
+// expect: 4
+// expect: size 4
+// expect: 5
+// An `if` used as a statement doesn't need its branches to agree, as in TypeScript: here one
+// branch ends in `Map.set` (a `Map`) and the other in `println` (`void`).
+const m = new Map<string, int>()
+const xs: int[] = []
+let flag = true
+for (let i = 0; i < 2; i++) {
+  if (flag) {
+    m.set(`a${i}`, i)
+  } else {
+    println(i)
+  }
+}
+let k = 0
+while (k < 3) {
+  k++
+  if (k == 1) {
+    println(k)
+  } else if (k == 2) {
+    xs.push(k)
+  } else {
+    m.set("w", k)
+  }
+}
+println(xs[0])
+function note(n: int): void {
+  if (n > 2) {
+    if (n > 3) m.set("big", n) else println(n)
+  } else {
+    xs.push(n)
+  }
+}
+note(3)
+note(4)
+const f = (n: int): void => {
+  if (n > 0) m.set("f", n) else println(n)
+}
+f(1)
+try {
+  if (flag) m.set("t", 1) else println(0)
+} catch (e) {
+  println(e)
+}
+if (m.has("big")) println(4) else xs.push(0)
+println(`size ${m.size - 2}`)
+flag = false
+if (flag) m.set("x", 0) else println(5)

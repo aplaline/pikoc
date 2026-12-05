@@ -71,6 +71,7 @@ pub fn lower(
         inline_entry: false,
         synths: Vec::new(),
         synth_globals: Vec::new(),
+        early_globals: early_globals(program),
         unknown_tags: Vec::new(),
         export_items: Vec::new(),
     };
@@ -1261,7 +1262,10 @@ struct Cx<'a> {
     /// Globals the lowering adds (after the program's): a key, the name and the type. The
     /// cached `TypeInfo` descriptions (#56), per type, the type it's seen as and the asking
     /// file (which decides whether private members show).
-    synth_globals: Vec<((Ty, Ty, pikoc_diag::FileId), String, Ty)>,
+    synth_globals: Vec<(SynthGlobal, String, Ty)>,
+    /// Top-level bindings a function can use before their declarations have run (see
+    /// `early_globals`): each gets an "initialized" flag, checked where functions use it.
+    early_globals: HashSet<hir::GlobalId>,
     /// The types values of `unknown` were made from (#53), by tag (from 2: 0 is null, 1 a class
     /// object).
     unknown_tags: Vec<Ty>,
@@ -1649,13 +1653,25 @@ impl Cx<'_> {
     /// `null` until first asked for.
     fn info_cache(&mut self, seen: &Ty, of: &Ty, file: pikoc_diag::FileId) -> hir::GlobalId {
         let base = self.program.globals.len();
-        let key = (seen.clone(), of.clone(), file);
+        let key = SynthGlobal::TypeInfo(seen.clone(), of.clone(), file);
         if let Some(i) = self.synth_globals.iter().position(|(k, _, _)| *k == key) {
             return hir::GlobalId((base + i) as u32);
         }
         let ty = Ty::Nullable(Box::new(self.type_info_ty(seen)));
         let name = format!("__typeInfo{}", self.synth_globals.len());
         self.synth_globals.push((key, name, ty));
+        hir::GlobalId((base + self.synth_globals.len() - 1) as u32)
+    }
+
+    /// The `bool` global that says whether top-level binding `g`'s declaration has run.
+    fn inited_flag(&mut self, g: hir::GlobalId) -> hir::GlobalId {
+        let base = self.program.globals.len();
+        let key = SynthGlobal::Inited(g);
+        if let Some(i) = self.synth_globals.iter().position(|(k, _, _)| *k == key) {
+            return hir::GlobalId((base + i) as u32);
+        }
+        let name = format!("__inited_{}", self.program.global(g).name);
+        self.synth_globals.push((key, name, Ty::Bool));
         hir::GlobalId((base + self.synth_globals.len() - 1) as u32)
     }
 
@@ -3879,6 +3895,26 @@ impl FnBuilder<'_, '_> {
         }
     }
 
+    /// `v`'s place, for code that reads or writes it. A top-level binding that a function can
+    /// reach before the binding's declaration has run (`f(); let x = 0; function f() { x }`) is
+    /// checked first: using it then panics, as JavaScript throws a `ReferenceError`.
+    fn var_place(&mut self, v: Var, span: Span) -> Place {
+        if let Var::Global(g) = v
+            && !self.hir_fn.is_entry
+            && self.cx.early_globals.contains(&g)
+        {
+            let flag = self.cx.inited_flag(g);
+            let ok = Operand::Copy(Place::global(flag));
+            let name = self.cx.program.global(g).name.clone();
+            self.panic_unless(
+                ok,
+                &format!("`{name}` used before its declaration ran"),
+                span,
+            );
+        }
+        self.place(v)
+    }
+
     fn var_ty(&self, v: Var) -> Ty {
         match v {
             Var::Local(l) => self.cx.local_ty(self.fn_id, l),
@@ -3945,7 +3981,7 @@ impl FnBuilder<'_, '_> {
                 let t = self.ty(e);
                 self.narrowed_place(*v, &t, e.span)
             }
-            ExprKind::Var(v) => self.place(*v),
+            ExprKind::Var(v) => self.var_place(*v, e.span),
             ExprKind::Member { object, .. }
                 if matches!(self.ty_of(object), Ty::Struct(..) | Ty::Class(..))
                     && self.cx.types.fields.contains_key(&e.id) =>
@@ -4057,9 +4093,9 @@ impl FnBuilder<'_, '_> {
         Operand::Copy(p)
     }
 
-    fn target_place(&mut self, t: &hir::Target, checks: &mut Vec<Check>) -> Place {
+    fn target_place(&mut self, t: &hir::Target, checks: &mut Vec<Check>, span: Span) -> Place {
         match t {
-            hir::Target::Var(v) => self.place(*v),
+            hir::Target::Var(v) => self.var_place(*v, span),
             hir::Target::Field { id, object, .. } => {
                 let i = self.cx.types.fields[id];
                 self.place_deferred(object, checks).field(i)
@@ -4173,6 +4209,16 @@ impl FnBuilder<'_, '_> {
 
     fn block(&mut self, b: &hir::Block) -> Operand {
         let top = self.hir_fn.is_entry && std::ptr::eq(b, &self.hir_fn.body);
+        if top {
+            // Not yet declared (also keeps the flags from being folded to constants).
+            let mut early: Vec<hir::GlobalId> = self.cx.early_globals.iter().copied().collect();
+            early.sort_by_key(|g| g.0);
+            for g in early {
+                let flag = self.cx.inited_flag(g);
+                let f = Rvalue::Use(Operand::Const(Const::Bool(false)));
+                self.assign(Place::global(flag), f, self.hir_fn.name_span);
+            }
+        }
         for s in &b.stmts {
             if top && self.skipped(s) {
                 continue;
@@ -4198,6 +4244,13 @@ impl FnBuilder<'_, '_> {
                             let p = self.place(*var);
                             self.assign(p, Rvalue::Use(v), *span);
                         }
+                    }
+                    if let Var::Global(g) = var
+                        && self.cx.early_globals.contains(g)
+                    {
+                        let flag = self.cx.inited_flag(*g);
+                        let t = Rvalue::Use(Operand::Const(Const::Bool(true)));
+                        self.assign(Place::global(flag), t, *span);
                     }
                 }
                 Stmt::Expr(e) => {
@@ -4909,7 +4962,7 @@ impl FnBuilder<'_, '_> {
                 let to = self.mono(to);
                 self.rvalue_to_temp(Rvalue::BitCast(v, to), ty, e.span)
             }
-            ExprKind::Var(v) => Operand::Copy(self.place(*v)),
+            ExprKind::Var(v) => Operand::Copy(self.var_place(*v, e.span)),
             ExprKind::Tailcall(inner) => {
                 let ExprKind::Call { callee, args, .. } = &inner.kind else {
                     return Operand::Const(Const::Void);
@@ -5047,7 +5100,7 @@ impl FnBuilder<'_, '_> {
                 // `v += w` with `operator +`: `v = v + w`.
                 let m = self.cx.types.op_calls[&e.id];
                 let mut checks = Vec::new();
-                let place = self.target_place(target, &mut checks);
+                let place = self.target_place(target, &mut checks, e.span);
                 self.emit_checks(&checks);
                 let t = self.place_ty(&place);
                 let recv = self.receiver(&place, &t, e.span);
@@ -5167,7 +5220,7 @@ impl FnBuilder<'_, '_> {
             }
             ExprKind::Assign { op, target, value } => {
                 let mut checks = Vec::new();
-                let place = self.target_place(target, &mut checks);
+                let place = self.target_place(target, &mut checks, e.span);
                 let hook_place = place.clone();
                 let result = self.assign_to(e, op, value, place, checks);
                 self.place_hook("__triggerObject", &hook_place, e.span);
@@ -5221,7 +5274,7 @@ impl FnBuilder<'_, '_> {
                 prefix,
             } => {
                 let mut checks = Vec::new();
-                let place = self.target_place(target, &mut checks);
+                let place = self.target_place(target, &mut checks, e.span);
                 self.emit_checks(&checks);
                 let vt = self.place_ty(&place);
                 let Ty::Int(it) = vt else {
@@ -8894,7 +8947,7 @@ impl FnBuilder<'_, '_> {
     /// object narrowed to a subclass by `instanceof`) the same reference in a temporary of the
     /// subclass's type, so its fields are found in the subclass's layout (#102).
     fn narrowed_place(&mut self, v: Var, narrowed: &Ty, span: Span) -> Place {
-        let mut p = self.place(v);
+        let mut p = self.var_place(v, span);
         let mut declared = self.var_ty(v);
         // An `unknown` narrowed by `is` holds a value of the type: unboxed (#53's `match` way).
         if declared == Ty::Unknown && *narrowed != Ty::Unknown {
@@ -9762,7 +9815,7 @@ impl FnBuilder<'_, '_> {
             _ => unreachable!("a write"),
         };
         let mut checks = Vec::new();
-        let place = self.target_place(target, &mut checks);
+        let place = self.target_place(target, &mut checks, e.span);
         self.emit_checks(&checks);
         let cell_ty = self.place_ty(&place);
         let t = self.reactive_arg(&cell_ty).expect("a cell");
@@ -10947,4 +11000,119 @@ fn printable(t: &Ty) -> bool {
                 | Ty::Class(..)
         ),
     }
+}
+
+/// What a global the lowering adds is for.
+#[derive(Clone, PartialEq)]
+enum SynthGlobal {
+    /// The cached `TypeInfo` of a type seen as another from a file (#56).
+    TypeInfo(Ty, Ty, pikoc_diag::FileId),
+    /// Whether a top-level binding's declaration has run.
+    Inited(hir::GlobalId),
+}
+
+/// The top-level bindings a function might use before their declarations run: those declared
+/// after top-level code of the same file that can call functions (or in such code), and used by
+/// some function. Bindings declared before any such code need no check: an imported module's code
+/// runs before the importer's, so nothing else can reach them early.
+fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
+    fn block(b: &hir::Block, f: &mut dyn FnMut(&Expr)) {
+        for s in &b.stmts {
+            match s {
+                Stmt::Let { init: Some(i), .. } | Stmt::Expr(i) => f(i),
+                Stmt::Let { .. } => {}
+            }
+        }
+        if let Some(t) = &b.tail {
+            f(t);
+        }
+    }
+    fn used(e: &Expr, out: &mut HashSet<hir::GlobalId>) {
+        match &e.kind {
+            ExprKind::Var(Var::Global(g))
+            | ExprKind::Assign {
+                target: hir::Target::Var(Var::Global(g)),
+                ..
+            }
+            | ExprKind::IncDec {
+                target: hir::Target::Var(Var::Global(g)),
+                ..
+            } => {
+                out.insert(*g);
+            }
+            _ => {}
+        }
+        e.for_each_child(&mut |c| used(c, out));
+    }
+    /// Whether evaluating `e` can run a function (conservatively).
+    fn runs_code(e: &Expr) -> bool {
+        let here = !matches!(
+            e.kind,
+            ExprKind::Int(..)
+                | ExprKind::Float(..)
+                | ExprKind::Str(..)
+                | ExprKind::Bool(..)
+                | ExprKind::Null
+                | ExprKind::Var(..)
+                | ExprKind::Fn(..)
+                | ExprKind::FnAddr(..)
+                | ExprKind::Unary(..)
+                | ExprKind::Binary { .. }
+                | ExprKind::Assign { .. }
+                | ExprKind::IncDec { .. }
+                | ExprKind::Object { .. }
+                | ExprKind::Array(..)
+                | ExprKind::Template { .. }
+                | ExprKind::Closure(..)
+                | ExprKind::Range { .. }
+                | ExprKind::Variant { .. }
+                | ExprKind::TypeInfo { .. }
+                | ExprKind::TypeValue(..)
+                | ExprKind::ConstParam(..)
+                | ExprKind::Comptime { .. }
+                | ExprKind::As(..)
+                | ExprKind::Is { .. }
+                | ExprKind::TypeOf(..)
+                | ExprKind::If { .. }
+                | ExprKind::Block(..)
+        );
+        if here {
+            return true;
+        }
+        if matches!(e.kind, ExprKind::Closure(..) | ExprKind::Comptime { .. }) {
+            return false;
+        }
+        let mut any = false;
+        e.for_each_child(&mut |c| any |= runs_code(c));
+        any
+    }
+    let mut in_fns = HashSet::new();
+    for f in p.fns.iter().filter(|f| !f.is_entry) {
+        block(&f.body, &mut |e| used(e, &mut in_fns));
+    }
+    let mut early = HashSet::new();
+    for f in p.fns.iter().filter(|f| f.is_entry) {
+        let mut ran_code_in = HashSet::new();
+        for s in &f.body.stmts {
+            let (init, span) = match s {
+                Stmt::Let { init, span, .. } => (init.as_ref(), *span),
+                Stmt::Expr(e) => (Some(e), e.span),
+            };
+            // (Calls the compiler added, with an empty span: classes' static initializers,
+            // which don't count.)
+            if span.start != span.end && init.is_some_and(runs_code) {
+                ran_code_in.insert(span.file);
+            }
+            if let Stmt::Let {
+                var: Var::Global(g),
+                ..
+            } = s
+                && in_fns.contains(g)
+                && ran_code_in.contains(&span.file)
+            {
+                early.insert(*g);
+            }
+        }
+    }
+    early
 }

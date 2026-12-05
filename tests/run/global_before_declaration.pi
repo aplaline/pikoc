@@ -1,0 +1,19 @@
+// expect: 1
+// expect: 2
+// panic: `names` used before its declaration ran
+// A function that reaches a top-level binding before the binding's declaration has run panics, as
+// JavaScript throws a `ReferenceError`; it read garbage natively, crashed the interpreter and
+// panicked with "index out of bounds" on wasm. Bindings declared before any top-level code that
+// calls a function need no check, and neither do uses after the declaration.
+let counter = 0
+function bump(): int {
+  counter += 1
+  return counter
+}
+println(bump())
+println(bump())
+println(first())
+const names: string[] = ["a"]
+function first(): string {
+  return names[0]
+}

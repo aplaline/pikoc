@@ -923,3 +923,36 @@ fn unreachable_arms() {
     );
     assert!(!off.contains("W0065"), "{off}");
 }
+
+const EARLY: &str = r#"println(first())
+const names: string[] = ["a"]
+function first(): string { names[0] }
+init()
+let ok = 0
+function init(): void { helper() }
+function helper(): void { ok = 1 }
+println(after())
+function after(): int { ok }
+const own = compute()
+function compute(): int { own + 1 }
+"#;
+
+/// `earlyUse` (#439), on by default: top-level calls that can reach a binding declared further
+/// down, directly, through another function, or in the binding's own initializer; calls after
+/// the declaration are fine.
+#[test]
+fn early_uses() {
+    let out = run("early_uses", ALL_OFF, EARLY, &[]);
+    let lines: Vec<&str> = out.lines().filter(|l| l.contains("W0066")).collect();
+    assert_eq!(lines.len(), 3, "{out}");
+    assert!(out.contains("`first` can use `names`"), "{out}");
+    assert!(out.contains("`init` can use `ok`"), "{out}");
+    assert!(out.contains("`compute` can use `own`"), "{out}");
+    let off = run(
+        "early_uses_off",
+        r#"{ "naming": false, "unused": false, "earlyUse": false }"#,
+        EARLY,
+        &[],
+    );
+    assert!(!off.contains("W0066"), "{off}");
+}

@@ -1,0 +1,12 @@
+// error: E0325
+// at: 9:10
+// #443: a generic method implementing an interface's non-generic one crashed the compiler (calls
+// through the interface pass no type arguments).
+interface Shape {
+  area(): number
+}
+class Square implements Shape {
+  public area<T>(): number { 4.0 }
+}
+const s: Shape = new Square()
+println(s.area())

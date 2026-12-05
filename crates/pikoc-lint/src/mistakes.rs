@@ -31,6 +31,38 @@ pub fn check(cx: &Cx, out: &mut Vec<Diagnostic>) {
         m.stmt(s);
     }
     unreachable_arms(cx, out);
+    early_uses(cx, out);
+}
+
+/// `earlyUse` (#439): top-level calls of functions that can use a top-level binding declared
+/// further down; running such a call panics.
+fn early_uses(cx: &Cx, out: &mut Vec<Diagnostic>) {
+    if cx.on("earlyUse").is_none() {
+        return;
+    }
+    let Some(types) = &cx.checked.types else {
+        return;
+    };
+    for u in &types.early_uses {
+        if u.call.file == cx.file {
+            out.push(
+                cx.warn(
+                    "earlyUse",
+                    format!(
+                        "`{}` can use `{}` before its declaration runs",
+                        u.callee, u.global
+                    ),
+                    u.call,
+                    &format!("`{}` isn't declared yet here", u.global),
+                )
+                .secondary(u.decl, "declared here")
+                .help(format!(
+                    "move the declaration of `{}` above this call: using it before then panics",
+                    u.global
+                )),
+            );
+        }
+    }
 }
 
 /// `unreachableArm` (#53): the `match` arms the type checker found earlier arms cover.

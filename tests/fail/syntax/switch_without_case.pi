@@ -1,0 +1,8 @@
+// error: E0100
+// at: 6:3
+// A `switch` body that starts with a statement keyword instead of `case` hung the parser (and so
+// the language server) in its error recovery; it's now an error.
+switch (1) {
+  let y = 2
+  case 1: println(y)
+}

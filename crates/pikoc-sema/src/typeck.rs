@@ -89,6 +89,9 @@ pub struct Types {
     /// The patterns of `match` arms that can never match (earlier arms without guards cover
     /// them; #53): the `unreachableArm` lint warns about them.
     pub unreachable_arms: Vec<Span>,
+    /// Top-level calls that can use a top-level binding before its declaration runs (#439):
+    /// the `earlyUse` lint warns about them.
+    pub early_uses: Vec<crate::early::EarlyUse>,
     /// Patterns that test what an `unknown` value holds (#53): a type pattern (its type) or
     /// `null`.
     pub unknown_tests: HashMap<ExprId, Ty>,
@@ -235,6 +238,7 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
             object_variants: HashMap::new(),
             union_tests: HashMap::new(),
             unreachable_arms: Vec::new(),
+            early_uses: Vec::new(),
             unknown_tests: HashMap::new(),
             instances: HashMap::new(),
             recv_args: HashMap::new(),
@@ -306,6 +310,7 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
     }
     c.check_overrides();
     c.check_enum_impls();
+    c.types.early_uses = crate::early::early_uses(program);
     if !c
         .diags
         .iter()
@@ -1662,6 +1667,28 @@ impl<'p> Checker<'p> {
             }
         }
         for (f, bf, subst) in pairs {
+            // A generic method can't stand in for a non-generic one (or one with other type
+            // parameters): calls through the interface or base class pass none (#443).
+            let (fun, bfun) = (self.program.func(f), self.program.func(bf));
+            if fun.generics.len() != bfun.generics.len() {
+                let count = |n: usize| match n {
+                    0 => "no type parameters".to_string(),
+                    1 => "1 type parameter".to_string(),
+                    n => format!("{n} type parameters"),
+                };
+                self.diags.push(
+                    Diagnostic::error(
+                        codes::OVERRIDE_SIGNATURE,
+                        format!("`{}` doesn't match the method it implements", fun.name),
+                    )
+                    .primary(fun.name_span, format!("has {}", count(fun.generics.len())))
+                    .secondary(
+                        bfun.name_span,
+                        format!("`{}` has {}", bfun.name, count(bfun.generics.len())),
+                    ),
+                );
+                continue;
+            }
             let a = &self.types.sigs[f.0 as usize];
             let substituted;
             let b = match &subst {
@@ -1837,12 +1864,7 @@ impl<'p> Checker<'p> {
             match s {
                 Stmt::Let { var, init, span } => self.let_stmt(*var, init.as_ref(), *span),
                 Stmt::Expr(e) => {
-                    // A `try` statement's value is unused, so its branches needn't agree.
-                    let t = if matches!(e.kind, ExprKind::Try { .. }) {
-                        self.check(e, &Expect::new(Ty::Void))
-                    } else {
-                        self.infer(e)
-                    };
+                    let t = self.discarded(e);
                     if t == Ty::Never {
                         diverges = true;
                     }
@@ -1855,10 +1877,8 @@ impl<'p> Checker<'p> {
                 self.tail_position = tail_body && matches!(t.kind, ExprKind::Tailcall(_));
                 match want {
                     Some(w) => self.check(t, w),
-                    // An unused `try` value: its branches needn't agree, as for a statement.
-                    None if discard_tail && matches!(t.kind, ExprKind::Try { .. }) => {
-                        self.check(t, &Expect::new(Ty::Void))
-                    }
+                    // An unused value: its branches needn't agree, as for a statement.
+                    None if discard_tail => self.discarded(t),
                     None => self.infer(t),
                 }
             }
@@ -1867,6 +1887,19 @@ impl<'p> Checker<'p> {
         };
         self.narrow.pop();
         t
+    }
+
+    /// Checks an expression whose value is unused (a statement, a loop body, the tail of a `void`
+    /// function): the branches of an `if` or `try` in it needn't agree, as in TypeScript.
+    fn discarded(&mut self, e: &Expr) -> Ty {
+        match &e.kind {
+            ExprKind::If { .. } | ExprKind::Try { .. } => self.check(e, &Expect::new(Ty::Void)),
+            ExprKind::Block(_) => {
+                self.discard_tail = true;
+                self.infer(e)
+            }
+            _ => self.infer(e),
+        }
     }
 
     /// `if (x == null) return` narrows `x` for the rest of the block (and `if (c) … else
@@ -2446,6 +2479,7 @@ impl<'p> Checker<'p> {
                 let mut results: Vec<(&Expr, Ty)> = Vec::new();
                 let t = match want {
                     Some(w) => self.check(body, w),
+                    None if statement => self.discarded(body),
                     None => self.infer(body),
                 };
                 results.push((body, t));
@@ -2476,6 +2510,7 @@ impl<'p> Checker<'p> {
                     }
                     let t = match want {
                         Some(w) => self.check(&c.body, w),
+                        None if statement => self.discarded(&c.body),
                         None => self.infer(&c.body),
                     };
                     results.push((&c.body, t));
@@ -2828,6 +2863,7 @@ impl<'p> Checker<'p> {
                     want: want.clone(),
                     breaks: Vec::new(),
                 });
+                self.discard_tail = true;
                 self.block(b, None);
                 let breaks = self.ctx().loops.pop().unwrap().breaks;
                 if breaks.is_empty() {
@@ -2851,7 +2887,7 @@ impl<'p> Checker<'p> {
                     breaks: Vec::new(),
                 });
                 self.with_facts(facts.when_true, |c| {
-                    c.infer(body);
+                    c.discarded(body);
                     if let Some(u) = update {
                         c.infer(u);
                     }
@@ -2891,7 +2927,19 @@ impl<'p> Checker<'p> {
                 Ty::Never
             }
             ExprKind::As(inner, to) => {
-                let from = self.infer(inner);
+                // `[] as T[]`, `null as T?`, `{} as R`: TypeScript's way to type a value that
+                // has no type of its own; the cast gives it the expected type.
+                let typed_by_cast = tuple_rows(inner).is_some()
+                    || matches!(
+                        &inner.kind,
+                        ExprKind::Null | ExprKind::Object { ty: None, .. }
+                    )
+                    || matches!(&inner.kind, ExprKind::Array(xs) if xs.is_empty());
+                let from = if typed_by_cast {
+                    self.check(inner, &Expect::new(to.clone()))
+                } else {
+                    self.infer(inner)
+                };
                 // Distinct types convert like their base types.
                 let ok = match (&from.erase(), &to.erase()) {
                     (a, b) if a == b => true,
@@ -2988,7 +3036,7 @@ impl<'p> Checker<'p> {
                     want: None,
                     breaks: Vec::new(),
                 });
-                self.infer(body);
+                self.discarded(body);
                 self.ctx().loops.pop();
                 Ty::Void
             }
@@ -4700,7 +4748,7 @@ impl<'p> Checker<'p> {
                             "can't infer the element type of an empty array",
                         )
                         .primary(e.span, "no elements and no expected type")
-                        .help("annotate the binding: `const xs: i32[] = []`"),
+                        .help("annotate the binding (`const xs: int[] = []`) or cast it (`[] as int[]`)"),
                     );
                     return Ty::Error;
                 }
@@ -6394,15 +6442,26 @@ impl<'p> Checker<'p> {
                     self.with_facts(ff, |c| c.check(els, w));
                     w.ty.clone()
                 }
-                _ => {
+                Some(_) => {
+                    // A statement: neither branch's value is used.
+                    let tt = self.with_facts(ft, |c| c.discarded(then));
+                    let et = self.with_facts(ff, |c| c.discarded(els));
+                    if tt == Ty::Never && et == Ty::Never {
+                        Ty::Never
+                    } else {
+                        Ty::Void
+                    }
+                }
+                None => {
                     let tt = self.with_facts(ft, |c| c.infer(then));
                     let et = self.with_facts(ff, |c| c.infer(els));
-                    if want.is_some_and(|w| w.ty == Ty::Void) {
-                        return Ty::Void;
-                    }
                     self.unify_branches(then, &tt, els, &et)
                 }
             },
+            None if want.is_some_and(|w| w.ty == Ty::Void) => {
+                self.with_facts(ft, |c| c.discarded(then));
+                Ty::Void
+            }
             None => {
                 let inner = match want.map(|w| &w.ty) {
                     Some(Ty::Nullable(t)) => Some(Expect::new((**t).clone())),
@@ -7013,20 +7072,16 @@ impl<'p> Checker<'p> {
             ok.retain(|(c, _)| exact_ok.contains(c));
         }
         // A literal argument prefers its own type (`3` → `int` over `number`).
-        let lit_ty: Vec<Option<Ty>> = args
-            .iter()
-            .map(|a| match &Self::arg_value(a).kind {
+        // (`-3` and `-(-3)` too: a negated literal.)
+        fn num_lit(e: &Expr) -> Option<Ty> {
+            match &e.kind {
                 ExprKind::Int(_, None) => Some(Ty::INT),
                 ExprKind::Float(_, None) => Some(Ty::NUMBER),
-                // (`-3` too: a negated literal.)
-                ExprKind::Unary(UnOp::Neg, inner) => match inner.kind {
-                    ExprKind::Int(_, None) => Some(Ty::INT),
-                    ExprKind::Float(_, None) => Some(Ty::NUMBER),
-                    _ => None,
-                },
+                ExprKind::Unary(UnOp::Neg, inner) => num_lit(inner),
                 _ => None,
-            })
-            .collect();
+            }
+        }
+        let lit_ty: Vec<Option<Ty>> = args.iter().map(|a| num_lit(Self::arg_value(a))).collect();
         // (An untyped closure argument doesn't rank overloads: only the chosen one types it.)
         let untyped: Vec<bool> = args
             .iter()

@@ -54,6 +54,8 @@ pub const RULES: &[(&str, Opt, bool)] = &[
     ("unreachable", Opt::Flag, false),
     // (On by default, the user's decision for #53: the compiler itself stays warning-free.)
     ("unreachableArm", Opt::Flag, true),
+    // (On by default too: using the binding then panics, #439.)
+    ("earlyUse", Opt::Flag, true),
     ("selfCompare", Opt::Flag, false),
     ("selfAssign", Opt::Flag, false),
     ("constantBinary", Opt::Flag, false),

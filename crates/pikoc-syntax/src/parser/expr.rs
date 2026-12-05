@@ -1311,7 +1311,17 @@ impl Parser {
                     None
                 } else {
                     self.error_expected("`case` or `default`");
-                    self.synchronize();
+                    // Skip the statements up to the next case. (Error recovery alone stops at a
+                    // token that starts a statement, so this looped forever on `let`.)
+                    let before = self.pos;
+                    let errors = self.diags.len();
+                    self.stmt_list(|p| {
+                        p.at_kw(Kw::Case) || p.at_kw(Kw::Default) || p.at(Punct::RBrace)
+                    });
+                    self.diags.truncate(errors);
+                    if self.pos == before {
+                        self.bump();
+                    }
                     continue;
                 };
                 let guard = if self.eat_kw(Kw::If) {

@@ -106,6 +106,7 @@ lints! {
     LINT_UNDERSCORE_DANGLE = 63: "underscoreDangle": "a used name starts or ends with `_`",
     LINT_PREFER_NAMED_CAPTURE_GROUP = 64: "preferNamedCaptureGroup": "a regex has an unnamed capture group",
     LINT_UNREACHABLE_ARM = 65: "unreachableArm": "a `match` arm can never match: earlier arms cover what it matches",
+    LINT_EARLY_USE = 66: "earlyUse": "top-level code calls a function that can use a top-level binding before its declaration runs",
 }
 
 impl fmt::Debug for Code {

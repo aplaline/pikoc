@@ -493,7 +493,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pikoc-clang"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "cc",
  "inkwell",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-cli"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "addr2line",
  "clap",
@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-codegen"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "inkwell",
  "pikoc-mir",
@@ -534,14 +534,14 @@ dependencies = [
 
 [[package]]
 name = "pikoc-diag"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
 ]
 
 [[package]]
 name = "pikoc-driver"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
  "pikoc-codegen",
@@ -560,11 +560,11 @@ dependencies = [
 
 [[package]]
 name = "pikoc-golden-run"
-version = "0.15.2"
+version = "0.15.3"
 
 [[package]]
 name = "pikoc-interp"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "pikoc-diag",
  "pikoc-mir",
@@ -574,7 +574,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-lint"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
  "pikoc-diag",
@@ -586,7 +586,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-lld"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "cc",
  "inkwell",
@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-lsp"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "pikoc-diag",
  "pikoc-driver",
@@ -606,7 +606,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-mir"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
  "pikoc-diag",
@@ -616,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-runtime"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "cc",
  "flate2",
@@ -625,7 +625,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-sema"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
  "pikoc-diag",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-syntax"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "insta",
  "pikoc-diag",
@@ -643,7 +643,7 @@ dependencies = [
 
 [[package]]
 name = "pikoc-tests"
-version = "0.15.2"
+version = "0.15.3"
 dependencies = [
  "pikoc-diag",
  "pikoc-driver",

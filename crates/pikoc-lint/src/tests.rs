@@ -1056,3 +1056,13 @@ fn semicolons_in_brackets_are_not_extra() {
         "{out}"
     );
 }
+
+#[test]
+fn a_for_loops_start_awaits_once() {
+    let text = "async function get(): Promise<int> { return 0 }\nfor (let i = await get(); i < 2; i++) {\n  println(await get())\n}\n";
+    let out = rule("awaitInLoop", text);
+    assert!(
+        out.starts_with("3:11 ") && out.lines().count() == 1,
+        "{out}"
+    );
+}

@@ -253,7 +253,24 @@ impl<'a> Visit<'a> for Async<'_, '_, '_> {
 
     fn stmt(&mut self, s: &'a Stmt) {
         match &s.kind {
-            StmtKind::While { .. } | StmtKind::DoWhile { .. } | StmtKind::For { .. } => {
+            StmtKind::For {
+                init,
+                cond,
+                update,
+                body,
+            } => {
+                // (Once, before the loop.)
+                if let Some(i) = init {
+                    self.stmt(i);
+                }
+                self.in_loop(|me| {
+                    for e in [cond, update].into_iter().flatten() {
+                        me.expr(e);
+                    }
+                    me.expr(body);
+                });
+            }
+            StmtKind::While { .. } | StmtKind::DoWhile { .. } => {
                 self.in_loop(|me| walk::walk_stmt(me, s));
             }
             StmtKind::ForOf {

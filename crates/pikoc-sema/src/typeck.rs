@@ -6608,10 +6608,22 @@ impl<'p> Checker<'p> {
                     lt = self.whole_operand(l, lt);
                     rt = self.whole_operand(r, rt);
                 }
-                let t = self.join(e.span, op, l, &lt, r, &rt);
                 // Anything nullable compares with `null`.
                 let with_null =
                     matches!(l.kind, ExprKind::Null) || matches!(r.kind, ExprKind::Null);
+                // (An `unknown`'s `null` is a value it holds: no operators, spec §2.5.)
+                if with_null && (lt == Ty::Unknown || rt == Ty::Unknown) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::INVALID_OPERANDS,
+                            format!("`{}` can't be applied to `unknown`", op.as_str()),
+                        )
+                        .primary(e.span, "compares an `unknown`")
+                        .help("test it with `is null`"),
+                    );
+                    return Ty::Bool;
+                }
+                let t = self.join(e.span, op, l, &lt, r, &rt);
                 let ok = match op {
                     Eq | Ne => with_null || self.equatable(&t),
                     _ => {

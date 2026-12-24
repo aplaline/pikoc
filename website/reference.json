@@ -1024,7 +1024,7 @@
               "code": "class Session implements AsyncDisposable {\n  public async disposeAsync(): Promise<void> {\n    println(\"session closed\")\n  }\n}\n\nasync function run(): Promise<void> {\n  await using s = new Session()\n  println(\"working\")   // working\n}                      // session closed\n\nawait run()"
             }
           ],
-          "source": "core/promise.pi:924",
+          "source": "core/promise.pi:965",
           "members": [
             {
               "name": "disposeAsync",
@@ -1037,7 +1037,7 @@
                   "code": "class Upload implements AsyncDisposable {\n  public async disposeAsync(): Promise<void> {\n    println(\"upload finished\")\n  }\n}\n\nconst u = new Upload()\nawait u.disposeAsync()   // upload finished"
                 }
               ],
-              "source": "core/promise.pi:938",
+              "source": "core/promise.pi:979",
               "members": []
             }
           ]
@@ -1095,7 +1095,7 @@
                   "code": "// `async function*` makes the iterators that produce values; this one is empty.\nconst it = new AsyncIterator<int>()\nprintln(it.asyncIterator() == it)   // true"
                 }
               ],
-              "source": "core/promise.pi:726",
+              "source": "core/promise.pi:729",
               "members": []
             },
             {
@@ -1109,7 +1109,7 @@
                   "code": "async function* letters(): AsyncIterator<string> {\n  yield \"a\"\n  yield \"b\"\n}\n\nconst it = letters()\nprintln(await it.next())   // a\nprintln(await it.next())   // b\nprintln(await it.next())   // null"
                 }
               ],
-              "source": "core/promise.pi:758",
+              "source": "core/promise.pi:761",
               "members": []
             },
             {
@@ -1123,7 +1123,7 @@
                   "code": "async function* one(): AsyncIterator<int> {\n  yield 1\n}\n\nconst it = one()\nprintln(it.asyncIterator() == it)   // true"
                 }
               ],
-              "source": "core/promise.pi:782",
+              "source": "core/promise.pi:785",
               "members": []
             }
           ]
@@ -1533,7 +1533,7 @@
               "code": "reactive celsius = 20.0\nconst fahrenheit = computed(ComputedOptions<f64> {\n  get: () => celsius * 9.0 / 5.0 + 32.0,\n  set: (f: f64) => { celsius = (f - 32.0) * 5.0 / 9.0 },\n})\nfahrenheit = 212.0\nprintln(celsius)   // 100"
             }
           ],
-          "source": "core/reactive.pi:528",
+          "source": "core/reactive.pi:548",
           "members": [
             {
               "name": "get",
@@ -1541,7 +1541,7 @@
               "signature": "get: () => T",
               "doc": "<p>Computes the value from reactive state.</p>\n",
               "examples": [],
-              "source": "core/reactive.pi:530",
+              "source": "core/reactive.pi:550",
               "members": []
             },
             {
@@ -1550,7 +1550,7 @@
               "signature": "set: (v: T) => void",
               "doc": "<p>Writing the computed value calls it.</p>\n",
               "examples": [],
-              "source": "core/reactive.pi:532",
+              "source": "core/reactive.pi:552",
               "members": []
             }
           ]
@@ -3322,7 +3322,7 @@
               "code": "reactive count = 0\nconst scope = effectScope(() => {\n  watchEffect(() => println(`seen ${count}`))   // seen 0\n})\ncount = 1          // seen 1\nscope.dispose()\ncount = 2          // prints nothing"
             }
           ],
-          "source": "core/reactive.pi:627",
+          "source": "core/reactive.pi:647",
           "members": [
             {
               "name": "observers",
@@ -3330,7 +3330,7 @@
               "signature": "public observers: __Observer[] = []",
               "doc": "",
               "examples": [],
-              "source": "core/reactive.pi:628",
+              "source": "core/reactive.pi:648",
               "members": []
             },
             {
@@ -3339,7 +3339,7 @@
               "signature": "public children: EffectScope[] = []",
               "doc": "",
               "examples": [],
-              "source": "core/reactive.pi:629",
+              "source": "core/reactive.pi:649",
               "members": []
             },
             {
@@ -3353,7 +3353,7 @@
                   "code": "const scope = new EffectScope()\nscope.dispose()   // an empty scope: nothing to stop"
                 }
               ],
-              "source": "core/reactive.pi:637",
+              "source": "core/reactive.pi:657",
               "members": []
             },
             {
@@ -3367,7 +3367,7 @@
                   "code": "reactive x = 1\nconst scope = effectScope(() => {\n  watchEffect(() => println(`a: ${x}`))   // a: 1\n  watchEffect(() => println(`b: ${x}`))   // b: 1\n})\nscope.dispose()   // stops both\nx = 2             // prints nothing"
                 }
               ],
-              "source": "core/reactive.pi:651",
+              "source": "core/reactive.pi:671",
               "members": []
             }
           ]
@@ -5063,7 +5063,7 @@
                   "code": "let n = 0\nconst countdown = new Iterator<int>(() => {\n  n += 1\n  if (n > 3) null else 4 - n\n})\nfor (const x of countdown) {\n  println(x)\n}\n// 3\n// 2\n// 1"
                 }
               ],
-              "source": "core/iterator.pi:113",
+              "source": "core/iterator.pi:115",
               "members": []
             },
             {
@@ -5077,7 +5077,7 @@
                   "code": "let n = 0\nconst it = new Iterator<int>(() => {\n  n += 1\n  if (n > 2) null else n\n}, false)\nprintln(it.next())   // 1"
                 }
               ],
-              "source": "core/iterator.pi:129",
+              "source": "core/iterator.pi:131",
               "members": []
             },
             {
@@ -5091,7 +5091,7 @@
                   "code": "const it = [\"a\", \"b\"].iterator()\nprintln(it.next())   // a\nprintln(it.next())   // b\nprintln(it.next())   // null"
                 }
               ],
-              "source": "core/iterator.pi:143",
+              "source": "core/iterator.pi:159",
               "members": []
             },
             {
@@ -5105,7 +5105,7 @@
                   "code": "function* totals(): Iterator<int> {\n  let sum = 0\n  while (true) {\n    const x = yield sum\n    if (x is int) sum += x as int\n  }\n}\nconst t = totals()\nt.next()\nprintln(t.next(5))    // 5\nprintln(t.next(10))   // 15"
                 }
               ],
-              "source": "core/iterator.pi:174",
+              "source": "core/iterator.pi:192",
               "members": []
             },
             {
@@ -5119,7 +5119,7 @@
                   "code": "const it = [1, 2, 3].iterator()\nit.next()\nit.return()\nprintln(it.next())   // null"
                 }
               ],
-              "source": "core/iterator.pi:189",
+              "source": "core/iterator.pi:211",
               "members": []
             },
             {
@@ -5133,7 +5133,7 @@
                   "code": "function* g(): Iterator<string> {\n  try {\n    yield \"a\"\n  } catch (e) {\n    yield `caught ${e.message}`\n  }\n}\nconst it = g()\nit.next()\nprintln(it.throw(new Error(\"x\")))   // caught x"
                 }
               ],
-              "source": "core/iterator.pi:218",
+              "source": "core/iterator.pi:245",
               "members": []
             },
             {
@@ -5147,7 +5147,7 @@
                   "code": "const it = [1, 2, 3].iterator()\nit.next()\nfor (const x of it.iterator()) {\n  println(x)\n}\n// 2\n// 3"
                 }
               ],
-              "source": "core/iterator.pi:239",
+              "source": "core/iterator.pi:266",
               "members": []
             },
             {
@@ -5161,7 +5161,7 @@
                   "code": "const lengths = [\"one\", \"three\"].iterator().map((s) => s.length)\nprintln(lengths.toArray().join(\", \"))   // 3, 5"
                 }
               ],
-              "source": "core/iterator.pi:250",
+              "source": "core/iterator.pi:277",
               "members": []
             },
             {
@@ -5175,7 +5175,7 @@
                   "code": "const odd = [1, 2, 3, 4, 5].iterator().filter((x) => x % 2 == 1)\nprintln(odd.toArray().join(\", \"))   // 1, 3, 5"
                 }
               ],
-              "source": "core/iterator.pi:265",
+              "source": "core/iterator.pi:292",
               "members": []
             },
             {
@@ -5189,7 +5189,7 @@
                   "code": "const firstTwo = [10, 20, 30].iterator().take(2)\nprintln(firstTwo.toArray().join(\", \"))   // 10, 20"
                 }
               ],
-              "source": "core/iterator.pi:287",
+              "source": "core/iterator.pi:314",
               "members": []
             },
             {
@@ -5203,7 +5203,7 @@
                   "code": "const rest = [10, 20, 30].iterator().skip(1)\nprintln(rest.toArray().join(\", \"))   // 20, 30"
                 }
               ],
-              "source": "core/iterator.pi:306",
+              "source": "core/iterator.pi:334",
               "members": []
             },
             {
@@ -5217,7 +5217,7 @@
                   "code": "const names = [\"ann\", \"bob\", \"cy\"].iterator()\nconst ages = [31, 27].iterator()\nfor (const [name, age] of names.zip(ages)) {\n  println(`${name} is ${age}`)\n}\n// ann is 31\n// bob is 27"
                 }
               ],
-              "source": "core/iterator.pi:330",
+              "source": "core/iterator.pi:358",
               "members": []
             },
             {
@@ -5231,7 +5231,7 @@
                   "code": "for (const [i, s] of [\"a\", \"b\"].iterator().enumerate()) {\n  println(`${i}: ${s}`)\n}\n// 0: a\n// 1: b"
                 }
               ],
-              "source": "core/iterator.pi:355",
+              "source": "core/iterator.pi:388",
               "members": []
             },
             {
@@ -5245,7 +5245,7 @@
                   "code": "const it = [1, 2, 3, 4].iterator()\nit.next()\nprintln(it.toArray().join(\",\"))   // 2,3,4"
                 }
               ],
-              "source": "core/iterator.pi:377",
+              "source": "core/iterator.pi:410",
               "members": []
             },
             {
@@ -5259,7 +5259,7 @@
                   "code": "[\"x\", \"y\"].iterator().forEach((s) => println(s))\n// x\n// y"
                 }
               ],
-              "source": "core/iterator.pi:397",
+              "source": "core/iterator.pi:430",
               "members": []
             }
           ]
@@ -7845,7 +7845,7 @@
               "code": "function increment(c: Reactive<int>): void {\n  c += 1\n}\n\nreactive count = 1\nincrement(count)        // passes the cell, not the value\nprintln(count)          // 2\nconst doubled: Reactive<int> = computed(() => count * 2)\nprintln(doubled)        // 4"
             }
           ],
-          "source": "core/reactive.pi:362",
+          "source": "core/reactive.pi:381",
           "members": [
             {
               "name": "constructor",
@@ -7858,7 +7858,7 @@
                   "code": "// Cells come from `reactive` declarations and `computed`, not from this constructor.\nreactive score = 10\nconst cell: Reactive<int> = score\ncell = 20\nprintln(score)   // 20"
                 }
               ],
-              "source": "core/reactive.pi:381",
+              "source": "core/reactive.pi:400",
               "members": []
             }
           ]
@@ -12042,7 +12042,7 @@
               "code": "reactive count = 0\nconst handle = watchEffect(() => println(`count is ${count}`))   // count is 0\ncount = 1          // count is 1\nhandle.dispose()\ncount = 2          // prints nothing"
             }
           ],
-          "source": "core/reactive.pi:567",
+          "source": "core/reactive.pi:587",
           "members": [
             {
               "name": "constructor",
@@ -12055,7 +12055,7 @@
                   "code": "reactive n = 0\nconst handle: WatchHandle = watchEffect(() => println(n))   // 0\nhandle.dispose()"
                 }
               ],
-              "source": "core/reactive.pi:576",
+              "source": "core/reactive.pi:596",
               "members": []
             },
             {
@@ -12069,7 +12069,7 @@
                   "code": "reactive n = 0\nconst h = watchEffect(() => println(`n = ${n}`))   // n = 0\nn = 1              // n = 1\nh.dispose()\nh.dispose()        // does nothing\nn = 2              // prints nothing"
                 }
               ],
-              "source": "core/reactive.pi:591",
+              "source": "core/reactive.pi:611",
               "members": []
             }
           ]
@@ -13009,7 +13009,7 @@
               "code": "reactive first = \"Ada\"\nreactive last = \"Lovelace\"\nconst full = computed(() => `${first} ${last}`)\nprintln(full)   // Ada Lovelace\nlast = \"Byron\"\nprintln(full)   // Ada Byron"
             }
           ],
-          "source": "core/reactive.pi:512",
+          "source": "core/reactive.pi:532",
           "members": []
         },
         {
@@ -13023,7 +13023,7 @@
               "code": "reactive first = \"Ada\"\nreactive last = \"Lovelace\"\nconst name = computed({\n  get: () => `${first} ${last}`,\n  set: (v: string) => {\n    const parts = v.split(\" \")\n    first = parts[0]\n    last = parts[1]\n  },\n})\nname = \"Grace Hopper\"\nprintln(first)   // Grace\nprintln(name)    // Grace Hopper"
             }
           ],
-          "source": "core/reactive.pi:553",
+          "source": "core/reactive.pi:573",
           "members": []
         },
         {
@@ -13598,7 +13598,7 @@
               "code": "reactive level = 1\nfunction track(): void {\n  using s = effectScope(() => {\n    watchEffect(() => println(`level ${level}`))   // level 1\n  })\n  level = 2   // level 2\n}\ntrack()\nlevel = 3     // prints nothing: the scope ended with the block"
             }
           ],
-          "source": "core/reactive.pi:680",
+          "source": "core/reactive.pi:700",
           "members": []
         },
         {
@@ -13879,7 +13879,7 @@
               "code": "reactive price = 10\nreactive qty = 2\nwatchEffect(() => println(`total: ${price * qty}`))   // total: 20\nqty = 3                                               // total: 30"
             }
           ],
-          "source": "core/reactive.pi:606",
+          "source": "core/reactive.pi:626",
           "members": []
         }
       ]
@@ -14012,7 +14012,7 @@
               "code": "const it = \"héllo\".iterator()\nprintln(it.next())                       // h\nprintln(it.take(2).toArray().join(\"\"))   // él"
             }
           ],
-          "source": "core/iterator.pi:435",
+          "source": "core/iterator.pi:468",
           "members": []
         },
         {
@@ -14663,7 +14663,7 @@
               "code": "const it = [1, 2, 3].iterator()\nprintln(it.next())   // 1\nprintln(it.map((x) => x * 10).toArray().join(\", \"))   // 20, 30"
             }
           ],
-          "source": "core/iterator.pi:416",
+          "source": "core/iterator.pi:449",
           "members": []
         },
         {

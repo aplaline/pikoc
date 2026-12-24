@@ -161,7 +161,8 @@ Generators compile to stackless state machines, the same machinery as `async`. A
 it catches what it calls, or it's an `async function*`, whose `AsyncIterator<T, E>` does carry
 one. When its consumer stops early (`break`, `return` or an exception out of `for-of`, or
 `it.return()`), the generator finishes at its paused `yield`, running its `finally` blocks and
-`using` disposals (#424).
+`using` disposals (#424). Leaving an adapter early (`it.map(f)`, `take(n)` once it has its `n`, …)
+does the same to the generator it walks.
 
 JavaScript's generator protocol (#387): `yield* it` yields each value of an iterable; `yield v` is
 an expression whose value is what `next(x)` sent (an `unknown`: narrow it; `null` for `next()`),

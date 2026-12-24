@@ -1,0 +1,29 @@
+// An effect that writes a source of a computed it read isn't triggered by that, but is by the
+// changes after it.
+// expect: c=0
+// expect: c=2
+// expect: c=14
+// expect: c=16
+// expect: d=1
+// expect: d=3
+// expect: d=9
+reactive x = 0
+const c = computed(() => x * 2)
+const stop = watchEffect(() => {
+  println(`c=${c}`)
+  if (c == 2) x = 5
+})
+x = 1
+x = 7
+x = 8
+stop.dispose()
+// Through a computed of a computed.
+reactive y = 0
+const a = computed(() => y * 2)
+const b = computed(() => a + 1)
+watchEffect(() => {
+  println(`d=${b}`)
+  if (b == 3) y = 2
+})
+y = 1
+y = 4

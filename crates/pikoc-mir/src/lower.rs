@@ -1619,6 +1619,12 @@ impl Cx<'_> {
         self.synth(Synth::Show(t.clone()))
     }
 
+    /// Whether the debug form of a `t` is built in MIR: the backends have none for classes, nor for
+    /// functions, references and interface values, wherever in it they are.
+    fn debug_in_mir(&self, t: &Ty) -> bool {
+        self.contains_class(t, &mut Vec::new()) || !debuggable(self.program, t, &mut Vec::new())
+    }
+
     /// Whether `t` has a class value in it (through arrays, nullables, tuples and struct
     /// fields): its debug text is then built in MIR (`Synth::Debug`).
     fn contains_class(&self, t: &Ty, seen: &mut Vec<StructId>) -> bool {
@@ -7186,6 +7192,9 @@ impl FnBuilder<'_, '_> {
     /// and compound values in the debug format, as fields in a class's default form show.
     fn show_value(&mut self, v: Operand, t: &Ty, span: Span, quote: bool) -> Operand {
         let debug = |b: &mut Self, v: Operand| {
+            if !debuggable(b.cx.program, t, &mut Vec::new()) {
+                return b.debug_text(v, t, span);
+            }
             let spec = pikoc_sema::format::parse("?").expect("valid spec");
             b.rvalue_to_temp(Rvalue::Format(v, spec), Ty::Str, span)
         };
@@ -8708,7 +8717,7 @@ impl FnBuilder<'_, '_> {
             }
             _ => {}
         }
-        if !self.cx.contains_class(t, &mut Vec::new()) {
+        if !self.cx.debug_in_mir(t) {
             let spec = pikoc_sema::format::parse("?").expect("valid spec");
             return self.rvalue_to_temp(Rvalue::Format(v, spec), Ty::Str, span);
         }
@@ -8897,6 +8906,8 @@ impl FnBuilder<'_, '_> {
                 let x = self.rvalue_to_temp(Rvalue::Use(val()), inner.clone(), span);
                 self.debug_text(x, &inner, span)
             }
+            // (An enum or a union with such a part: what it is, as for that itself.)
+            _ if !debuggable(self.cx.program, t, &mut Vec::new()) => lit(&format!("<{t}>")),
             _ => {
                 let spec = pikoc_sema::format::parse("?").expect("valid spec");
                 self.rvalue_to_temp(Rvalue::Format(val(), spec), Ty::Str, span)
@@ -8971,7 +8982,7 @@ impl FnBuilder<'_, '_> {
                 match self.cx.types.formats.get(&p.expr.id).copied() {
                     Some(spec)
                         if spec.kind == pikoc_sema::format::Kind::Debug
-                            && self.cx.contains_class(&t, &mut Vec::new()) =>
+                            && self.cx.debug_in_mir(&t) =>
                     {
                         // Classes inside: the debug text from MIR, then width and fill (#11).
                         let text = self.debug_text(v, &t, p.expr.span);

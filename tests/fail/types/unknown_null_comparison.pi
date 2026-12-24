@@ -1,0 +1,6 @@
+// error: E0304
+// at: 6:9
+// An `unknown` that holds `null` is tested with `is null`: it has no operators.
+const u: unknown = null
+println(u is null)
+println(u == null)

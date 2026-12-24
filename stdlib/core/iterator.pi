@@ -93,6 +93,8 @@ class Iterator<T> implements Iterable<T> {
   started: bool = false
   /// A generator's: `return()` resumes it, so its `finally` blocks run (#424).
   generator: bool = false
+  /// (An adapter's.) Closes what it walks when it's left early.
+  close: (() => void)? = null
 
   /// An iterator whose values come from calling `step` until it returns `null`.
   ///
@@ -131,6 +133,20 @@ class Iterator<T> implements Iterable<T> {
     this.generator = generator
   }
 
+  /// This, with `close` to close what it walks.
+  closing(close: () => void): Iterator<T> {
+    this.close = close
+    return this
+  }
+
+  /// Leaves this early for good, if that means something (a generator's `finally` blocks); an
+  /// array's iterator can still go on.
+  shut(): void {
+    if (this.generator || this.close != null) {
+      this.return()
+    }
+  }
+
   /// The next value, or `null` at the end (and every time after).
   ///
   /// @example
@@ -145,10 +161,12 @@ class Iterator<T> implements Iterable<T> {
     if (this.done) {
       return null
     }
+    // (Done unless the step gives a value: one that throws ends the iterator.)
+    this.done = true
     const f = this.step
     const v = f()
-    if (v == null) {
-      this.done = true
+    if (v != null) {
+      this.done = false
     }
     return v
   }
@@ -172,7 +190,11 @@ class Iterator<T> implements Iterable<T> {
   /// println(t.next(10))   // 15
   /// ```
   public next(value: unknown): T? {
-    __genSent = value
+    // (Only a paused `yield` takes it, not the start of a generator or another iterator's step:
+    // it would stay for the next generator that resumes.)
+    if (this.generator && this.started && !this.done) {
+      __genSent = value
+    }
     return this.next()
   }
 
@@ -192,6 +214,11 @@ class Iterator<T> implements Iterable<T> {
       __genReturn = true
       this.next()
       __genReturn = false
+    }
+    const close = this.close
+    if (close != null && !this.done) {
+      this.done = true
+      close()
     }
     this.done = true
     this.started = true
@@ -216,8 +243,8 @@ class Iterator<T> implements Iterable<T> {
   /// println(it.throw(new Error("x")))   // caught x
   /// ```
   public throw(error: Error): T? {
-    if (!this.started || this.done) {
-      this.done = true
+    if (!this.generator || !this.started || this.done) {
+      this.return()
       __throw_unchecked(error)
     }
     __genThrow = error
@@ -252,7 +279,7 @@ class Iterator<T> implements Iterable<T> {
     new Iterator<U>(() => {
       const v = src.next()
       if (v == null) null else f(v)
-    })
+    }).closing(() => src.shut())
   }
 
   /// The values for which `f` is true, lazily.
@@ -274,7 +301,7 @@ class Iterator<T> implements Iterable<T> {
           break v
         }
       }
-    })
+    }).closing(() => src.shut())
   }
 
   /// The first `n` values (fewer if it ends sooner).
@@ -289,11 +316,12 @@ class Iterator<T> implements Iterable<T> {
     let left = n
     new Iterator<T>(() => {
       if (left <= 0) {
+        src.shut()
         return null
       }
       left -= 1
       src.next()
-    })
+    }).closing(() => src.shut())
   }
 
   /// The values after the first `n`.
@@ -312,7 +340,7 @@ class Iterator<T> implements Iterable<T> {
         src.next()
       }
       src.next()
-    })
+    }).closing(() => src.shut())
   }
 
   /// Pairs of this iterator's and `other`'s values, until either ends.
@@ -332,13 +360,18 @@ class Iterator<T> implements Iterable<T> {
     new Iterator<[T, U]>(() => {
       const a = src.next()
       if (a == null) {
+        other.shut()
         return null
       }
       const b = other.next()
       if (b == null) {
+        src.shut()
         return null
       }
       return [a, b]
+    }).closing(() => {
+      other.shut()
+      src.shut()
     })
   }
 
@@ -363,7 +396,7 @@ class Iterator<T> implements Iterable<T> {
       const pair: [int, T] = [i, v]
       i += 1
       return pair
-    })
+    }).closing(() => src.shut())
   }
 
   /// The remaining values in an array (runs the iterator to its end).

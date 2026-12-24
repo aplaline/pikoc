@@ -1,0 +1,32 @@
+// The debug form of what holds functions in lists, maps and tuples.
+// expect: A { ls: [<function>, <function>], one: null, pair: [1, <function>] }
+// expect: A { ls: [], one: <function>, pair: [1, <function>] }
+// expect: Map { "a" => <function> } Map {}
+// expect: B { fs: [<function>] }
+// expect: true
+// expect: [<function>] <En>
+class A {
+  public ls: ((x: int) => void)[] = []
+  public one: (() => int)? = null
+  public pair: [int, () => int] = [1, () => 2]
+}
+struct B { fs: (() => int)[] }
+const a = new A()
+a.ls.push((_x: int) => {})
+a.ls.push((_x: int) => {})
+println(`${a:?}`)
+const b = new A()
+b.one = () => 1
+println(`${b:?}`)
+const m = new Map<string, (x: int) => void>()
+m.set("a", (_x: int) => {})
+println(`${m:?} ${new Map<string, (x: int) => void>():?}`)
+const s: B = { fs: [() => 1] }
+println(`${s:?}`)
+println(`${new AbortController().signal:?}`.startsWith("AbortSignal {"))
+function show<T>(x: T): string { return `${x}` }
+enum En {
+  A(f: () => int)
+  B
+}
+println(`${show([() => 1])} ${show(En.A(() => 1))}`)

@@ -6358,7 +6358,8 @@ impl Resolver {
                 expr: Some(inner),
                 delegate: false,
             } if self.f.async_gen => {
-                // `{ __it.__put(v); yield __it.__pause() }`
+                // `{ __it.__put(v); yield __it.__pause(); if (__it.__returning()) return }`: an
+                // early exit of `for await` finishes the generator there (as #424).
                 let put = build::call(
                     build::member(build::ident("__it", span), "__put", span),
                     vec![(**inner).clone()],
@@ -6369,11 +6370,24 @@ impl Resolver {
                     Vec::new(),
                     span,
                 );
+                let returning = build::e(
+                    ast::ExprKind::If {
+                        cond: Box::new(build::call(
+                            build::member(build::ident("__it", span), "__returning", span),
+                            Vec::new(),
+                            span,
+                        )),
+                        then: Box::new(build::e(ast::ExprKind::Return(None), span)),
+                        else_: None,
+                    },
+                    span,
+                );
                 let put = self.lower_expr(&put);
                 let pause = self.lower_expr(&pause);
                 let y = self.expr(ExprKind::Yield(Box::new(pause)), span);
+                let returning = self.lower_expr(&returning);
                 ExprKind::Block(Block {
-                    stmts: vec![Stmt::Expr(put), Stmt::Expr(y)],
+                    stmts: vec![Stmt::Expr(put), Stmt::Expr(y), Stmt::Expr(returning)],
                     tail: None,
                     span,
                 })
@@ -8993,7 +9007,7 @@ impl Resolver {
     /// `for await (pat of iter) body` →
     /// `{ const it = iter.asyncIterator(); let done = false; try { loop { done = true;
     /// const n = await it.next(); done = false; if (n == null) { done = true; break }
-    /// const pat = n; body } } finally { if (!done) it.__return() } }`: a loop that leaves
+    /// const pat = n; body } } finally { if (!done) await it.__return() } }`: a loop that leaves
     /// early (`break`, `return`, a throw from the body) tells the iterator (#63: a stream's
     /// iterator then releases its reader lock and cancels it, as JavaScript's `return()`). A
     /// failing `next()` doesn't: the iteration is over.
@@ -9088,9 +9102,12 @@ impl Resolver {
                     span,
                 )),
                 then: Box::new(build::block(
-                    vec![build::stmt(build::call(
-                        build::member(build::ident(&it, span), "__return", span),
-                        Vec::new(),
+                    vec![build::stmt(build::e(
+                        ast::ExprKind::Await(Box::new(build::call(
+                            build::member(build::ident(&it, span), "__return", span),
+                            Vec::new(),
+                            span,
+                        ))),
                         span,
                     ))],
                     span,

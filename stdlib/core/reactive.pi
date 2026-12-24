@@ -43,6 +43,10 @@ class __Observer {
   /// A computed's value.
   public own: __Dep? = null
 
+  /// (A computed.) Dirty, but an effect that read it wasn't told, as it wrote the source itself:
+  /// the next change tells its readers again.
+  public rearmed: bool = false
+
   constructor(kind: int, id: int, run: () => void) {
     this.kind = kind
     this.id = id
@@ -155,10 +159,11 @@ function __notify(o: __Observer, direct: bool): void {
     return
   }
   if (o.kind == 1) {
-    if (o.dirty) {
+    if (o.dirty && !o.rearmed) {
       return
     }
     o.dirty = true
+    o.rearmed = false
     const own = o.own
     if (own != null) {
       for (const s of own.subs.slice(0)) {
@@ -177,6 +182,18 @@ function __notify(o: __Observer, direct: bool): void {
   if (!o.queued) {
     o.queued = true
     __theReactivity().queue.push(o)
+  }
+}
+
+/// Has the dirty computeds among `o`'s dependencies pass on the next change (a computed that's
+/// already dirty has told its readers, but not the effect whose own write made it so).
+function __rearm(o: __Observer): void {
+  for (const d of o.deps) {
+    const c = d.computed
+    if (c != null && c.dirty && !c.rearmed) {
+      c.rearmed = true
+      __rearm(c)
+    }
   }
 }
 
@@ -265,6 +282,8 @@ function __runEffect(e: __Observer): void {
     r.running -= 1
     if (e.disposed) {
       __unsubscribe(e)
+    } else {
+      __rearm(e)
     }
   }
 }
@@ -478,6 +497,7 @@ class Reactive<T> {
       o.running = false
     }
     o.dirty = false
+    o.rearmed = false
     if (this.cache.length == 0) {
       this.cache.push(v[0])
       this.dep.version += 1

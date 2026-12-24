@@ -459,7 +459,8 @@ mark, default 1, a transform's readable side 0, counts `size(chunk)`, default 1 
 (#63; a locked stream's first step rejects with a `TypeError`): at the end it's released, and a loop that leaves early (`break`,
 `return`, a throw) releases it and cancels the stream, unless iterated through
 `values({ preventCancel: true })`. A `for await` over any `AsyncIterator` tells it about an
-early exit (`__return()`, JavaScript's `return()`): a generator is then finished. **Byte
+early exit (`__return()`, JavaScript's `return()`): a generator then finishes at its paused `yield`, running its
+`finally` blocks and `using` disposals, and the loop waits for that. **Byte
 streams** (#63): `new ReadableStream<Uint8Array>({ type: "bytes", start, pull, pullAsync,
 cancel, autoAllocateChunkSize })` with a `ReadableByteStreamController` (`enqueue(bytes)`,
 `close`, `error`, `desiredSize` in bytes, a mark of 0 by default, and `byobRequest`: the view a

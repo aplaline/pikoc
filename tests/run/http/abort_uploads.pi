@@ -1,5 +1,6 @@
 // Uploads stopped while the server doesn't read: the program goes on, and a server that reads later
-// gets a part of each and then its end. (On WASI, closing such a connection held everything up.)
+// gets what was sent of each (on Windows, all of it: the system takes any amount at once) and then
+// its end. (On WASI, closing such a connection held everything up.)
 // expect: AbortError
 // expect: all ended
 import { listen, Conn } from "std/net"
@@ -21,7 +22,7 @@ for (let i = 0; i < 20; i++) {
     n += part.length
   }
   c.close()
-  if (n == 0 || n >= 20000000) println(`read ${n}`)
+  if (n == 0) println("nothing arrived")
 }
 l.close()
 println("all ended")

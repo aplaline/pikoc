@@ -570,13 +570,19 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             TokenKind::Punct(Punct::LParen) => {
                 use crate::token::Kw;
                 let before = prev.map(|p| &toks[p].0);
+                // (A decorator's `)` doesn't end a statement either; nor does `for await (…)`'s.)
+                let for_await = matches!(before, Some(TokenKind::Kw(Kw::Await)))
+                    && i >= 2
+                    && matches!(toks[i - 2].0, TokenKind::Kw(Kw::For));
                 ctl_parens.push((
-                    matches!(
-                        before,
-                        Some(TokenKind::Kw(
-                            Kw::If | Kw::While | Kw::For | Kw::Match | Kw::Switch | Kw::Catch
-                        ))
-                    ),
+                    for_await
+                        || decorator_args(&toks, i)
+                        || matches!(
+                            before,
+                            Some(TokenKind::Kw(
+                                Kw::If | Kw::While | Kw::For | Kw::Match | Kw::Switch | Kw::Catch
+                            ))
+                        ),
                     matches!(before, Some(TokenKind::Kw(Kw::Match | Kw::Switch))),
                 ));
             }
@@ -662,6 +668,8 @@ fn semi_ends_statement(
         Some(next) => {
             src[end..next.1].contains('\n')
                 && !matches!(next.0, TokenKind::Punct(Punct::RBrace | Punct::Semi))
+                // (`/` would divide what's before it.)
+                && !matches!(next.0, TokenKind::Regex { .. })
                 && i > 0
                 && !matches!(toks[i - 1].0, TokenKind::Punct(Punct::Semi | Punct::LBrace))
         }
@@ -696,6 +704,7 @@ fn semi_wanted_after(
     };
     src[toks[i].2..next.1].contains('\n')
         && !continues_line(&next.0)
+        && !crate::newline::continues_at_start(&next.0)
         && !binary_op(&next.0)
         && !matches!(
             next.0,
@@ -711,6 +720,15 @@ fn semi_wanted_after(
                     | Punct::FatArrow
             ) | TokenKind::Kw(Kw::Else | Kw::Catch | Kw::Finally)
         )
+}
+
+/// Whether the `(` at `toks[i]` holds a decorator's arguments (`@a.b(`).
+fn decorator_args(toks: &[(TokenKind, usize, usize)], i: usize) -> bool {
+    toks[..i]
+        .iter()
+        .rev()
+        .find(|t| !matches!(t.0, TokenKind::Ident(_) | TokenKind::Punct(Punct::Dot)))
+        .is_some_and(|t| i > 0 && matches!(t.0, TokenKind::Punct(Punct::At)))
 }
 
 /// Whether a `{` after this token starts an object, map or type literal (not statements).
@@ -937,6 +955,36 @@ mod tests {
             format("const a = `${k:03}`\nconst b = 1\n", on).unwrap(),
             "const a = `${k:03}`;\nconst b = 1;\n"
         );
+    }
+
+    #[test]
+    fn semicolons_not_before_a_continuation() {
+        let on = FmtOptions {
+            semicolons: true,
+            ..FmtOptions::default()
+        };
+        for src in [
+            "const ok = a\n  < 2;\n",
+            "const n = u\n  as int;\n",
+            "const r = 0\n  ..3;\n",
+            "function f(): int\n  throws Error {\n  return 1\n}\n",
+            "class B\n  extends A {}\n",
+            "@derive(\n  Eq\n)\nclass A {}\n",
+            "for await (const x of g())\n  println(x);\n",
+        ] {
+            let once = format(src, on).unwrap();
+            assert_eq!(
+                once.matches(';').count(),
+                src.matches(';').count(),
+                "{once}"
+            );
+        }
+    }
+
+    #[test]
+    fn semicolon_before_a_regex_stays() {
+        let src = "n = 2;\n/b/.test(s)\n";
+        assert_eq!(f(src), src);
     }
 
     #[test]

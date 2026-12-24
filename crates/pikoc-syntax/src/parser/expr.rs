@@ -20,7 +20,7 @@
 //! | — | prefix unary, `await`, `typeof` |
 //! | — | postfix: `.` `?.` `()` `[]` `!` `++` `--` |
 
-use super::Parser;
+use super::{Guess, Parser};
 use crate::ast::*;
 use crate::token::{Kw, Punct, TokenKind};
 use pikoc_diag::{Diagnostic, Span, codes};
@@ -542,7 +542,7 @@ impl Parser {
                 }
                 TokenKind::Punct(Punct::Lt) => {
                     // Generic call `f<T>(…)` or generic struct literal `Pair<A, B> { … }`.
-                    let Some(type_args) = self.speculate(|p| {
+                    let Some(type_args) = self.speculate(Guess::TypeArgs, |p| {
                         let args = p.type_args()?;
                         (p.at(Punct::LParen) || (p.at(Punct::LBrace) && is_path(&e)))
                             .then_some(args)
@@ -1145,7 +1145,7 @@ impl Parser {
     /// `(params): Ret => body`, or a parenthesized expression.
     fn paren_or_arrow(&mut self, flags: FnFlags) -> Expr {
         let start = self.span();
-        let head = self.speculate(|p| {
+        let head = self.speculate(Guess::Arrow, |p| {
             let params = p.params()?;
             let ret = if p.eat(Punct::Colon) {
                 Some(p.ty_no_union())
@@ -1470,7 +1470,8 @@ impl Parser {
             );
         }
         let type_args = if self.at(Punct::Lt) {
-            self.speculate(|p| p.type_args()).unwrap_or_default()
+            self.speculate(Guess::TypeArgs, |p| p.type_args())
+                .unwrap_or_default()
         } else {
             Vec::new()
         };

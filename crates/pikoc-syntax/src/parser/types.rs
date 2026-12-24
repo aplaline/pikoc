@@ -1,7 +1,7 @@
 //! Type syntax (spec §2): unions, `T?`, `T[]`, `[T; N]`, tuples, generics, function types,
 //! object type literals, literal types, `immutable`, `distinct`.
 
-use super::Parser;
+use super::{Guess, Parser};
 use crate::ast::*;
 use crate::token::{Kw, Punct, TokenKind};
 use pikoc_diag::Span;
@@ -140,7 +140,7 @@ impl Parser {
                     .unwrap_or_else(|| mk(TypeKind::Error, start.to(self.prev_span())))
             }
             TokenKind::Punct(Punct::LParen) => {
-                if let Some(f) = self.speculate(|p| p.fn_type(start, None)) {
+                if let Some(f) = self.speculate(Guess::FnType, |p| p.fn_type(start, None)) {
                     return f;
                 }
                 let open = self.bump().span;

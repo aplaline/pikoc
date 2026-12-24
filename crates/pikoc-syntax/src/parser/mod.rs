@@ -16,6 +16,7 @@ use crate::ast::*;
 use crate::token::{Kw, Punct, Token, TokenKind};
 use crate::{lex, newline};
 use pikoc_diag::{Code, Diagnostic, FileId, Span, codes};
+use std::collections::HashSet;
 
 /// Lexes, filters newlines and parses a whole module.
 pub fn parse_module(file: FileId, src: &str) -> (Module, Vec<Diagnostic>) {
@@ -71,6 +72,17 @@ pub(crate) struct Parser {
     /// The source nests too deeply: the index in `diags` of the error that says so, the last one
     /// that counts (the parser goes on at the end of the file).
     too_deep: Option<usize>,
+    /// Where speculation failed, so that it isn't tried again when the source around it is
+    /// parsed a second time (each level of nesting would double the work).
+    failed: HashSet<(Guess, usize, bool, bool)>,
+}
+
+/// What the parser speculates about.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Guess {
+    Arrow,
+    FnType,
+    TypeArgs,
 }
 
 /// Tokens an expression's operand can start with (after a `?`, they make it a ternary's).
@@ -157,6 +169,7 @@ impl Parser {
             in_expr_type: false,
             depth: 0,
             too_deep: None,
+            failed: HashSet::new(),
         }
     }
 
@@ -310,7 +323,11 @@ impl Parser {
     }
 
     /// Runs `f`; if it fails or reports an error, rewinds and returns `None`.
-    fn speculate<T>(&mut self, f: impl FnOnce(&mut Parser) -> Option<T>) -> Option<T> {
+    fn speculate<T>(&mut self, what: Guess, f: impl FnOnce(&mut Parser) -> Option<T>) -> Option<T> {
+        let key = (what, self.pos, self.in_guard, self.in_expr_type);
+        if self.failed.contains(&key) {
+            return None;
+        }
         let snap = self.snapshot();
         let saved_last = self.last_error_pos;
         match f(self) {
@@ -318,6 +335,7 @@ impl Parser {
             _ => {
                 self.restore(snap);
                 self.last_error_pos = saved_last;
+                self.failed.insert(key);
                 None
             }
         }

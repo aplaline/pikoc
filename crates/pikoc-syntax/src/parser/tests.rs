@@ -410,3 +410,16 @@ const config = try {
 try f() catch (e) g()
 "##));
 }
+
+/// Each level doubled the time: these took longer than anyone would wait.
+#[test]
+fn nested_guesses_take_linear_time() {
+    let n = 60;
+    let file = pikoc_diag::FileId(0);
+    let assigns = format!("{}1{}", "(a = ".repeat(n), ")".repeat(n));
+    assert_eq!(super::parse_expr(file, &assigns).1.len(), 0);
+    let less = format!("{}1{}", "a < (a = ".repeat(n), ")".repeat(n));
+    assert_eq!(super::parse_expr(file, &less).1.len(), 0);
+    let types = format!("const f: {}int{} = 1", "(a: ".repeat(n), ")".repeat(n));
+    assert_ne!(super::parse_module(file, &types).1.len(), 0);
+}

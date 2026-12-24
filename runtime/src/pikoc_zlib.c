@@ -65,7 +65,8 @@ static int64_t zs_run(Zs *s, const unsigned char *in, size_t n) {
         if (s->len >= 4 && memcmp(s->out + s->len - 4, tail, 4) == 0) s->len -= 4;
         return (int64_t)s->len;
     }
-    for (int part = 0; part < 2; part++) {
+    int ended = 0;
+    for (int part = 0; part < 2 && !ended; part++) {
         s->z.next_in = part == 0 ? in : tail;
         s->z.avail_in = part == 0 ? (unsigned int)n : 4;
         while (s->z.avail_in > 0) {
@@ -76,11 +77,23 @@ static int64_t zs_run(Zs *s, const unsigned char *in, size_t n) {
             s->len = s->cap - s->z.avail_out;
             if (r != MZ_OK && r != MZ_BUF_ERROR && r != MZ_STREAM_END) return -1;
             if (s->limit > 0 && (int64_t)s->len > s->limit) return -2;
+            if (r == MZ_STREAM_END) {
+                /* A final block (BFINAL), which a message may have (RFC 7692 §7.2.3.5): the
+                 * next one starts a new stream. miniz takes no more input for this one, so
+                 * without that this loop wouldn't end. After the message's last byte, the
+                 * trailer isn't part of any block. */
+                if (mz_inflateReset(&s->z) != MZ_OK) return -1;
+                if (part == 1 || s->z.avail_in == 0) {
+                    ended = 1;
+                    break;
+                }
+                continue;
+            }
             if (r == MZ_BUF_ERROR && s->z.avail_out != 0) break; /* (no progress) */
         }
     }
     /* What's still buffered inside miniz comes out with more room. */
-    for (;;) {
+    while (!ended) {
         out_grow(s, 4096);
         s->z.next_out = s->out + s->len;
         s->z.avail_out = (unsigned int)(s->cap - s->len);
@@ -88,6 +101,7 @@ static int64_t zs_run(Zs *s, const unsigned char *in, size_t n) {
         size_t got = s->cap - s->z.avail_out - s->len;
         s->len += got;
         if (s->limit > 0 && (int64_t)s->len > s->limit) return -2;
+        if (r == MZ_STREAM_END && mz_inflateReset(&s->z) != MZ_OK) return -1;
         if (got == 0 || r != MZ_OK) break;
     }
     return (int64_t)s->len;

@@ -395,7 +395,7 @@ impl Style<'_, '_, '_> {
 
     fn semicolons(&mut self) {
         let toks = &self.cx.tokens;
-        // Brackets: whether each `(` opens a `for` header.
+        // Brackets: whether a `;` in each separates its parts, a `for` header's or `[T; n]`'s.
         let mut stack: Vec<bool> = Vec::new();
         let mut found = Vec::new();
         for (i, t) in toks.iter().enumerate() {
@@ -406,7 +406,8 @@ impl Style<'_, '_, '_> {
                             || (i >= 2 && toks[i - 2].kind == TokenKind::Kw(Kw::For)));
                     stack.push(after_for);
                 }
-                TokenKind::Punct(Punct::LBracket | Punct::LBrace) => stack.push(false),
+                TokenKind::Punct(Punct::LBracket) => stack.push(true),
+                TokenKind::Punct(Punct::LBrace) => stack.push(false),
                 TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::RBrace) => {
                     stack.pop();
                 }

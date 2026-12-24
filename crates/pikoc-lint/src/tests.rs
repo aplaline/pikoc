@@ -1046,3 +1046,13 @@ fn needed_parentheses_stay() {
         1
     );
 }
+
+#[test]
+fn semicolons_in_brackets_are_not_extra() {
+    let text = "const xs: [int;\n  3] = [0;\n  3]\nprintln(xs.length);\n";
+    let out = rule("extraSemi", text);
+    assert!(
+        out.starts_with("4:19 ") && out.lines().count() == 1,
+        "{out}"
+    );
+}

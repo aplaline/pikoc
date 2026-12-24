@@ -12,6 +12,11 @@ const { port = 8080, host = "localhost" } = opts     // defaults apply when the 
 of a class instance) as a new anonymous object (§2), a shallow copy as in JavaScript: `rest` above
 is a `{ z: f64 }` when `point` is a `{ x, y, z }` (#53).
 
+A `let` can be declared without a value (`let x: T`). It has to be assigned on every path to where
+it's read, and to where a closure that reads it is made; anything else is a compile error (E0359).
+A nullable one (`let x: T?`) starts as `null`. For a top-level `let` that functions use, the
+functions check when they run, and panic if it has no value yet.
+
 `var` is accepted as `let` (#390), without JavaScript's function scoping or hoisting: every binding is block-scoped. Using a binding before its
 declaration is a compile error. Top-level function and type declarations are an exception: they
 can be referenced from anywhere in the module. So a function can be called before a top-level

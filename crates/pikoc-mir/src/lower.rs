@@ -51,6 +51,7 @@ pub fn lower(
     file_id: pikoc_diag::FileId,
 ) -> (mir::Program, Vec<Diagnostic>) {
     let file = sources.file(file_id);
+    let (early_globals, late_globals) = early_globals(program);
     let mut cx = Cx {
         program,
         types,
@@ -71,7 +72,8 @@ pub fn lower(
         inline_entry: false,
         synths: Vec::new(),
         synth_globals: Vec::new(),
-        early_globals: early_globals(program),
+        early_globals,
+        late_globals,
         unknown_tags: Vec::new(),
         export_items: Vec::new(),
     };
@@ -1266,6 +1268,8 @@ struct Cx<'a> {
     /// Top-level bindings a function can use before their declarations have run (see
     /// `early_globals`): each gets an "initialized" flag, checked where functions use it.
     early_globals: HashSet<hir::GlobalId>,
+    /// Those of them declared without a value (`let x: T`): the flag is set when they get one.
+    late_globals: HashSet<hir::GlobalId>,
     /// The types values of `unknown` were made from (#53), by tag (from 2: 0 is null, 1 a class
     /// object).
     unknown_tags: Vec<Ty>,
@@ -3906,11 +3910,12 @@ impl FnBuilder<'_, '_> {
             let flag = self.cx.inited_flag(g);
             let ok = Operand::Copy(Place::global(flag));
             let name = self.cx.program.global(g).name.clone();
-            self.panic_unless(
-                ok,
-                &format!("`{name}` used before its declaration ran"),
-                span,
-            );
+            let msg = if self.cx.late_globals.contains(&g) {
+                format!("`{name}` used before it was assigned")
+            } else {
+                format!("`{name}` used before its declaration ran")
+            };
+            self.panic_unless(ok, &msg, span);
         }
         self.place(v)
     }
@@ -4233,6 +4238,9 @@ impl FnBuilder<'_, '_> {
                     let t = self.var_ty(Var::Local(*l));
                     let v = match init {
                         Some(init) => self.expr(init),
+                        None if matches!(t, Ty::Nullable(_)) => {
+                            self.convert(Operand::Const(Const::Void), &Ty::Null, &t, *span)
+                        }
                         None => Operand::Const(Const::Void),
                     };
                     self.assign(Place::local(Local(l.0)), Rvalue::BoxNew(t, v), *span);
@@ -4244,9 +4252,16 @@ impl FnBuilder<'_, '_> {
                             let p = self.place(*var);
                             self.assign(p, Rvalue::Use(v), *span);
                         }
+                    } else if let t @ Ty::Nullable(_) = self.var_ty(*var) {
+                        // (Only a nullable one can be read before it's assigned.)
+                        let null = Operand::Const(Const::Void);
+                        let v = self.convert(null, &Ty::Null, &t, *span);
+                        let p = self.place(*var);
+                        self.assign(p, Rvalue::Use(v), *span);
                     }
                     if let Var::Global(g) = var
                         && self.cx.early_globals.contains(g)
+                        && !self.cx.late_globals.contains(g)
                     {
                         let flag = self.cx.inited_flag(*g);
                         let t = Rvalue::Use(Operand::Const(Const::Bool(true)));
@@ -5217,6 +5232,19 @@ impl FnBuilder<'_, '_> {
                 self.assign(field, Rvalue::Use(v), e.span);
                 self.cell_set(cell, &cell_ty, Operand::Copy(tmp), e.span);
                 Operand::Const(Const::Void)
+            }
+            // The first value of a `let x: T` that functions use: from now on they can.
+            ExprKind::Assign {
+                op: None,
+                target: hir::Target::Var(v @ Var::Global(g)),
+                value,
+            } if self.cx.late_globals.contains(g) => {
+                let place = self.place(*v);
+                let result = self.assign_to(e, &None, value, place, Vec::new());
+                let flag = self.cx.inited_flag(*g);
+                let t = Rvalue::Use(Operand::Const(Const::Bool(true)));
+                self.assign(Place::global(flag), t, e.span);
+                result
             }
             ExprKind::Assign { op, target, value } => {
                 let mut checks = Vec::new();
@@ -11014,8 +11042,9 @@ enum SynthGlobal {
 /// The top-level bindings a function might use before their declarations run: those declared
 /// after top-level code of the same file that can call functions (or in such code), and used by
 /// some function. Bindings declared before any such code need no check: an imported module's code
-/// runs before the importer's, so nothing else can reach them early.
-fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
+/// runs before the importer's, so nothing else can reach them early. The second set: those
+/// declared without a value (of a type that isn't nullable), checked wherever a function uses them.
+fn early_globals(p: &hir::Program) -> (HashSet<hir::GlobalId>, HashSet<hir::GlobalId>) {
     fn block(b: &hir::Block, f: &mut dyn FnMut(&Expr)) {
         for s in &b.stmts {
             match s {
@@ -11091,6 +11120,7 @@ fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
         block(&f.body, &mut |e| used(e, &mut in_fns));
     }
     let mut early = HashSet::new();
+    let mut late = HashSet::new();
     for f in p.fns.iter().filter(|f| f.is_entry) {
         let mut ran_code_in = HashSet::new();
         for s in &f.body.stmts {
@@ -11108,11 +11138,16 @@ fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
                 ..
             } = s
                 && in_fns.contains(g)
-                && ran_code_in.contains(&span.file)
             {
-                early.insert(*g);
+                let no_value = init.is_none() && !matches!(p.global(*g).ty, Some(Ty::Nullable(_)));
+                if no_value {
+                    late.insert(*g);
+                }
+                if no_value || ran_code_in.contains(&span.file) {
+                    early.insert(*g);
+                }
             }
         }
     }
-    early
+    (early, late)
 }

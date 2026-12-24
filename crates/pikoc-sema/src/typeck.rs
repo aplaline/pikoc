@@ -316,6 +316,7 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
         .iter()
         .any(|d| d.is_error() && d.code != Some(codes::UNHANDLED_ERROR))
     {
+        c.diags.extend(crate::unassigned::check(program, &c.types));
         let more = crate::throws::check(program, &mut c.types);
         c.diags.extend(more);
     }

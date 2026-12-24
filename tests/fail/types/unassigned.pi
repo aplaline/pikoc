@@ -1,0 +1,45 @@
+// error: E0359
+// error: E0359
+// error: E0359
+// error: E0359
+// error: E0359
+// error: E0359
+// error: E0359
+// A `let` without a value, read where it may have none: it was whatever memory held.
+function branch(b: bool): int {
+  let v: int
+  if (b) v = 7
+  return v
+}
+function closure(): int {
+  let v: string
+  const g = () => v.length
+  v = "abc"
+  return g()
+}
+function loops(n: int): int {
+  let v: int
+  for (let i = 0; i < n; i++) v = i
+  return v
+}
+function caught(): string {
+  let v: string
+  try {
+    v = JSON.parse<string>("1")
+  } catch (e: JsonError) {
+    println(e.message)
+  }
+  return v
+}
+function compound(): int {
+  let v: int
+  v += 1
+  return v
+}
+function either(b: bool): bool {
+  let v: bool
+  if (b || top == "") v = true
+  return v
+}
+let top: string
+println(top.length)

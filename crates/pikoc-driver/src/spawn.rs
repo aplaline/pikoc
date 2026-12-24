@@ -81,10 +81,20 @@ pub fn output_within(cmd: &mut Command, limit: Duration) -> io::Result<Output> {
         if std::time::Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(io::Error::new(
-                io::ErrorKind::TimedOut,
-                format!("still running after {} s, killed", limit.as_secs()),
-            ));
+            // What it printed until then. (Something it started may still hold the pipes: not
+            // waited for long.)
+            std::thread::sleep(Duration::from_millis(200));
+            let mut text = format!("still running after {} s, killed", limit.as_secs());
+            for (name, r) in [("stdout", out), ("stderr", err)] {
+                if r.is_finished()
+                    && let Ok(bytes) = r.join()
+                    && !bytes.is_empty()
+                {
+                    let shown = String::from_utf8_lossy(&bytes);
+                    text += &format!("\n{name} so far:\n{}", shown.trim_end());
+                }
+            }
+            return Err(io::Error::new(io::ErrorKind::TimedOut, text));
         }
         std::thread::sleep(Duration::from_millis(10));
     };
@@ -116,11 +126,12 @@ mod tests {
         let out = output_within(&mut quick, Duration::from_secs(30)).unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout), "hi\n");
         assert_eq!(String::from_utf8_lossy(&out.stderr), "oops\n");
-        let mut hang = Command::new("sleep");
-        hang.arg("30");
+        let mut hang = Command::new("sh");
+        hang.args(["-c", "echo started; exec sleep 30"]);
         let started = std::time::Instant::now();
-        let e = output_within(&mut hang, Duration::from_millis(200)).unwrap_err();
+        let e = output_within(&mut hang, Duration::from_millis(1000)).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::TimedOut);
+        assert!(e.to_string().ends_with("stdout so far:\nstarted"), "{e}");
         assert!(started.elapsed() < Duration::from_secs(10));
     }
 

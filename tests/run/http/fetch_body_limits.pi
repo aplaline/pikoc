@@ -28,6 +28,7 @@ function why(e: Error): string {
 async function body(name: string, response: string, init: RequestInit): Promise<void> throws Error {
   answer(response)
   const res = await fetch(url, init)
+  eprintln(`${name}${res.status}`)   // (Where it is, should it hang.)
   try {
     println(`${name}head ${res.status}, then ${await res.text()}`)
   } catch (e) {
@@ -42,16 +43,19 @@ await body("", part, { signal: ac.signal })
 await body("without a length: ", "HTTP/1.1 200 OK\r\n\r\nabc", { timeout: 300 })
 
 answer("")
+eprintln("upload")
 try {
   const res = await fetch(url, { method: "POST", body: new Uint8Array(20000000), timeout: 300 })
   println(`upload: ${res.status}`)
 } catch (e) {
   println(`upload: ${why(e)}`)
 }
+eprintln("in time")
 answer("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhello")
 println(`in time: ${await (await fetch(url, { timeout: 5000 })).text()}`)
 answer("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhel")
 const last = await fetch(url, { timeout: 3600000 })
+eprintln("closing")
 for (const c of open) c.close()
 listener.close()
 println("done")

@@ -2365,6 +2365,7 @@ typedef struct Sock {
     wasi_sockets_udp_own_outgoing_datagram_stream_t dout;
     int shut_rd;
     int eof; /* the peer closed its side */
+    int aborted; /* closed while a write waited (see `sock_park`) */
     /* Writes happen in the order they're made (a TLS record can't be interleaved): the one
      * in progress, and the ones queued behind it. */
     Job *writer;
@@ -2763,6 +2764,39 @@ static void sock_close(Sock *k) {
     if (k->udp) wasi_sockets_udp_udp_socket_drop_own(k->usock);
     else wasi_sockets_tcp_tcp_socket_drop_own(k->tcp);
     free(k);
+}
+
+/* Aborted sockets whose write the host is still doing. Dropping the output stream then waits for
+ * it, and with it the whole program, for as long as the peer doesn't read. So they're kept until
+ * it's over (the peer reads, or closes its side), or the program ends. */
+typedef struct {
+    Sock *k;
+    wasi_io_poll_own_pollable_t written;
+} Parked;
+static Parked *parked;
+static size_t nparked, capparked;
+
+static void sock_park(Sock *k) {
+    if (nparked == capparked) {
+        capparked = capparked ? capparked * 2 : 8;
+        parked = realloc(parked, capparked * sizeof *parked);
+        if (!parked) abort();
+    }
+    parked[nparked++] = (Parked){
+        k, wasi_io_streams_method_output_stream_subscribe(wasi_io_streams_borrow_output_stream(k->out))};
+}
+
+/* Closes the parked sockets whose write is over. */
+static void sock_unpark(void) {
+    for (size_t i = 0; i < nparked;) {
+        if (!wasi_io_poll_method_pollable_ready(wasi_io_poll_borrow_pollable(parked[i].written))) {
+            i++;
+            continue;
+        }
+        wasi_io_poll_pollable_drop_own(parked[i].written);
+        sock_close(parked[i].k);
+        parked[i] = parked[--nparked];
+    }
 }
 
 static int net_step(Job *j);
@@ -3207,6 +3241,7 @@ static int net_step(Job *j) {
 
 /* Starts socket job `j`. */
 static void net_submit(Job *j) {
+    sock_unpark();
     j->wasi_pollable = -1;
     if (net_step(j)) {
         state_free(j);
@@ -3329,9 +3364,9 @@ static int64_t net_control(int64_t op, int64_t a, int64_t b) {
     Sock *k = sock_of(a);
     if (!k) return -1;
     if (op == 120) {
-        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
         if (b == 3) net_fail_writes(a, k);
-        if (!k->udp) {
+        else if (b != 0 && !k->aborted) pikoc_tls_close_notify((int)a);
+        if (!k->udp && !k->aborted) {
             wasi_sockets_network_error_code_t e;
             wasi_sockets_tcp_method_tcp_socket_shutdown(
                 wasi_sockets_tcp_borrow_tcp_socket(k->tcp),
@@ -3340,6 +3375,7 @@ static int64_t net_control(int64_t op, int64_t a, int64_t b) {
                          : WASI_SOCKETS_TCP_SHUTDOWN_TYPE_BOTH,
                 &e);
         }
+        if (b == 3) k->aborted = 1;
         if (b != 1) {
             k->shut_rd = 1;
             net_release(a, 0);
@@ -3355,8 +3391,10 @@ static int64_t net_control(int64_t op, int64_t a, int64_t b) {
         finish(k->queued[i]);
     }
     free(k->queued);
-    sock_close(k);
     socks[a - SOCK_BASE] = NULL;
+    if (k->aborted && k->streams) sock_park(k);
+    else sock_close(k);
+    sock_unpark();
     return 0;
 }
 

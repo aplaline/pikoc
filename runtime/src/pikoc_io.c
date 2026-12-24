@@ -2003,6 +2003,10 @@ static void child_wait(Job *j) {
  * stream (stdin, stdout, stderr: 0 inherit, 1 pipe, 2 null) and 64 for a cleared
  * environment. r = pid (or -kind, r2 = errno); text = "<stdin fd> <stdout fd> <stderr fd>"
  * (-1 where not piped). */
+/* Workers share the environment, which the C library doesn't protect: held while it's read
+ * (as long as its strings are in use) or changed. */
+static pthread_mutex_t env_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const char *prog,
                         const char *t, size_t tlen) {
     /* What the program printed comes before the child's output (#14). */
@@ -2031,6 +2035,7 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
     for (int64_t i = 0; i < argc; i++) argv[i + 1] = (char *)fields[1 + i];
     /* The environment: ours (unless cleared) with the overrides replacing or adding. */
     size_t nenv = 0;
+    pthread_mutex_lock(&env_lock);
     if (!(modes & 64))
         while (environ[nenv]) nenv++;
     char **envp = calloc(nenv + (size_t)envc + 1, sizeof *envp);
@@ -2120,6 +2125,7 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
         err = posix_spawnp(&pid, prog, &fa, &attr, argv, envp);
         if (!err) live_add(pid);
     }
+    pthread_mutex_unlock(&env_lock);
     posix_spawnattr_destroy(&attr);
     posix_spawn_file_actions_destroy(&fa);
     for (int i = 0; i < 3; i++) {
@@ -2173,29 +2179,37 @@ static int64_t process_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c,
     case 114: { /* getenv(s): r = 1 when set, text = its value */
         Job *j = result_job(q);
         char *name = cstr(s, NULL);
+        pthread_mutex_lock(&env_lock);
         const char *v = getenv(name);
-        free(name);
         j->r = v != NULL;
         if (v) text_add(j, v, strlen(v));
+        pthread_mutex_unlock(&env_lock);
+        free(name);
         return j->id;
     }
     case 115: { /* setenv(s, t) */
         char *name = cstr(s, NULL), *value = cstr(t, NULL);
+        pthread_mutex_lock(&env_lock);
         int r = setenv(name, value, 1);
+        pthread_mutex_unlock(&env_lock);
         free(name);
         free(value);
         return r;
     }
     case 116: { /* unsetenv(s) */
         char *name = cstr(s, NULL);
+        pthread_mutex_lock(&env_lock);
         int r = unsetenv(name);
+        pthread_mutex_unlock(&env_lock);
         free(name);
         return r;
     }
     case 117: { /* every variable: "NAME=value\0" each */
         Job *j = result_job(q);
         text_add(j, "", 0);
+        pthread_mutex_lock(&env_lock);
         for (char **e = environ; *e; e++) text_add(j, *e, strlen(*e) + 1);
+        pthread_mutex_unlock(&env_lock);
         return j->id;
     }
     case 118: /* exit(a) */

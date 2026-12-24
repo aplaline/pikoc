@@ -1206,10 +1206,29 @@ static void run(Job *j) {
             close(in);
             return;
         }
-        int out = open(j->t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, st.st_mode & 07777);
-        if (out < 0) {
+        /* (Truncated only once it's known not to be `s` itself, by another name or a link.) */
+        int out = open(j->t, O_WRONLY | O_CREAT | O_CLOEXEC, st.st_mode & 07777);
+        struct stat to;
+        if (out < 0 || fstat(out, &to) < 0) {
             fail(j);
             close(in);
+            if (out >= 0) close(out);
+            return;
+        }
+        if (to.st_dev == st.st_dev && to.st_ino == st.st_ino) {
+            close(in);
+            close(out);
+            return;
+        }
+        int bad = S_ISREG(to.st_mode) && ftruncate(out, 0) < 0;
+#if !defined(__wasi__)
+        /* (A file that was there keeps its mode when opened.) */
+        if (!bad && S_ISREG(to.st_mode)) bad = fchmod(out, st.st_mode & 07777) < 0;
+#endif
+        if (bad) {
+            fail(j);
+            close(in);
+            close(out);
             return;
         }
         char buf[65536];

@@ -902,6 +902,10 @@ impl Interp<'_, '_> {
                 if fs::metadata(s).is_ok_and(|m| m.is_dir()) {
                     return err(std::io::Error::from(ErrorKind::IsADirectory));
                 }
+                // (Itself, by another name or a link: `fs::copy` would empty it.)
+                if same_file(s, t) {
+                    return ok;
+                }
                 fs::copy(s, t).map_or_else(err, |_| ok)
             }
             38 => {
@@ -1040,6 +1044,23 @@ impl Interp<'_, '_> {
         let bufs = self.shared.buffers.lock().expect("buffers");
         let mem = bufs.mem.get(&handle).map(Vec::as_slice).unwrap_or(&[]);
         mem[..(len.max(0) as usize).min(mem.len())].to_vec()
+    }
+}
+
+/// Whether two paths are one file.
+fn same_file(a: &str, b: &str) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
     }
 }
 

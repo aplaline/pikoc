@@ -6322,7 +6322,14 @@ impl FnBuilder<'_, '_> {
         span: Span,
     ) -> Operand {
         let mut place = self.place_of(scrutinee);
-        if place.has_index() || !matches!(scrutinee.kind, ExprKind::Var(_)) {
+        // (A guard may assign the variable: the arms after it still look at the same value.)
+        let guards = arms.iter().any(|a| a.guard.is_some());
+        let stable = match scrutinee.kind {
+            ExprKind::Var(Var::Local(l)) => !guards || !self.hir_fn.local(l).mutable,
+            ExprKind::Var(Var::Global(g)) => !guards || !self.cx.program.global(g).mutable,
+            _ => false,
+        };
+        if place.has_index() || !stable {
             // A stable copy: arm bodies may change the array or variable it came from.
             let st = self.place_ty(&place);
             let t = Place::local(self.temp(st));

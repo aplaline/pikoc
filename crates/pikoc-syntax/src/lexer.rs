@@ -553,11 +553,13 @@ impl<'a> Lexer<'a> {
                     "invalid escape",
                 );
             };
+            // (`from_str_radix` takes a sign.)
+            let hex = |h: &str| h.bytes().all(|b| b.is_ascii_hexdigit());
             match e {
                 'x' => {
                     let h: String = (0..2).filter_map(|_| it.next().map(|(_, c)| c)).collect();
                     match u8::from_str_radix(&h, 16) {
-                        Ok(v) if h.len() == 2 && v <= 0x7F => out.push(v as char),
+                        Ok(v) if h.len() == 2 && hex(&h) && v <= 0x7F => out.push(v as char),
                         _ => bad(self, 2 + h.len(), "`\\x` takes two hex digits up to 7F"),
                     }
                 }
@@ -573,14 +575,14 @@ impl<'a> Lexer<'a> {
                             }
                             h.push(c);
                         }
-                        if closed && (1..=6).contains(&h.len()) {
+                        if closed && (1..=6).contains(&h.len()) && hex(&h) {
                             u32::from_str_radix(&h, 16).ok()
                         } else {
                             None
                         }
                     } else {
                         let h: String = (0..4).filter_map(|_| it.next().map(|(_, c)| c)).collect();
-                        if h.len() == 4 {
+                        if h.len() == 4 && hex(&h) {
                             u32::from_str_radix(&h, 16).ok()
                         } else {
                             None

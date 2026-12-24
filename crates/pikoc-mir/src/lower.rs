@@ -2901,6 +2901,33 @@ struct FnBuilder<'c, 'a> {
     read_early: HashSet<hir::ExprId>,
 }
 
+/// A field whose assignment calls code: there's no place to write to.
+enum Through {
+    /// `rec.name` of a `Map<string, V>`: `rec.get("name")`, `rec.set("name", …)` (#383).
+    Record {
+        recv: Operand,
+        key: Operand,
+        get: FnId,
+        set: FnId,
+        ty: Ty,
+        map: Ty,
+    },
+    /// A property with accessors.
+    Accessor {
+        recv: Operand,
+        getter: Option<FnId>,
+        setter: FnId,
+        ty: Ty,
+    },
+    /// A field, at `path`, of a struct in a reactive cell.
+    CellField {
+        cell: Operand,
+        cell_ty: Ty,
+        whole: Ty,
+        path: Vec<u32>,
+    },
+}
+
 /// Code that runs whenever control leaves a region (`return`, `break`, `continue`).
 #[derive(Clone, Copy)]
 enum Fin {
@@ -5147,6 +5174,11 @@ impl FnBuilder<'_, '_> {
                 self.user_call(e, m, object, &[index, value], Ty::Void);
                 Operand::Const(Const::Void)
             }
+            ExprKind::Assign { target, .. } | ExprKind::IncDec { target, .. }
+                if self.is_through(target) =>
+            {
+                self.write_through(e)
+            }
             ExprKind::Assign {
                 op: Some(_),
                 target,
@@ -5164,113 +5196,6 @@ impl FnBuilder<'_, '_> {
                 ops.extend(rest);
                 let v = self.call_fn_value(m, ops, t, e.span);
                 self.assign(place, Rvalue::Use(v), e.span);
-                Operand::Const(Const::Void)
-            }
-            // `rec.name = v` / `rec.name += v`: `rec.set("name", …)` (#383).
-            ExprKind::Assign {
-                op,
-                target:
-                    hir::Target::Field {
-                        id, object, name, ..
-                    },
-                value,
-            } if self.cx.types.records.contains(id) => {
-                let rt = self.ty_of(object);
-                let sid = self.cx.core_struct("Map");
-                let def = self.cx.program.struct_def(sid);
-                let (get, set) = (
-                    def.method("get").expect("Map.get"),
-                    def.method("set").expect("Map.set"),
-                );
-                let (get, set) = (self.method_of(get, &rt), self.method_of(set, &rt));
-                let recv = self.expr(object);
-                let key = Operand::Const(Const::Str(name.clone()));
-                let vt = self.ty(value);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let cur = self.call_fn_value(
-                            get,
-                            vec![recv.clone(), key.clone()],
-                            vt.clone().nullable(),
-                            e.span,
-                        );
-                        let cur = self.rvalue_to_temp(Rvalue::Unwrap(cur), vt.clone(), e.span);
-                        let rhs = self.expr(value);
-                        self.rvalue_to_temp(Rvalue::Binary(bin_op(*op), cur, rhs), vt, e.span)
-                    }
-                };
-                self.call_fn_value(set, vec![recv, key, v], rt, e.span);
-                Operand::Const(Const::Void)
-            }
-            ExprKind::Assign {
-                op,
-                target: target @ hir::Target::Field { id, object, .. },
-                value,
-            } if self.cx.types.setters.contains_key(id) => {
-                // `obj.prop = v` / `obj.prop += v` through accessors.
-                let setter = self.cx.types.setters[id];
-                let rt = self.ty_of(object);
-                let setter = self.method_of(setter, &rt);
-                let recv = self.expr(object);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let Some(getter) =
-                            self.cx.program.struct_def(self.class_of(object)).getter(
-                                match target {
-                                    hir::Target::Field { name, .. } => name,
-                                    _ => unreachable!(),
-                                },
-                            )
-                        else {
-                            return Operand::Const(Const::Void);
-                        };
-                        let vt = self.ty(value);
-                        let getter = self.method_of(getter, &rt);
-                        let cur =
-                            self.call_fn_value(getter, vec![recv.clone()], vt.clone(), e.span);
-                        let rhs = self.expr(value);
-                        self.rvalue_to_temp(Rvalue::Binary(bin_op(*op), cur, rhs), vt, e.span)
-                    }
-                };
-                self.call_fn_value(setter, vec![recv, v], Ty::Void, e.span);
-                Operand::Const(Const::Void)
-            }
-            ExprKind::Assign {
-                op,
-                target: hir::Target::Field { id, object, .. },
-                value,
-            } if self.struct_in_cell(object).is_some() => {
-                // `point.x = v` with `point` reactive: the struct is a value, so the whole
-                // value is written back (spec §16.6); also through nested struct fields
-                // (`state.pos.x = v`, #71).
-                let (base, path) = self.struct_in_cell(object).expect("checked");
-                let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
-                let st = self.ty_of(base);
-                let cell = self.expr_inner(base);
-                let cur = self.cell_get(cell.clone(), &cell_ty, e.span);
-                let tmp = Place::local(self.temp(st));
-                self.assign(tmp.clone(), Rvalue::Use(cur), e.span);
-                let mut inner = tmp.clone();
-                for i in path {
-                    inner = inner.field(i);
-                }
-                let field = inner.field(self.cx.types.fields[id]);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let rhs = self.expr(value);
-                        let ft = self.place_ty(&field);
-                        self.rvalue_to_temp(
-                            Rvalue::Binary(bin_op(*op), Operand::Copy(field.clone()), rhs),
-                            ft,
-                            e.span,
-                        )
-                    }
-                };
-                self.assign(field, Rvalue::Use(v), e.span);
-                self.cell_set(cell, &cell_ty, Operand::Copy(tmp), e.span);
                 Operand::Const(Const::Void)
             }
             // The first value of a `let x: T` that functions use: from now on they can.
@@ -5293,48 +5218,6 @@ impl FnBuilder<'_, '_> {
                 let result = self.assign_to(e, op, value, place, checks);
                 self.place_hook("__triggerObject", &hook_place, e.span);
                 result
-            }
-            ExprKind::IncDec {
-                target: hir::Target::Field { id, object, .. },
-                inc,
-                prefix,
-            } if self.struct_in_cell(object).is_some() => {
-                // `point.x++` with `point` reactive (or `state.pos.x++`): written back as a
-                // whole, as an assignment is (#71; it was lost).
-                let (base, path) = self.struct_in_cell(object).expect("checked");
-                let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
-                let st = self.ty_of(base);
-                let cell = self.expr_inner(base);
-                let cur = self.cell_get(cell.clone(), &cell_ty, e.span);
-                let tmp = Place::local(self.temp(st));
-                self.assign(tmp.clone(), Rvalue::Use(cur), e.span);
-                let mut inner = tmp.clone();
-                for i in path {
-                    inner = inner.field(i);
-                }
-                let field = inner.field(self.cx.types.fields[id]);
-                let vt = self.place_ty(&field);
-                let Ty::Int(it) = vt else {
-                    return Operand::Const(Const::Void);
-                };
-                let old = self.rvalue_to_temp(
-                    Rvalue::Use(Operand::Copy(field.clone())),
-                    vt.clone(),
-                    e.span,
-                );
-                let op = if *inc {
-                    mir::BinOp::Add
-                } else {
-                    mir::BinOp::Sub
-                };
-                let new = self.rvalue_to_temp(
-                    Rvalue::Binary(op, old.clone(), Operand::Const(Const::Int(1, it))),
-                    vt,
-                    e.span,
-                );
-                self.assign(field, Rvalue::Use(new.clone()), e.span);
-                self.cell_set(cell, &cell_ty, Operand::Copy(tmp), e.span);
-                if *prefix { new } else { old }
             }
             ExprKind::IncDec {
                 target,
@@ -9196,13 +9079,14 @@ impl FnBuilder<'_, '_> {
     /// method) is generic.
     /// Method `m` of a value of type `recv` (an instance for a generic type).
     fn method_of(&mut self, m: FnId, recv: &Ty) -> FnId {
-        let args = recv.type_args();
-        match self.cx.program.func(m).owner {
-            Some(sid) if !args.is_empty() => self
-                .cx
-                .instance(m, vec![(Ty::type_owner(sid), args.to_vec())]),
-            _ => m,
+        let Some(owner) = self.cx.program.func(m).owner else {
+            return m;
+        };
+        let args = self.cx.program.owner_args(recv, owner);
+        if args.is_empty() {
+            return m;
         }
+        self.cx.instance(m, vec![(Ty::type_owner(owner), args)])
     }
 
     /// `{ a: 1, [k]: v, ...m }` building a `Map<K, V>` (`ty`): `new Map`, then a `set` per entry
@@ -9874,6 +9758,249 @@ impl FnBuilder<'_, '_> {
     /// A write of a reactive cell (it triggers what depends on it).
     fn cell_set(&mut self, cell: Operand, cell_ty: &Ty, v: Operand, span: Span) {
         self.cell_call("__set", vec![cell, v], cell_ty, Ty::Void, span);
+    }
+
+    /// Whether assigning `target` calls code instead of writing a place (see [`Through`]).
+    fn is_through(&self, target: &hir::Target) -> bool {
+        let hir::Target::Field { id, object, .. } = target else {
+            return false;
+        };
+        self.cx.types.records.contains(id)
+            || self.cx.types.setters.contains_key(id)
+            || self.struct_in_cell(object).is_some()
+    }
+
+    /// `target` (an [`Self::is_through`] one), its object evaluated.
+    fn through(&mut self, target: &hir::Target, span: Span) -> Through {
+        let hir::Target::Field {
+            id, object, name, ..
+        } = target
+        else {
+            unreachable!("a field")
+        };
+        let rt = self.ty_of(object);
+        if self.cx.types.records.contains(id) {
+            let sid = self.cx.core_struct("Map");
+            let def = self.cx.program.struct_def(sid);
+            let (get, set) = (
+                def.method("get").expect("Map.get"),
+                def.method("set").expect("Map.set"),
+            );
+            let (get, set) = (self.method_of(get, &rt), self.method_of(set, &rt));
+            return Through::Record {
+                recv: self.expr(object),
+                key: Operand::Const(Const::Str(name.clone())),
+                get,
+                set,
+                ty: rt.type_args()[1].clone(),
+                map: rt,
+            };
+        }
+        if let Some(setter) = self.cx.types.setters.get(id).copied() {
+            let sid = self.class_of(object);
+            let getter = self.cx.program.struct_def(sid).getter(name);
+            let owner = self.cx.program.func(setter).owner;
+            let ty = self.cx.sig(setter).params[0].clone();
+            let ty = match owner {
+                Some(o) => {
+                    let args = self.cx.program.owner_args(&rt, o);
+                    self.mono(&ty.subst(Ty::type_owner(o), &args))
+                }
+                None => ty,
+            };
+            return Through::Accessor {
+                getter: getter.map(|g| self.method_of(g, &rt)),
+                setter: self.method_of(setter, &rt),
+                recv: self.expr(object),
+                ty,
+            };
+        }
+        // `point.x = v` with `point` reactive: the struct is a value, so the whole value is
+        // written back (spec §16.6); also through nested struct fields (`state.pos.x = v`, #71).
+        let (base, mut path) = self.struct_in_cell(object).expect("checked");
+        path.push(self.cx.types.fields[id]);
+        let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
+        let whole = self.ty_of(base);
+        let cell = self.expr_inner(base);
+        let cell = self.rvalue_to_temp(Rvalue::Use(cell), cell_ty.clone(), span);
+        Through::CellField {
+            cell,
+            cell_ty,
+            whole,
+            path,
+        }
+    }
+
+    /// The value of a reactive cell holding a struct, as a copy, and the field at `path` in it.
+    fn cell_field(
+        &mut self,
+        cell: &Operand,
+        cell_ty: &Ty,
+        whole: &Ty,
+        path: &[u32],
+        span: Span,
+    ) -> (Place, Place) {
+        let cur = self.cell_get(cell.clone(), cell_ty, span);
+        let copy = Place::local(self.temp(whole.clone()));
+        self.assign(copy.clone(), Rvalue::Use(cur), span);
+        let field = path.iter().fold(copy.clone(), |p, i| p.field(*i));
+        (copy, field)
+    }
+
+    /// The current value of `t`, in a temporary, and its type.
+    fn read_through(&mut self, t: &Through, span: Span) -> (Operand, Ty) {
+        match t {
+            Through::Record {
+                recv, key, get, ty, ..
+            } => {
+                let cur = self.call_fn_value(
+                    *get,
+                    vec![recv.clone(), key.clone()],
+                    ty.clone().nullable(),
+                    span,
+                );
+                (cur, ty.clone().nullable())
+            }
+            Through::Accessor {
+                recv, getter, ty, ..
+            } => {
+                let getter = getter.expect("type-checked: read and written");
+                let cur = self.call_fn_value(getter, vec![recv.clone()], ty.clone(), span);
+                (cur, ty.clone())
+            }
+            Through::CellField {
+                cell,
+                cell_ty,
+                whole,
+                path,
+            } => {
+                let (_, field) = self.cell_field(cell, cell_ty, whole, path, span);
+                let ty = self.place_ty(&field);
+                let cur = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(field)), ty.clone(), span);
+                (cur, ty)
+            }
+        }
+    }
+
+    fn set_through(&mut self, t: &Through, v: Operand, span: Span) {
+        match t {
+            Through::Record {
+                recv,
+                key,
+                set,
+                map,
+                ..
+            } => {
+                let args = vec![recv.clone(), key.clone(), v];
+                self.call_fn_value(*set, args, map.clone(), span);
+            }
+            Through::Accessor { recv, setter, .. } => {
+                self.call_fn_value(*setter, vec![recv.clone(), v], Ty::Void, span);
+            }
+            Through::CellField {
+                cell,
+                cell_ty,
+                whole,
+                path,
+            } => {
+                let (copy, field) = self.cell_field(cell, cell_ty, whole, path, span);
+                self.assign(field, Rvalue::Use(v), span);
+                self.cell_set(cell.clone(), cell_ty, Operand::Copy(copy), span);
+            }
+        }
+    }
+
+    /// `x = v`, `x op= v` and `x++` where assigning `x` calls code (see [`Through`]).
+    fn write_through(&mut self, e: &Expr) -> Operand {
+        let void = Operand::Const(Const::Void);
+        let (target, op, value) = match &e.kind {
+            ExprKind::Assign { op, target, value } => (target, *op, Some(&**value)),
+            ExprKind::IncDec { target, .. } => (target, None, None),
+            _ => unreachable!("a write"),
+        };
+        let t = self.through(target, e.span);
+        let (Some(op), Some(value)) = (op, value) else {
+            if let Some(value) = value {
+                let v = self.expr(value);
+                self.set_through(&t, v, e.span);
+                return void;
+            }
+            let ExprKind::IncDec { inc, prefix, .. } = e.kind else {
+                unreachable!("an assignment has a value")
+            };
+            let (old, vt) = self.read_present(&t, e.span);
+            let Ty::Int(it) = vt else {
+                return void;
+            };
+            let op = if inc {
+                mir::BinOp::Add
+            } else {
+                mir::BinOp::Sub
+            };
+            let one = Operand::Const(Const::Int(1, it));
+            let new = self.rvalue_to_temp(Rvalue::Binary(op, old.clone(), one), vt, e.span);
+            self.set_through(&t, new.clone(), e.span);
+            return if prefix { new } else { old };
+        };
+        // `&&=`, `||=`, `??=`: the value is evaluated and assigned only when the current one
+        // calls for it.
+        if matches!(op, ast::BinOp::And | ast::BinOp::Or | ast::BinOp::Nullish) {
+            let cond = if op == ast::BinOp::Nullish {
+                let (cur, _) = self.read_through(&t, e.span);
+                self.rvalue_to_temp(Rvalue::IsNull(cur), Ty::Bool, e.span)
+            } else {
+                let (cur, _) = self.read_present(&t, e.span);
+                if op == ast::BinOp::And {
+                    cur
+                } else {
+                    self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, cur), Ty::Bool, e.span)
+                }
+            };
+            let write = self.new_block();
+            let join = self.new_block();
+            self.terminate(Terminator::Branch {
+                cond,
+                then: write,
+                else_: join,
+            });
+            self.switch_to(write);
+            let v = self.expr(value);
+            self.set_through(&t, v, e.span);
+            self.terminate(Terminator::Goto(join));
+            self.switch_to(join);
+            return void;
+        }
+        let (cur, vt) = self.read_present(&t, e.span);
+        let v = if let Some(m) = self.cx.types.op_calls.get(&e.id).copied() {
+            // `x += w` with `operator +`.
+            let cur = self.in_place(cur, &vt, e.span);
+            let mut ops = vec![self.receiver(&cur, &vt, e.span)];
+            ops.extend(self.call_operands(e, m, std::slice::from_ref(value)));
+            self.call_fn_value(m, ops, vt, e.span)
+        } else {
+            let mut rhs = self.expr(value);
+            if op == ast::BinOp::Add && vt.erase() == Ty::Str {
+                let from = self.cx.final_ty(value.id);
+                rhs = self.stringify(rhs, &from, value.span);
+            }
+            self.rvalue_to_temp(Rvalue::Binary(bin_op(op), cur, rhs), vt, e.span)
+        };
+        self.set_through(&t, v, e.span);
+        void
+    }
+
+    /// [`Self::read_through`] for an operator, which needs a value: a record without the key
+    /// panics.
+    fn read_present(&mut self, t: &Through, span: Span) -> (Operand, Ty) {
+        let (cur, ty) = self.read_through(t, span);
+        let (Through::Record { .. }, Ty::Nullable(inner)) = (t, &ty) else {
+            return (cur, ty);
+        };
+        let null = self.rvalue_to_temp(Rvalue::IsNull(cur.clone()), Ty::Bool, span);
+        let ok = self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, null), Ty::Bool, span);
+        self.panic_unless(ok, panics::NULL_UNWRAP, span);
+        let v = self.rvalue_to_temp(Rvalue::Unwrap(cur), (**inner).clone(), span);
+        (v, (**inner).clone())
     }
 
     /// `x = v`, `x op= v` and `x++` where `x` holds a reactive cell (spec §16.2).

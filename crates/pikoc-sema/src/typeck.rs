@@ -1031,6 +1031,44 @@ impl<'p> Checker<'p> {
         self.infer_with(e, None)
     }
 
+    /// `x.name += v` and `x.name++` of a property read it first: it needs a getter, of the type
+    /// (`ty`) the setter takes.
+    fn check_readable(&mut self, target: &Target, ty: &Ty) {
+        let Target::Field {
+            id,
+            object,
+            name,
+            name_span,
+        } = target
+        else {
+            return;
+        };
+        if !self.types.setters.contains_key(id) {
+            return;
+        }
+        let ot = self.types.expr(object.id).strip_immutable();
+        let Ty::Class(sid, ..) = &ot else {
+            return;
+        };
+        let Some(g) = self.program.struct_def(*sid).getter(name) else {
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNKNOWN_MEMBER,
+                    format!("`{name}` has a setter but no getter"),
+                )
+                .primary(*name_span, "its value is read first"),
+            );
+            return;
+        };
+        let owner = self.program.func(g).owner.unwrap_or(*sid);
+        let ret = self.types.sigs[g.0 as usize]
+            .ret
+            .subst(Ty::type_owner(owner), &self.program.owner_args(&ot, owner));
+        if ret != *ty {
+            self.mismatch(*name_span, &Expect::new(ty.clone()), &ret);
+        }
+    }
+
     // ------------------------------------------------------------ narrowing
 
     fn narrowed(&self, v: Var) -> Option<&Ty> {
@@ -2768,7 +2806,15 @@ impl<'p> Checker<'p> {
                     None => {
                         self.check(value, &Expect::from(vt, origin));
                     }
+                    // `counts.x ??= 0`: a record may not have the key.
+                    Some(BinOp::Nullish)
+                        if matches!(target, Target::Field { id, .. }
+                            if self.types.records.contains(id)) =>
+                    {
+                        self.check(value, &Expect::from(vt, origin));
+                    }
                     Some(op) => {
+                        self.check_readable(target, &vt);
                         self.compound(e, *op, vt, value);
                     }
                 }
@@ -2799,6 +2845,7 @@ impl<'p> Checker<'p> {
                 }
                 self.check_assignable(target, e.span);
                 let (t, _) = self.target_ty(target);
+                self.check_readable(target, &t);
                 if !t.is_int() && !t.is_error() {
                     self.invalid_operand(e.span, "`++`/`--`", &t, "an integer");
                     return Ty::Error;
@@ -5135,18 +5182,20 @@ impl<'p> Checker<'p> {
                         self.types.records.insert(*id);
                         (args.get(1).cloned().unwrap_or(Ty::Error), None)
                     }
-                    Ty::Class(sid, _, _) => {
+                    Ty::Class(sid, ..) => {
                         let def = self.program.struct_def(sid);
                         if def.field(name).is_none()
                             && let Some(f) = def.setter(name)
                         {
                             self.check_access(sid, name, *name_span);
                             self.types.setters.insert(*id, f);
+                            // (Of a generic class: with this object's type arguments.)
+                            let owner = self.program.func(f).owner.unwrap_or(sid);
+                            let args = self.program.owner_args(&ot, owner);
                             let t = self.types.sigs[f.0 as usize]
                                 .params
                                 .first()
-                                .cloned()
-                                .unwrap_or(Ty::Error);
+                                .map_or(Ty::Error, |t| t.subst(Ty::type_owner(owner), &args));
                             return (t, None);
                         }
                         if def.field(name).is_none() && def.getter(name).is_some() {
@@ -5260,11 +5309,21 @@ impl<'p> Checker<'p> {
             if f.ret.is_none() && self.state[g.0 as usize] == FnState::Unchecked {
                 self.check_fn(g);
             }
-            // A generic class's getter: its result in the receiver's type arguments.
+            // A generic class's getter (or its generic base's): its result in the receiver's type
+            // arguments.
             let args = std::mem::take(&mut self.recv_args);
+            let owner = f.owner.unwrap_or(sid);
+            let args: Vec<Ty> = if owner == sid {
+                args
+            } else {
+                let base = self.program.base_args_of(sid, owner).unwrap_or_default();
+                base.iter()
+                    .map(|t| t.subst(Ty::type_owner(sid), &args))
+                    .collect()
+            };
             return self.types.sigs[g.0 as usize]
                 .ret
-                .subst(Ty::type_owner(sid), &args);
+                .subst(Ty::type_owner(owner), &args);
         }
         if def.field(name).is_none() && !def.methods_named(name).is_empty() {
             return self.bound_method(id, sid, name, span, want);

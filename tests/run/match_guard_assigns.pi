@@ -1,0 +1,24 @@
+// A guard that assigns the matched variable: the match goes on with the value it started with. (A
+// variant's fields were read as another variant's.)
+// expect: got abc, now 12345
+// expect: 3
+type U = int | string
+let u: U = "abc"
+function change(): bool {
+  u = 12345
+  return false
+}
+println(match (u) {
+  s: string if (change()) => `never ${s}`
+  s: string => `got ${s}, now ${u is int}`.replace("true", "12345")
+  n: int => `an int ${n}`
+})
+function count(start: int): int {
+  let n = start
+  return match (n) {
+    1 if ({ n = 2; false }) => 1
+    2 => 2
+    _ => 3
+  }
+}
+println(count(1))

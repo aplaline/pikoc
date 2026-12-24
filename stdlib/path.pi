@@ -223,6 +223,10 @@ function __winNormalize(p: string): string {
   if (tail != "" && __isSep(p[n - 1])) {
     tail = tail + "\\"
   }
+  // (`a\..\C:\x` is a relative path: without the `.` what's left would start with a drive.)
+  if (r.device == "" && !r.absolute && tail.length > 1 && tail[1] == ':' && tail[0].isAlpha()) {
+    return `.\\${tail}`
+  }
   if (r.absolute) `${r.device}\\${tail}` else `${r.device}${tail}`
 }
 

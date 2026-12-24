@@ -182,8 +182,7 @@ pub fn libc(t: Target, cc: &Clang) -> Result<Wasi, String> {
 fn version_header() -> Result<PathBuf, String> {
     let version = std::fs::read_to_string(pikoc_runtime::musl_dir().join("VERSION"))
         .map_err(|e| format!("cannot read musl's VERSION: {e}"))?;
-    let dir = std::env::temp_dir()
-        .join("pikoc-cache")
+    let dir = pikoc_runtime::cache_dir()
         .join("wasi")
         .join(format!("include-{}", version.trim()));
     let file = dir.join("version.h");

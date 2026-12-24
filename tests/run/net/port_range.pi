@@ -1,0 +1,30 @@
+// A port outside 0–65535 is an error, not the port of its lowest 16 bits; and a name with a NUL
+// isn't cut there.
+// expect: Other: the port must be between 0 and 65535: 127.0.0.1:65616
+// expect: Other: the port must be between 0 and 65535: 127.0.0.1:65536
+// expect: Other: the port must be between 0 and 65535: 127.0.0.1:70000
+// expect: Other: the name contains a NUL character
+import { bind, connect, listen, NetError } from "std/net"
+
+try {
+  await connect(65616)
+} catch (e: NetError) {
+  println(`${e.kind}: ${e.message}`)
+}
+try {
+  await listen(65536)
+} catch (e: NetError) {
+  println(`${e.kind}: ${e.message}`)
+}
+const u = await bind(0)
+try {
+  await u.sendText("x", 70000)
+} catch (e: NetError) {
+  println(`${e.kind}: ${e.message}`)
+}
+u.close()
+try {
+  await connect(80, "localhost\u{0}.example.com")
+} catch (e: NetError) {
+  println(`${e.kind}: ${e.message.split(":")[0]}`)
+}

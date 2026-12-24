@@ -1,0 +1,22 @@
+// A message built in an arena is copied like any other: the arena ends (and its memory is used
+// again) before the worker reads it.
+// expect: first 20000 199990000
+// expect: second 20000 199990000
+import { Batch } from "./types"
+
+const w = new Worker<Batch, int>("./sum")
+let left = 2
+w.onmessage = (n: int) => {
+  left -= 1
+  if (left == 0) w.terminate()
+}
+function send(name: string) {
+  arena {
+    const xs: int[] = []
+    for (let i = 0; i < 20000; i++) xs.push(i)
+    const b: Batch = { name: `${name}${""}`, items: xs }
+    w.postMessage(b)
+  }
+}
+send("first")
+send("second")

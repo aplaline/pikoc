@@ -1,0 +1,26 @@
+// Names with `;` and quotes come back from a multipart body as they were, and a blob's type can't
+// add a header.
+// expect: "na;me" = "v; w"
+// expect: "q\"; filename=\"x" = "1"
+// expect: "back\\" = "2"
+// expect: "f" file "a;b.txt" type "application/octet-stream"
+// expect: "g" file "c.png" type "image/png"
+// expect: "" "text/plain; charset=utf-8" false
+function show(k: string, v: string | File): void {
+  match (v) {
+    s: string => println(`${k:?} = ${s:?}`),
+    f: File => println(`${k:?} file ${f.name:?} type ${f.type:?}`),
+  }
+}
+const fd = new FormData()
+fd.append("na;me", "v; w")
+fd.append("q\"; filename=\"x", "1")
+fd.append("back\\", "2")
+const bad = new File(["data"], "a;b.txt", { type: "text/plain\r\nX-Inj: 1" })
+fd.append("f", bad)
+fd.append("g", new File(["png"], "c.png", { type: "image/PNG" }))
+const r = new Response(fd)
+const raw = await r.clone().text()
+const back = await r.formData()
+for (const [k, v] of back) show(k, v)
+println(`${bad.type:?} ${new Blob([], "text/plain; charset=UTF-8").type:?} ${raw.toLowerCase().includes("x-inj")}`)

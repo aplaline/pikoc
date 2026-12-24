@@ -617,7 +617,8 @@ impl Interp<'_, '_> {
                     unsafe { pikoc_tls_free(raw_fd(&st)) };
                 }
             } else if let Some(Sock::Stream(st)) = net.socks.get(&a) {
-                if b != 0 {
+                // (3: both at once. While a write waits, a close_notify would too.)
+                if b == 1 || b == 2 {
                     // SAFETY: the descriptor is open (the stream is in the table).
                     unsafe { pikoc_tls_close_notify(raw_fd(st)) };
                 }
@@ -876,7 +877,10 @@ impl Interp<'_, '_> {
                 }
             }
             6 => {
-                let r = if a != 0 {
+                let r = if s.is_empty() {
+                    // (`create_dir_all` takes it for the current one.)
+                    Err(std::io::Error::from_raw_os_error(2))
+                } else if a != 0 {
                     fs::create_dir_all(s)
                 } else {
                     fs::create_dir(s)
@@ -901,6 +905,10 @@ impl Interp<'_, '_> {
             37 => {
                 if fs::metadata(s).is_ok_and(|m| m.is_dir()) {
                     return err(std::io::Error::from(ErrorKind::IsADirectory));
+                }
+                // (Itself, by another name or a link: `fs::copy` would empty it.)
+                if same_file(s, t) {
+                    return ok;
                 }
                 fs::copy(s, t).map_or_else(err, |_| ok)
             }
@@ -1040,6 +1048,23 @@ impl Interp<'_, '_> {
         let bufs = self.shared.buffers.lock().expect("buffers");
         let mem = bufs.mem.get(&handle).map(Vec::as_slice).unwrap_or(&[]);
         mem[..(len.max(0) as usize).min(mem.len())].to_vec()
+    }
+}
+
+/// Whether two paths are one file.
+fn same_file(a: &str, b: &str) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
     }
 }
 

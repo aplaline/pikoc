@@ -1,0 +1,98 @@
+// A `let` without a value: assigned on every path to where it's used, `null` when it's nullable.
+// expect: big 1
+// expect: 3 null
+// expect: found 4
+// expect: x ok 7
+// expect: null null
+// expect: set in a closure
+// expect: from a function
+// panic: `never` used before it was assigned
+
+function size(n: int): string {
+  let s: string
+  let k: int
+  if (n > 5) {
+    s = "big"
+  } else if (n < 0) {
+    return "negative"
+  } else {
+    s = "small"
+  }
+  do {
+    k = 1
+  } while (k < 1)
+  return `${s} ${k}`
+}
+println(size(9))
+function kinds(): string {
+  let a: int
+  let b: string?
+  const f = () => b
+  loop {
+    a = 3
+    break
+  }
+  return `${a} ${f()}`
+}
+println(kinds())
+function find(xs: int[]): string {
+  let at: int
+  let i = 0
+  while (true) {
+    if (xs[i] > 3) {
+      at = xs[i]
+      break
+    }
+    i += 1
+  }
+  return `found ${at}`
+}
+println(find([1, 4, 9]))
+function tried(): string {
+  let v: string
+  let n: int
+  try {
+    v = JSON.parse<string>("\"x\"")
+  } catch (e: JsonError) {
+    v = "bad"
+  } finally {
+    n = 7
+  }
+  match (n) {
+    7 => { v += " ok" }
+    _ => { throw new RangeError("no") }
+  }
+  return `${v} ${n}`
+}
+println(tried())
+for (let i = 0; i < 2; i++) {
+  let each: string?
+  print(if (i == 0) `${each} ` else `${each}\n`)
+  each = "kept?"
+}
+function later(): string {
+  let v: string
+  const set = () => { v = "set in a closure" }
+  set()
+  v = v2(set)
+  return v
+}
+function v2(f: () => void): string {
+  f()
+  return "set in a closure"
+}
+println(later())
+
+let late: string
+const show = () => late
+function assign(): void {
+  late = "from a function"
+}
+assign()
+println(show())
+let never: string
+if (show() == "") {
+  never = ""
+}
+const use = () => never.length
+println(use())

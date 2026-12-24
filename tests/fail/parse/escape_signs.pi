@@ -1,0 +1,7 @@
+// error: E0003
+// error: E0003
+// error: E0003
+// Hex digits only: a sign isn't one.
+println("\x+5")
+println("\u+123")
+println("\u{+41}")

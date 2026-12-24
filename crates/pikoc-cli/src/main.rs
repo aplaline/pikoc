@@ -220,7 +220,10 @@ fn clang_resource_dir() -> Option<std::path::PathBuf> {
 fn main() -> ExitCode {
     // pikoc's own clang and archiver (decision 298), run by the driver as `pikoc clang …` and
     // `pikoc ar rcsD <out> <members>…`; not subcommands for users.
-    let args: Vec<String> = std::env::args().collect();
+    // (Lossily: `args()` panics for one that isn't UTF-8.)
+    let args: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     match args.get(1).map(String::as_str) {
         Some("clang") if pikoc_clang::AVAILABLE => {
             let mut cargs = args[2..].to_vec();
@@ -252,6 +255,18 @@ fn main() -> ExitCode {
     {
         pikoc_driver::use_own_clang(exe, rd);
     }
+    // The compiler's passes recurse as deeply as the source nests, far past what the main
+    // thread's stack holds (1 MB on Windows).
+    std::thread::Builder::new()
+        .name("pikoc".into())
+        .stack_size(1 << 30)
+        .spawn(run_cli)
+        .expect("spawn the compiler's thread")
+        .join()
+        .unwrap_or(ExitCode::from(101))
+}
+
+fn run_cli() -> ExitCode {
     let cli = Cli::parse();
     // Builds may fetch packages and update project.lock; the language server only reads them.
     if !matches!(cli.command, Some(Command::Lsp { .. })) {
@@ -592,12 +607,15 @@ impl TestRun {
             }
         }
         output.push_str(&stderr);
-        let ok = counts.is_some_and(|c| c.1 == 0) && (out.status.success() || counts.is_some());
+        let ok = out.status.success() && counts.is_some_and(|c| c.1 == 0);
+        let status = out.status.code().map_or("signal".into(), |c| c.to_string());
         if counts.is_none() && !self.bench {
             // A crash, a compile error, or a file without tests.
+            output.push_str(&format!("(the file didn't finish: exit status {status})\n"));
+        } else if counts.is_some_and(|c| c.1 == 0) && !out.status.success() {
+            // (A timer that a test left panicked, say.)
             output.push_str(&format!(
-                "(the file didn't finish: exit status {})\n",
-                out.status.code().map_or("signal".into(), |c| c.to_string())
+                "(the file failed after its tests: exit status {status})\n"
             ));
         }
         FileResult {
@@ -627,7 +645,7 @@ impl TestRun {
     /// Where the runs' coverage counts go (one directory per `pikoc test`).
     fn coverage_dir(&self) -> Option<PathBuf> {
         self.coverage
-            .then(|| std::env::temp_dir().join(format!("pikoc-coverage-{}", std::process::id())))
+            .then(|| pikoc_runtime::cache_dir().join(format!("coverage-{}", std::process::id())))
     }
 
     fn run_files(&self, files: &[PathBuf]) -> ExitCode {
@@ -924,12 +942,26 @@ fn run(path: &Path, interp: bool, opts: pikoc_driver::BuildOptions, args: &[Stri
         }
     };
     match pikoc_driver::spawn::status(cmd.args(args)) {
-        Ok(status) => ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8),
+        Ok(status) => match status.code() {
+            Some(c) => ExitCode::from(c.clamp(0, 255) as u8),
+            None => killed(status),
+        },
         Err(e) => {
             eprintln!("error: cannot run {}: {e}", exe.display());
             ExitCode::FAILURE
         }
     }
+}
+
+/// Says that a signal ended the program; the exit code is a shell's (128 + the signal).
+fn killed(status: std::process::ExitStatus) -> ExitCode {
+    #[cfg(unix)]
+    if let Some(n) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        eprintln!("error: the program was ended by a signal ({status})");
+        return ExitCode::from((128 + n).clamp(0, 255) as u8);
+    }
+    eprintln!("error: the program ended abnormally ({status})");
+    ExitCode::FAILURE
 }
 
 /// How to run `exe`, built for `target` (#77): directly for the host, under wasmtime for
@@ -1024,16 +1056,7 @@ fn fmt(paths: &[PathBuf], check: bool) -> ExitCode {
         }
         // (Absolute: `pikoc fmt a.pi`'s parent is "", where no `project.json` is found.)
         let abs = std::path::absolute(f).unwrap_or_else(|_| f.clone());
-        let dir = abs.parent().unwrap_or(Path::new("."));
-        let opts = pikoc_driver::fmt_options(dir);
-        // Laid out, then the blank lines `blankLines` asks for (#79), then laid out again.
-        let formatted = pikoc_syntax::fmt::format(&text, opts).and_then(|once| {
-            match pikoc_lint::blank_line_fixes(&abs, &once) {
-                Some(spaced) => pikoc_syntax::fmt::format(&spaced, opts),
-                None => Ok(once),
-            }
-        });
-        match formatted {
+        match pikoc_lint::format(&abs, &text) {
             Ok(out) if out == text => {}
             Ok(out) => {
                 unformatted += 1;

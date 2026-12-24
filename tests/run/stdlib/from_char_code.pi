@@ -1,0 +1,10 @@
+// `String.fromCharCode` joins surrogate pairs; half of one can't be in a string.
+// expect: hi 😀 a😀b
+// expect: 65533 65533 65533,97 65533,128512
+const codes = (s: string): string => {
+  const out: string[] = []
+  for (const c of s) out.push(`${c as u32}`)
+  return out.join(",")
+}
+println(`${String.fromCharCode(104, 105)} ${String.fromCharCode(0xD83D, 0xDE00)} ${String.fromCharCode(97, 0xD83D, 0xDE00, 98)}`)
+println(`${codes(String.fromCharCode(0xD83D))} ${codes(String.fromCharCode(0xDE00))} ${codes(String.fromCharCode(0xD83D, 97))} ${codes(String.fromCharCode(0xD83D, 0xD83D, 0xDE00))}`)

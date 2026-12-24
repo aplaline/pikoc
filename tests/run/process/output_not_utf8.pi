@@ -1,0 +1,39 @@
+// Output that isn't UTF-8 rejects `output()` (it used to end the program when the child ran on
+// after it), and leaves no pipe open.
+// expect: caught InvalidData
+// expect: caught InvalidData
+// expect: text: InvalidData, then null
+// expect: more pipes than at first: false
+import { Command, ProcessError, pid } from "std/process"
+
+// (`exec 1>&-`: the output ends, and the child goes on.)
+for (const script of [
+  "printf '\\377'; exec 1>&-; sleep 0.2",
+  "printf '\\377'; printf '\\377' >&2"
+]) {
+  try {
+    const o = await new Command("sh", ["-c", script]).output()
+    println(`ok ${o.stdout.length}`)
+  } catch (e: ProcessError) {
+    println(`caught ${e.kind}`)
+  }
+}
+const c = new Command("printf", ["\\377"], stdout: "pipe").spawn()
+try {
+  println(await c.stdout.text())
+} catch (e: IoError) {
+  println(`text: ${e.kind}, then ${await c.stdout.read()}`)
+}
+await c.status()
+
+async function pipes(): Promise<int> throws ProcessError {
+  const o = await new Command("sh", ["-c", `ls -l /proc/${pid}/fd 2>/dev/null || lsof -p ${pid}`]).output()
+  return o.stdout.split("\n").filter((l) => l.includes("pipe:") || l.includes("PIPE")).length
+}
+const before = await pipes()
+for (let i = 0; i < 20; i++) {
+  try {
+    await new Command("printf", ["\\377"]).output()
+  } catch (e: ProcessError) {}
+}
+println(`more pipes than at first: ${(await pipes()) > before + 5}`)

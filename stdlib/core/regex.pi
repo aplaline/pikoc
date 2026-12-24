@@ -166,7 +166,10 @@ class __RClass {
     this.sorted = true
   }
 
-  public has(c: int): bool {
+  public has(c: int): bool { return this.holds(c) != this.neg }
+
+  /// Whether the class lists `c` (its negation not applied).
+  public holds(c: int): bool {
     if (!this.sorted) this.compact()
     let lo = 0
     let hi = this.los.length - 1
@@ -182,7 +185,7 @@ class __RClass {
         break
       }
     }
-    return found != this.neg
+    return found
   }
 
   /// Adds every range of `o` (its negation not applied).
@@ -370,6 +373,7 @@ class __RParser {
   public maxBackref: int = 0
   source: string
   flags: string
+  depth: int = 0
 
   constructor(source: string, flags: string) {
     this.source = source
@@ -422,8 +426,10 @@ class __RParser {
   }
 
   alternation(): __RNode throws SyntaxError {
+    this.enter()
     const first = this.sequence()
     if (this.peek() != 124) {
+      this.depth -= 1
       return first
     }
     const alt = new __RNode(4)
@@ -431,7 +437,15 @@ class __RParser {
     while (this.eat(124)) {
       alt.kids.push(this.sequence())
     }
+    this.depth -= 1
     return alt
+  }
+
+  /// Another group or class within the ones being read. Each takes stack (here, and compiling and
+  /// matching it): a pattern of nothing but `(` would run out of it, which ends the program.
+  enter(): void throws SyntaxError {
+    this.depth += 1
+    if (this.depth > 250) this.fail("Nested more than 250 deep")
   }
 
   sequence(): __RNode throws SyntaxError {
@@ -803,7 +817,7 @@ class __RParser {
     if (c >= 49 && c <= 57) {
       let n = 0
       while (this.peek() >= 48 && this.peek() <= 57) {
-        n = n * 10 + (this.peek() - 48)
+        n = Math.min(n * 10 + (this.peek() - 48), 100000000)
         this.i += 1
       }
       const r = new __RNode(11)
@@ -922,7 +936,9 @@ class __RParser {
     if (c == 91) {
       this.i += 1
       const neg = this.eat(94)
+      this.enter()
       const inner = this.classSetContents()
+      this.depth -= 1
       if (!neg) return inner
       if (inner.strs.length > 0) this.fail("Negated character class may contain strings")
       const out = new __RSet()
@@ -1172,27 +1188,26 @@ class __RMachine {
   }
 
   classHas(cls: __RClass, c: int): bool {
-    if (cls.has(c)) {
-      return true
-    }
+    if (cls.holds(c)) return !cls.neg
     if (this.prog.icase) {
       if (this.prog.unicode) {
         // Any code point that folds as `c` does (#62).
         for (const o of __uniOrbit(c)) {
-          if (o != c && cls.has(o)) return true
+          if (o != c && cls.holds(o)) return !cls.neg
         }
-        return false
+        return cls.neg
       }
       const lo = __rLower(c)
       const up = __rUpper(c)
-      return (lo != c && cls.has(lo)) || (up != c && cls.has(up))
+      // (The negation applies to the whole: `[^b]` with `i` doesn't take `B` for not being `b`.)
+      if ((lo != c && cls.holds(lo)) || (up != c && cls.holds(up))) return !cls.neg
     }
-    return false
+    return cls.neg
   }
 
-  /// Whether the program from `pc` matches at `sp` (ending at `this.end`); captures keep
-  /// what the successful path set.
-  public run(pc0: int, sp0: int): bool {
+  /// Whether the program from `pc` matches at `sp` (ending at `this.end`, which has to be `to`
+  /// unless that's -1); captures keep what the successful path set.
+  public run(pc0: int, sp0: int, to: int = -1): bool {
     const base = this.sk.length
     this.push(0, pc0, sp0)
     const p = this.prog
@@ -1300,7 +1315,7 @@ class __RMachine {
           if (behind) {
             // The body must end exactly here: try each start, the longest first.
             for (let j = 0; j <= sp && !found; j++) {
-              if (this.run(pc + 1, j) && this.end == sp) {
+              if (this.run(pc + 1, j, sp)) {
                 found = true
               } else {
                 for (let i = 0; i < saved.length; i++) {
@@ -1332,8 +1347,11 @@ class __RMachine {
             pc = p.b[pc]
           }
         } else if (op == 12) {
-          this.end = sp
-          matched = true
+          // (Somewhere else than where a lookbehind has to end: another path may get there.)
+          if (to < 0 || sp == to) {
+            this.end = sp
+            matched = true
+          }
           alive = false
         } else if (op == 13) {
           this.push(2, p.a[pc], this.regs[p.a[pc]])
@@ -1846,7 +1864,7 @@ class RegExp {
   public exec(s: string): RegExpMatch? {
     const cs = __rChars(s)
     const keep = this.global || this.sticky
-    const from = if (keep) this.lastIndex else 0
+    const from = if (keep) Math.max(this.lastIndex, 0) else 0
     const caps = this.__search(cs, from, this.sticky)
     if (caps == null) {
       if (keep) {
@@ -2011,7 +2029,7 @@ function __rReplace(s: string, re: RegExp, rep: __Replacement, all: bool): strin
   const cs = __rChars(s)
   const out: string[] = [] // (pieces joined once: appending is O(n²), #73)
   let last = 0
-  let from = if (re.sticky) re.lastIndex else 0
+  let from = if (re.sticky) Math.max(re.lastIndex, 0) else 0
   while (from <= cs.length) {
     const caps = re.__search(cs, from, re.sticky)
     if (caps == null) {

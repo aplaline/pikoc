@@ -390,7 +390,9 @@ class Math {
   public static round(x: number): number {
     if (x != x || x == 1.0 / 0.0 || x == -1.0 / 0.0) return x
     const f = __math(13, x, 0.0)
-    if (x - f >= 0.5) f + 1.0 else f
+    const r = if (x - f >= 0.5) f + 1.0 else f
+    // (-0.2 rounds to -0, as in JavaScript.)
+    return if (r == 0.0 && x < 0.0) -0.0 else r
   }
 
   /// -1, 0 or 1 (NaN stays NaN).
@@ -445,7 +447,8 @@ class Math {
     let r = -1.0 / 0.0
     for (const v of values) {
       if (v != v) return v
-      if (v > r) r = v
+      // (0 is more than -0, though they compare equal.)
+      if (v > r || (v == 0.0 && r == 0.0 && 1.0 / r < 0.0)) r = v
     }
     return r
   }
@@ -493,7 +496,7 @@ class Math {
     let r = 1.0 / 0.0
     for (const v of values) {
       if (v != v) return v
-      if (v < r) r = v
+      if (v < r || (v == 0.0 && r == 0.0 && 1.0 / v < 0.0)) r = v
     }
     return r
   }

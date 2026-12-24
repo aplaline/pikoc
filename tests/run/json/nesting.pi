@@ -1,0 +1,50 @@
+// Texts nested beyond a limit are errors: they used to run out of stack, which ends the program.
+// expect: json 1024: ok
+// expect: json 1025: invalid JSON at 1:1025: nested more than 1024 deep
+// expect: json 100000: invalid JSON at 1:1025: nested more than 1024 deep
+// expect: skipped: invalid JSON at 1:1029: nested more than 1024 deep
+// expect: wide: 3000
+// expect: regex 200: true
+// expect: regex 100000: SyntaxError
+// expect: class 100000: SyntaxError
+// expect: toml 200: ok
+// expect: toml 100000: SyntaxError
+import { toml } from "std/encoding"
+
+struct P {
+  a: int
+}
+for (const n of [1024, 1025, 100000]) {
+  try {
+    JSON.parse<unknown>("[".repeat(n) + "]".repeat(n))
+    println(`json ${n}: ok`)
+  } catch (e) {
+    println(`json ${n}: ${e.message}`)
+  }
+}
+try {
+  println(JSON.parse<P>(`{"b":${"[".repeat(100000)}`).a)
+} catch (e) {
+  println(`skipped: ${e.message}`)
+}
+// (Depth, not count.)
+println(`wide: ${JSON.parse<int[][]>(`[${Array.from({ length: 3000 }, (_, i) => `[${i}]`).join(",")}]`).length}`)
+println(`regex 200: ${new RegExp(`^${"(".repeat(200)}a${")".repeat(200)}$`).test("a")}`)
+for (const [name, source, flags] of [
+  ["regex", "(".repeat(100000), ""],
+  ["class", "[".repeat(100000), "v"]
+]) {
+  try {
+    println(`${name}: ${new RegExp(source, flags).test("a")}`)
+  } catch (e) {
+    println(`${name} 100000: ${e.name}`)
+  }
+}
+for (const n of [200, 100000]) {
+  try {
+    toml.parseValue(`a = ${"[".repeat(n)}${"]".repeat(n)}`)
+    println(`toml ${n}: ok`)
+  } catch (e) {
+    println(`toml ${n}: ${e.name}`)
+  }
+}

@@ -1,0 +1,25 @@
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// Paths through a constructor that leave a field without a value, or read it before it has one.
+class N { public v: int = 1 }
+class And { public n: N; constructor(k: int) { const _b = (k > 1) && { n = new N(); true } } }
+class Or { public n: N; constructor(k: int?) { const _z = k ?? { n = new N(); 1 } } }
+class Cont {
+  public n: N; constructor(k: int) { do { if (k == 1) continue; n = new N() } while (false) }
+}
+class Reads { public n: N; constructor() { println(n.v); n = new N() } }
+class Self { public n: N; constructor() { n = n } }
+class Counts { public n: int; constructor() { n += 1 } }
+class Steps { public n: int; constructor() { n++ } }
+function fail(): void throws Error { throw new Error("x") }
+class Tries {
+  public n: N; constructor() { try { fail(); n = new N() } catch (_) { println("oops") } }
+}
+println(new And(1).n.v + new Or(1).n.v + new Cont(1).n.v + new Reads().n.v + new Self().n.v)
+println(new Counts().n + new Steps().n + new Tries().n.v)

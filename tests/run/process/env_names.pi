@@ -1,0 +1,22 @@
+// Names and values that no environment variable can have.
+// expect: "" can't be an environment variable's name
+// expect: "A=B" can't be an environment variable's name
+// expect: "A\0B" can't be an environment variable's name
+// expect: the environment variable PIKOC_T contains a NUL character
+// expect: null null null
+// expect: a=b null
+import { env } from "std/process"
+for (const [k, v] of [["", "x"], ["A=B", "x"], ["A\u{0}B", "x"], ["PIKOC_T", "x\u{0}y"]]) {
+  try {
+    env.set(k, v)
+    println("set")
+  } catch (e) {
+    println(e.message)
+  }
+}
+println(`${env.get("A")} ${env.get("PATH\u{0}x")} ${env.get("PIKOC_T")}`)
+env.set("PIKOC_T", "a=b")
+const was = env.get("PIKOC_T")
+env.delete("PIKOC_T=")
+env.delete("PIKOC_T")
+println(`${was} ${env.get("PIKOC_T")}`)

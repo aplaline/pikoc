@@ -442,7 +442,11 @@ function __rQuote(s: string): string {
 
 function __replaceAllStr(s: string, search: string, replacement: string): string {
   if (search.length == 0) {
-    return s
+    // (Before each character and at the end, as in JavaScript.)
+    const cs: string[] = [""]
+    for (const c of s) cs.push(`${c}`)
+    cs.push("")
+    return if (s.length == 0) replacement else cs.join(replacement)
   }
   // Every occurrence: the pieces between them, joined with the replacement once (#73).
   return __splitStr(s, search).join(replacement)

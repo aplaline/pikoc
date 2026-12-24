@@ -1,0 +1,37 @@
+// expect: 1,2,1
+// expect: 0
+// expect: the value isn't a `("a" | "b")[]`
+// expect: the value isn't a `("a" | "b")[][]`
+// expect: fine
+// expect: 1,b
+// expect: the value isn't a `[1 | 2, "a" | "b"]`
+// expect: a,
+// expect: the value isn't a `(("a" | "b")?)[]`
+// expect: true
+// expect: true false true 2
+// expect: `unknown` value of another type than `("a" | "b")[]`
+// `as` and `is` with an array, tuple or nullable of a literal type look at every element.
+type W = "a" | "b"
+type N = 1 | 2
+function words(xs: string[]): string[] { xs }
+function fails(f: () => void): string { __catch_panic(f) ?? "fine" }
+const good = words(["a", "b", "a"]) as W[]
+println(good.map((w) => match (w) { "a" => 1, "b" => 2 }))
+println((words([]) as W[]).length)
+println(fails(() => { const _x = words(["a", "z"]) as W[] }))
+println(fails(() => { const _x = [words(["a"]), words(["b", "c"])] as W[][] }))
+println(fails(() => { const _x = [words(["a"]), words(["b"])] as W[][] }))
+const pair: [int, string] = [1, "b"]
+const bad: [int, string] = [3, "b"]
+println(pair as [N, W])
+println(fails(() => { const _x = bad as [N, W] }))
+const maybe: string?[] = ["a", null]
+const wrong: string?[] = [null, "q"]
+println(maybe as (W?)[])
+println(fails(() => { const _x = wrong as (W?)[] }))
+const none: string[]? = null
+println((none as W[]?) == null)
+const u: unknown = words(["a", "b"])
+const v: unknown = words(["a", "x"])
+println(`${u is W[]} ${v is W[]} ${v is string[]} ${(u as W[]).length}`)
+println(fails(() => { const _x = v as W[] }))

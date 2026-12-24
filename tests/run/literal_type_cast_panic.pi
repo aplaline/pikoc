@@ -1,0 +1,5 @@
+// panic: the value isn't a `1 | 2`
+type N = 1 | 2
+function five(): int { return 5 }
+const n = five() as N
+println(match (n) { 1 => "one", 2 => "two" })

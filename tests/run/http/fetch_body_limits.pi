@@ -1,0 +1,61 @@
+// A fetch's `timeout` and signal hold until its body has been read, and end an upload the server
+// doesn't read; with the head read only, a long timeout doesn't keep the program running.
+// expect: head 200, then AbortError (fetch: no response within 300 ms)
+// expect: head 200, then AbortError (user gave up)
+// expect: without a length: head 200, then AbortError (fetch: no response within 300 ms)
+// expect: upload: AbortError (fetch: no response within 300 ms)
+// expect: in time: hello
+// expect: done
+import { listen, Conn } from "std/net"
+
+const listener = await listen(0)
+const url = `http://127.0.0.1:${listener.addr.port}/`
+const open: Conn[] = []
+
+/// Answers one connection with `response`, and then nothing ("": doesn't even read).
+async function answer(response: string): Promise<void> throws Error {
+  const c = await listener.accept()
+  if (c == null) return
+  open.push(c)
+  if (response.length == 0) return
+  await c.read()
+  await c.writeText(response)
+}
+function why(e: Error): string {
+  const c = e.cause
+  return `${e.name} (${if (c != null) c.message else e.message})`
+}
+async function body(name: string, response: string, init: RequestInit): Promise<void> throws Error {
+  answer(response)
+  const res = await fetch(url, init)
+  eprintln(`${name}${res.status}`)   // (Where it is, should it hang.)
+  try {
+    println(`${name}head ${res.status}, then ${await res.text()}`)
+  } catch (e) {
+    println(`${name}head ${res.status}, then ${why(e)}`)
+  }
+}
+const part = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc"
+await body("", part, { timeout: 300 })
+const ac = new AbortController()
+setTimeout(() => ac.abort(new Error("user gave up")), 300)
+await body("", part, { signal: ac.signal })
+await body("without a length: ", "HTTP/1.1 200 OK\r\n\r\nabc", { timeout: 300 })
+
+answer("")
+eprintln("upload")
+try {
+  const res = await fetch(url, { method: "POST", body: new Uint8Array(20000000), timeout: 300 })
+  println(`upload: ${res.status}`)
+} catch (e) {
+  println(`upload: ${why(e)}`)
+}
+eprintln("in time")
+answer("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 5\r\n\r\nhello")
+println(`in time: ${await (await fetch(url, { timeout: 5000 })).text()}`)
+answer("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhel")
+const last = await fetch(url, { timeout: 3600000 })
+eprintln("closing")
+for (const c of open) c.close()
+listener.close()
+println("done")

@@ -1,0 +1,31 @@
+// Offsets with seconds read back, impossible ones don't, and `with` keeps the date and the offset
+// where they still exist.
+// expect: 1890-01-01T12:00:00+00:09:21[Europe/Paris] true
+// expect: +01:01:01 +01:01:01 -00:00:01
+// expect: RangeError RangeError RangeError RangeError
+// expect: 2024-02-29T10:00:00+00:00[UTC] 2023-02-28T10:00:00+00:00[UTC]
+// expect: 2024-10-27T02:20:00+01:00[Europe/Warsaw] 2024-10-27T02:20:00+02:00[Europe/Warsaw]
+// expect: 2024-10-27T01:10:00+02:00[Europe/Warsaw] 2024-07-27T02:10:00+02:00[Europe/Warsaw]
+import { DateTime, Instant, TimeZone } from "std/time"
+const a = DateTime.of(1890, 1, 1, 12, 0, 0, 0, "Europe/Paris")
+try {
+  println(`${a} ${DateTime.parse(a.toString()).equals(a)}`)
+  println(`${TimeZone.fixed(3661).id} ${TimeZone.of(TimeZone.fixed(3661).id).id} ${TimeZone.of("-00:00:01").id}`)
+} catch (e: RangeError) {
+  println(e.message)
+}
+const bad: string[] = []
+for (const off of ["+99:99", "+24:00", "+01:60", "+01:00:60"]) {
+  try {
+    bad.push(`${Instant.parse(`2024-01-01T00:00:00${off}`)}`)
+  } catch (e: RangeError) {
+    bad.push(e.name)
+  }
+}
+println(bad.join(" "))
+const jan = DateTime.of(2024, 1, 31, 10, 0, 0, 0, "UTC")
+println(`${jan.with({ month: 2 })} ${jan.with({ year: 2023, month: 2 })}`)
+const later = DateTime.of(2024, 10, 27, 2, 10, 0, 0, "Europe/Warsaw", "later")
+const earlier = DateTime.of(2024, 10, 27, 2, 10, 0, 0, "Europe/Warsaw", "earlier")
+println(`${later.with({ minute: 20 })} ${earlier.with({ minute: 20 })}`)
+println(`${later.with({ hour: 1 })} ${later.with({ month: 7 })}`)

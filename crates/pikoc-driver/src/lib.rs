@@ -676,7 +676,7 @@ pub fn build_native(checked: &Checked, exe: &Path, opts: BuildOptions) -> Result
     if target.os == target::Os::Browser && browser::wasmgc_selected() {
         return browser::build_gc(mir, exe, &js_packages(&checked.sm));
     }
-    let obj = exe.with_extension("o");
+    let obj = beside(exe, "o");
     let notices = opts.notices.then(|| notices::notices_file(exe));
     let notices = notices.as_deref();
     {
@@ -780,6 +780,15 @@ pub fn build_native(checked: &Checked, exe: &Path, opts: BuildOptions) -> Result
     Ok(())
 }
 
+/// An intermediate file of building `out`, next to it: `<out>.pikoc.<ext>`. Its name is one that
+/// a user's file won't have (`main.o` can be their C object); it's the same in every build, as
+/// macOS executables name their object files.
+fn beside(out: &Path, ext: &str) -> PathBuf {
+    let mut name = out.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".pikoc.{ext}"));
+    out.with_file_name(name)
+}
+
 /// The C shims for externs that pass structs by value (decision 330), compiled to bitcode next
 /// to `out`, if there are any.
 fn c_shims(
@@ -790,7 +799,7 @@ fn c_shims(
     let Some(src) = cshim::source(mir) else {
         return Ok(None);
     };
-    let bc = out.with_extension("shims.bc");
+    let bc = beside(out, "shims.bc");
     cshim::compile(&src, target, &bc)?;
     Ok(Some(bc))
 }
@@ -914,7 +923,7 @@ pub fn build_library(
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     }
-    let obj = out.with_extension("o");
+    let obj = beside(out, "o");
     let shims = c_shims(mir, target, out)?;
     pikoc_codegen::emit_object_with(
         mir,
@@ -990,8 +999,7 @@ pub fn cached_executable(checked: &Checked, opts: BuildOptions) -> PathBuf {
         // (The glue; the module is next to it.)
         stem.push_str(".js");
     }
-    std::env::temp_dir()
-        .join("pikoc-cache")
+    pikoc_runtime::cache_dir()
         .join(format!("{:016x}", h.finish()))
         .join(stem)
 }
@@ -1003,7 +1011,7 @@ pub fn build_cached(checked: &Checked, opts: BuildOptions) -> Result<PathBuf, St
     let now = std::time::SystemTime::now();
     let built = !exe.is_file();
     if built {
-        build_native(checked, &exe, opts)?;
+        build_entry(&exe, |exe| build_native(checked, exe, opts))?;
     }
     if let Some(dir) = exe.parent() {
         run_cache::mark_used(dir, now);
@@ -1013,6 +1021,35 @@ pub fn build_cached(checked: &Checked, opts: BuildOptions) -> Result<PathBuf, St
         }
     }
     Ok(exe)
+}
+
+/// Makes the cache entry (directory) of `exe`: `build` writes the executable into a directory of
+/// its own, renamed into place when it's complete, so that another `pikoc run` of the same
+/// program neither runs a half-written executable nor writes the same files.
+fn build_entry(exe: &Path, build: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    let (Some(dir), Some(name)) = (exe.parent(), exe.file_name()) else {
+        return Err(format!("{} isn't in a directory", exe.display()));
+    };
+    let tmp = dir.with_extension(format!("tmp{}", tmp_suffix()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    if let Err(e) = build(&tmp.join(name)) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    if std::fs::rename(&tmp, dir).is_ok() {
+        return Ok(());
+    }
+    // Another process got there first, or an entry without its executable is in the way.
+    if !exe.is_file() {
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::rename(&tmp, dir);
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    if exe.is_file() {
+        Ok(())
+    } else {
+        Err(format!("cannot create {}", dir.display()))
+    }
 }
 
 /// `new Worker(…)` in the program's own code on wasm32-wasi or wasm32-browser, which have no

@@ -268,18 +268,54 @@ impl Resolver {
     fn write(&mut self, target: &Expr, also_read: bool) {
         let target = strip_parens(target);
         if let ExprKind::Ident(name) = &target.kind {
-            if let Some(b) = self.lookup(name) {
-                self.out.bindings[b].writes += 1;
-                if also_read {
-                    self.out.bindings[b].reads += 1;
+            self.write_name(name, also_read);
+            return;
+        }
+        match &target.kind {
+            // `[a, b] = …` and `{ a, b: c } = …` assign each part.
+            ExprKind::Array(elems) => {
+                for e in elems {
+                    let (ArrayElem::Expr(e) | ArrayElem::Spread(e)) = e;
+                    self.write(e, also_read);
                 }
-                self.out.refs.push(Ref {
-                    binding: b,
-                    closure: self.closure,
-                });
             }
-        } else {
-            self.expr(target);
+            ExprKind::Object { ty: None, fields } => {
+                for f in fields {
+                    match f {
+                        ObjField::KeyValue { value, .. } | ObjField::Spread(value) => {
+                            self.write(value, also_read)
+                        }
+                        ObjField::Shorthand(n) => self.write_name(&n.name, also_read),
+                        ObjField::Computed { key, value } => {
+                            self.expr(key);
+                            self.write(value, also_read);
+                        }
+                    }
+                }
+            }
+            // (A default, `[a = 1] = …`.)
+            ExprKind::Assign {
+                op: None,
+                target,
+                value,
+            } => {
+                self.expr(value);
+                self.write(target, also_read);
+            }
+            _ => self.expr(target),
+        }
+    }
+
+    fn write_name(&mut self, name: &str, also_read: bool) {
+        if let Some(b) = self.lookup(name) {
+            self.out.bindings[b].writes += 1;
+            if also_read {
+                self.out.bindings[b].reads += 1;
+            }
+            self.out.refs.push(Ref {
+                binding: b,
+                closure: self.closure,
+            });
         }
     }
 

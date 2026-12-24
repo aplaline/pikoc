@@ -1266,7 +1266,7 @@ export struct Mat4 implements Formattable {
   /// ```
   approxEquals(o: Mat4, eps: number = 1e-9): bool {
     for (let i = 0; i < 16; i++) {
-      if (Math.abs(m[i] - o.m[i]) > eps) return false
+      if (!(Math.abs(m[i] - o.m[i]) <= eps)) return false
     }
     return true
   }
@@ -1573,7 +1573,7 @@ export struct Mat3 implements Formattable {
   /// ```
   approxEquals(o: Mat3, eps: number = 1e-9): bool {
     for (let i = 0; i < 9; i++) {
-      if (Math.abs(m[i] - o.m[i]) > eps) return false
+      if (!(Math.abs(m[i] - o.m[i]) <= eps)) return false
     }
     return true
   }
@@ -2550,7 +2550,7 @@ export struct Mat4f implements Formattable {
   /// ```
   approxEquals(o: Mat4f, eps: f32 = 1e-6): bool {
     for (let i = 0; i < 16; i++) {
-      if ((Math.abs(m[i] - o.m[i]) as f32) > eps) return false
+      if (!((Math.abs(m[i] - o.m[i]) as f32) <= eps)) return false
     }
     return true
   }
@@ -2857,7 +2857,7 @@ export struct Mat3f implements Formattable {
   /// ```
   approxEquals(o: Mat3f, eps: f32 = 1e-6): bool {
     for (let i = 0; i < 9; i++) {
-      if ((Math.abs(m[i] - o.m[i]) as f32) > eps) return false
+      if (!((Math.abs(m[i] - o.m[i]) as f32) <= eps)) return false
     }
     return true
   }
@@ -3228,13 +3228,12 @@ export class BigInt implements Formattable {
   /// println(BigInt.of(2).pow(70).toNumber())   // 1.1805916207174113e+21
   /// ```
   public toNumber(): number {
-    let v = 0.0
-    let i = this.limbs.length - 1
-    while (i >= 0) {
-      v = v * 1000000000.0 + (this.limbs[i] as f64)
-      i -= 1
+    if (this.limbs.length <= 1) {
+      // (Exact.)
+      return if (this.limbs.length == 0) 0.0 else ((this.limbs[0] * this.sign) as f64)
     }
-    return v * (this.sign as f64)
+    // (From its digits: limb by limb, each step would round.)
+    return number.parse(this.toString()) ?? 0.0
   }
 
   static __cmpMag(a: int[], b: int[]): int {

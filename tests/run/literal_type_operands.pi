@@ -1,0 +1,17 @@
+// A value of a literal type in arithmetic is one of its base type.
+// expect: add! ?sub addsub add1
+// expect: 5 1 4 -2 -3 8 0
+// expect: true false true
+type Op = "add" | "sub"
+type N = 1 | 2
+function f(o: Op): string { return o + "!" }
+function g(o: Op): string { return "?" + o }
+function h(o: Op, p: Op): string { return o + p }
+println(`${f("add")} ${g("sub")} ${h("add", "sub")} ${("add" as Op) + 1}`)
+function two(): N { return 2 }
+const n = two()
+let sum = n + 3
+sum += n - 2
+println(`${sum} ${3 - n} ${n * n} ${-n} ${~n} ${n << 2} ${n / 4}`)
+const o: Op = if (n == 2) "sub" else "add"
+println(`${n < 3} ${3 < n} ${o > "b"}`)

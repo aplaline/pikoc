@@ -1,0 +1,24 @@
+// Copying a file onto itself (by its name or through a link) leaves it alone, and a copy over
+// an existing file takes the source's permissions.
+// expect: precious
+// expect: precious
+// expect: new -rw-------
+import { copy, readText, writeText, symlink, chmod, mkdir, remove } from "std/fs"
+import { tmpDir } from "std/os"
+import { Command, pid } from "std/process"
+
+const dir = `${tmpDir()}/pikoc-copy-self-${pid}`
+await mkdir(dir, recursive: true)
+const f = `${dir}/f`
+await writeText(f, "precious")
+await copy(f, f)
+println(await readText(f))
+await symlink("f", `${dir}/link`)
+await copy(f, `${dir}/link`)
+println(await readText(f))
+await writeText(`${dir}/private`, "new")
+await chmod(`${dir}/private`, 0o600)
+await copy(`${dir}/private`, f)
+const ls = await new Command("ls", ["-l", f]).output()
+println(`${await readText(f)} ${ls.stdout.slice(0, 10)}`)
+await remove(dir, recursive: true)

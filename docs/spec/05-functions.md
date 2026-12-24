@@ -101,7 +101,9 @@ function loopUntil(n: i64, acc: i64): i64 {
   return tailcall loopUntil(n - 1, acc + n)    // guaranteed constant stack, otherwise a compile error
 }
 ```
-Ordinary calls in tail position may be optimized, but only `tailcall` guarantees it.
+Ordinary calls in tail position may be optimized, but only `tailcall` guarantees it. Inside a `try`,
+after a `using`, in an `arena` or in a `for`-`of` that has an iterator to close it's an error (E0331):
+something would be left to do after the call.
 
 ## 5.5 Closures
 Closures capture **by value for `const`** and **by reference for `let`**. The observable
@@ -115,6 +117,23 @@ println(count)   // 2
 ```
 Arrow functions capture `this` lexically. Plain `function` expressions inside methods can't use
 `this`.
+
+In a **struct**'s method, `this` refers to the struct the method was called on (§2.7), so a function
+that uses it (or a member) must not outlive the call (E0361, decision 414). Calling it is fine, and so
+is passing it to a function that only calls it, such as `map`, `filter` or one of the program's own;
+the compiler follows it there. Returning it, storing it, or passing it to code that may keep it
+(`setTimeout`, `effect`, an interface's method) is refused. A copy can be kept:
+```ts
+struct Counter {
+  n: int
+  add(xs: int[]): int[] { xs.map((x) => x + this.n) }   // only called during `add`
+  reader(): () => int {
+    const self = this                                   // a copy
+    () => self.n
+  }
+}
+```
+Async methods and generators have their own copy of the struct from the start.
 
 ## 5.5.1 Async lambdas
 `async (params) => body` is a lambda returning a promise, as an `async function` does (decision
@@ -159,7 +178,9 @@ Generators compile to stackless state machines, the same machinery as `async`. A
 it catches what it calls, or it's an `async function*`, whose `AsyncIterator<T, E>` does carry
 one. When its consumer stops early (`break`, `return` or an exception out of `for-of`, or
 `it.return()`), the generator finishes at its paused `yield`, running its `finally` blocks and
-`using` disposals (#424).
+`using` disposals (#424). Leaving an adapter early (`it.map(f)`, `take(n)` once it has its `n`, …)
+does the same to the generator it walks, and so does a callback of `map`, `filter` or `forEach` that
+throws (an unchecked error).
 
 JavaScript's generator protocol (#387): `yield* it` yields each value of an iterable; `yield v` is
 an expression whose value is what `next(x)` sent (an `unknown`: narrow it; `null` for `next()`),

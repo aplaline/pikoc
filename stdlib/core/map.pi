@@ -16,8 +16,9 @@ class __MapEntry<K, V> {
 }
 
 /// A hash table from keys to values, iterated in insertion order like JavaScript's (spec §13.1).
-/// Keys are compared with `==` and hashed with `hashCode()`: numbers, strings, `bool`, `char`, and
-/// classes or structs with a `hashCode(): u64` method (the `Hashable` protocol, spec §2.8).
+/// Keys are compared with `==` (NaN is one key, too) and hashed with `hashCode()`: numbers, strings,
+/// `bool`, `char`, and classes or structs with a `hashCode(): u64` method (the `Hashable` protocol,
+/// spec §2.8).
 /// `for (const [k, v] of map)` walks the entries.
 ///
 /// @example
@@ -81,6 +82,16 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
       const e = this.items[i]
       if (e.live && e.key == key) {
         return i
+      }
+    }
+    // NaN isn't `==` itself, but it's one key (as in JavaScript).
+    if (key != key) {
+      const h = key.hashCode()
+      for (const i of this.buckets[this.bucket(key)]) {
+        const e = this.items[i]
+        if (e.live && e.key != e.key && e.key.hashCode() == h) {
+          return i
+        }
       }
     }
     return -1
@@ -307,6 +318,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
 
   /// The keys in insertion order, as an array (the compiler's JSON writer).
   public __keysArray(): K[] {
+    if (__reactivity_on()) __trackObject(this)
     const out: K[] = []
     for (const e of this.items) {
       if (e.live) {
@@ -318,6 +330,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
 
   /// The values in insertion order, as an array (the compiler's JSON writer).
   public __valuesArray(): V[] {
+    if (__reactivity_on()) __trackObject(this)
     const out: V[] = []
     for (const e of this.items) {
       if (e.live) {
@@ -396,6 +409,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
   public forEach<E extends Error>(
     f: (value: V, key: K, map: Map<K, V>) => void throws E
   ): void throws E {
+    if (__reactivity_on()) __trackObject(this)
     // (Live, as in JavaScript: entries added meanwhile are visited, deleted ones skipped.)
     const step = this.__cursor()
     let e = step()
@@ -414,6 +428,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
   /// println(m.toString())   // Map { "a" => 1, "b" => 2 }
   /// ```
   public toString(): string {
+    if (__reactivity_on()) __trackObject(this)
     if (this.count == 0) return "Map {}"
     let out = "Map { "
     let first = true
@@ -434,6 +449,29 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
         this.set(e.key, e.value)
       }
     }
+  }
+
+  /// The same entries, in any order. (A key that isn't found, an object that's equal but not the
+  /// same one, is looked for among all.)
+  __sameAs(o: Map<K, V>): bool {
+    if (this.count != o.count) return false
+    const used = new Set<int>()
+    for (const e of this.items) {
+      if (!e.live) continue
+      let at = o.find(e.key)
+      if (at < 0 || used.has(at) || !__same(e.value, o.items[at].value)) {
+        at = -1
+        for (const [i, x] of o.items.entries()) {
+          if (x.live && !used.has(i) && __same(e.key, x.key) && __same(e.value, x.value)) {
+            at = i
+            break
+          }
+        }
+        if (at < 0) return false
+      }
+      used.add(at)
+    }
+    return true
   }
 }
 
@@ -721,4 +759,6 @@ class Set<T extends Hashable<T>> implements Iterable<T> {
     for (const v of this) if (other.has(v)) return false
     return true
   }
+
+  __sameAs(o: Set<T>): bool { __same(this.map, o.map) }
 }

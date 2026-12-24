@@ -1,0 +1,20 @@
+// error: E0318
+// error: E0318
+// error: E0318
+// error: E0318
+// error: E0318
+// error: E0318
+// An object doesn't know its type arguments: `Box<int>` can't be told from `Box<string>`.
+class Base {}
+class Box<T> extends Base { public v: T; constructor(v: T) { super(); this.v = v } }
+class G<T> { public g: T; constructor(g: T) { this.g = g } }
+class H<T> extends G<T> { constructor(h: T) { super(h) } }
+class S extends G<string> { constructor() { super("s") } }
+const a: Base = new Box(5)
+const g: G<int> = new H(7)
+println(match (a) { b: Box<string> => b.v, _ => "" })
+if (a instanceof Box<string>) println(a.v)
+println(match (a) { Box { v } => "box", _ => "" })
+println(match (g) { h: H<string> => h.g, _ => "" })
+if (g instanceof S) println(g.g)
+if (g instanceof G<string>) println(g.g)

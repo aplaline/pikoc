@@ -3,61 +3,63 @@ source: crates/pikoc-driver/tests/mir.rs
 expression: "mir(r#\"\nfunction grade(score: i32): i32 {\n  const g: i32 = if (score > 90) 1 else if (score > 75) 2 else 3\n  const small: i64 = if (score < 0) score else 0\n  g\n}\nfunction both(a: bool, b: bool): bool { a && !b || b }\n\"#)"
 ---
 global @g0: __CaseData? // __caseData
-global @g1: unknown // __genSent
-global @g2: Error? // __genThrow
-global @g3: bool // __genReturn
-global @g4: () => bool[]? // __finalizationRegistries
-global @g5: i64 // __finalizedAtCycle
-global @g6: i64 // __stepsSinceFinalizers
-global @g7: __Reactivity? // __reactivity
-global @g8: bool // __tracking
-global @g9: i64 // __reactiveObjects
-global @g10: __Loop? // __loop
-global @g11: i64 // __lastJob
-global @g12: bool // __asyncPanicsReject
-global @g13: FinalizationRegistry<i64>? // __buffers
-global @g14: i64 // __reclaimedAtCycle
-global @g15: i64 // __bytesSinceReclaim
-global @g16: __EncData? // __encCache
-global @g17: FinalizationRegistry<__BodyState>? // __bodies
-global @g18: __ConnPool? // __pool
-global @g19: Map<string, __RCompiled>? // __rCompiledCache
-global @g20: Map<string, __RClass>? // __uniClasses
-global @g21: Map<i64, i64>? // __uniFolds
-global @g22: Map<i64, i64[]>? // __uniOrbits
-global @g23: __UniData? // __uniData
-global @g24: __IdnaData? // __idnaCache
-global @g25: Map<string, __Zone>? // __zoneCache
-global @g26: Performance // performance
-global @g27: __IntlData? // __intlCache
-global @g28: __NumData? // __numData
-global @g29: __Xoshiro128? // __mathRng
-global @g30: string // __ED25519_SPKI
-global @g31: string // __ED25519_PKCS8
-global @g32: string // __X25519_SPKI
-global @g33: string // __X25519_PKCS8
-global @g34: string // __P256_SPKI
-global @g35: string // __P384_SPKI
-global @g36: Crypto // crypto
-global @g37: i64 // Uint8Array.BYTES_PER_ELEMENT
-global @g38: i64 // Int32Array.BYTES_PER_ELEMENT
-global @g39: i64 // Uint32Array.BYTES_PER_ELEMENT
-global @g40: i64 // Float32Array.BYTES_PER_ELEMENT
-global @g41: i64 // Float64Array.BYTES_PER_ELEMENT
-global @g42: __TypeInfo<Error>? // __typeInfo0
-global @g43: __TypeInfo<Error>? // __typeInfo1
-global @g44: __TypeInfo<Error>? // __typeInfo2
-global @g45: __TypeInfo<Error>? // __typeInfo3
-global @g46: __TypeInfo<Error>? // __typeInfo4
-global @g47: __TypeInfo<Error>? // __typeInfo5
-global @g48: __TypeInfo<Error>? // __typeInfo6
-global @g49: __TypeInfo<Error>? // __typeInfo7
-global @g50: __TypeInfo<Error>? // __typeInfo8
-global @g51: __TypeInfo<Error>? // __typeInfo9
-global @g52: __TypeInfo<Error>? // __typeInfo10
-global @g53: __TypeInfo<Error>? // __typeInfo11
-global @g54: __TypeInfo<Error>? // __typeInfo12
-global @g55: __TypeInfo<Error>? // __typeInfo13
+global @g1: i64[]? // __samePairs
+global @g2: unknown // __genSent
+global @g3: Error? // __genThrow
+global @g4: bool // __genReturn
+global @g5: (() => bool)[]? // __finalizationRegistries
+global @g6: i64 // __finalizedAtCycle
+global @g7: i64 // __stepsSinceFinalizers
+global @g8: __Reactivity? // __reactivity
+global @g9: bool // __tracking
+global @g10: i64 // __reactiveObjects
+global @g11: __Loop? // __loop
+global @g12: (() => bool)? // __onIdle
+global @g13: i64 // __lastJob
+global @g14: bool // __asyncPanicsReject
+global @g15: FinalizationRegistry<i64>? // __buffers
+global @g16: i64 // __reclaimedAtCycle
+global @g17: i64 // __bytesSinceReclaim
+global @g18: __EncData? // __encCache
+global @g19: FinalizationRegistry<__BodyState>? // __bodies
+global @g20: __ConnPool? // __pool
+global @g21: Map<string, __RCompiled>? // __rCompiledCache
+global @g22: Map<string, __RClass>? // __uniClasses
+global @g23: Map<i64, i64>? // __uniFolds
+global @g24: Map<i64, i64[]>? // __uniOrbits
+global @g25: __UniData? // __uniData
+global @g26: __IdnaData? // __idnaCache
+global @g27: Map<string, __Zone>? // __zoneCache
+global @g28: Performance // performance
+global @g29: __IntlData? // __intlCache
+global @g30: __NumData? // __numData
+global @g31: __Xoshiro128? // __mathRng
+global @g32: string // __ED25519_SPKI
+global @g33: string // __ED25519_PKCS8
+global @g34: string // __X25519_SPKI
+global @g35: string // __X25519_PKCS8
+global @g36: string // __P256_SPKI
+global @g37: string // __P384_SPKI
+global @g38: Crypto // crypto
+global @g39: i64 // Uint8Array.BYTES_PER_ELEMENT
+global @g40: i64 // Int32Array.BYTES_PER_ELEMENT
+global @g41: i64 // Uint32Array.BYTES_PER_ELEMENT
+global @g42: i64 // Float32Array.BYTES_PER_ELEMENT
+global @g43: i64 // Float64Array.BYTES_PER_ELEMENT
+global @g44: __TypeInfo<Error>? // __typeInfo0
+global @g45: __TypeInfo<Error>? // __typeInfo1
+global @g46: __TypeInfo<Error>? // __typeInfo2
+global @g47: __TypeInfo<Error>? // __typeInfo3
+global @g48: __TypeInfo<Error>? // __typeInfo4
+global @g49: __TypeInfo<Error>? // __typeInfo5
+global @g50: __TypeInfo<Error>? // __typeInfo6
+global @g51: __TypeInfo<Error>? // __typeInfo7
+global @g52: __TypeInfo<Error>? // __typeInfo8
+global @g53: __TypeInfo<Error>? // __typeInfo9
+global @g54: __TypeInfo<Error>? // __typeInfo10
+global @g55: __TypeInfo<Error>? // __typeInfo11
+global @g56: __TypeInfo<Error>? // __typeInfo12
+global @g57: __TypeInfo<Error>? // __typeInfo13
 
 fn grade(_0: i32) -> i32 {
     let _1: i32 // g
@@ -130,31 +132,31 @@ fn both(_0: bool, _1: bool) -> bool {
 
 fn Uint8Array.<static>() -> void {
   bb0:
-    @g37 = const 1_i64
+    @g39 = const 1_i64
     return
 }
 
 fn Int32Array.<static>() -> void {
   bb0:
-    @g38 = const 4_i64
+    @g40 = const 4_i64
     return
 }
 
 fn Uint32Array.<static>() -> void {
   bb0:
-    @g39 = const 4_i64
+    @g41 = const 4_i64
     return
 }
 
 fn Float32Array.<static>() -> void {
   bb0:
-    @g40 = const 4_i64
+    @g42 = const 4_i64
     return
 }
 
 fn Float64Array.<static>() -> void {
   bb0:
-    @g41 = const 8_i64
+    @g43 = const 8_i64
     return
 }
 
@@ -163,6 +165,27 @@ fn <main>() -> void {
     let _1: Performance
     let _2: SubtleCrypto
     let _3: Crypto
+    let _4: bool
+    let _5: u32
+    let _6: Error
+    let _7: string
+    let _8: string
+    let _9: string
+    let _10: bool
+    let _11: bool
+    let _12: bool
+    let _13: bool
+    let _14: bool
+    let _15: bool
+    let _16: bool
+    let _17: bool
+    let _18: bool
+    let _19: bool
+    let _20: bool
+    let _21: bool
+    let _22: bool
+    let _23: bool
+    let _24: bool
   bb0:
     call Uint8Array.<static>() -> bb1
   bb1:
@@ -175,49 +198,117 @@ fn <main>() -> void {
     call Float64Array.<static>() -> bb5
   bb5:
     @g0 = const null<__CaseData?>
+    @g1 = const null<i64[]?>
     _0 = ToUnknown(const (), tag 0)
-    @g1 = _0
-    @g2 = const null<Error?>
-    @g3 = const false
-    @g4 = const null<() => bool[]?>
-    @g5 = const -1_i64
-    @g6 = const 0_i64
-    @g7 = const null<__Reactivity?>
-    @g8 = const false
-    @g9 = const 0_i64
-    @g10 = const null<__Loop?>
-    @g11 = const -1_i64
-    @g12 = const false
-    @g13 = const null<FinalizationRegistry<i64>?>
-    @g14 = const -1_i64
-    @g15 = const 0_i64
-    @g16 = const null<__EncData?>
-    @g17 = const null<FinalizationRegistry<__BodyState>?>
-    @g18 = const null<__ConnPool?>
-    @g19 = const null<Map<string, __RCompiled>?>
-    @g20 = const null<Map<string, __RClass>?>
-    @g21 = const null<Map<i64, i64>?>
-    @g22 = const null<Map<i64, i64[]>?>
-    @g23 = const null<__UniData?>
-    @g24 = const null<__IdnaData?>
-    @g25 = const null<Map<string, __Zone>?>
+    @g2 = _0
+    @g3 = const null<Error?>
+    @g4 = const false
+    @g5 = const null<(() => bool)[]?>
+    @g6 = const -1_i64
+    @g7 = const 0_i64
+    @g8 = const null<__Reactivity?>
+    @g9 = const false
+    @g10 = const 0_i64
+    @g11 = const null<__Loop?>
+    @g12 = const null<(() => bool)?>
+    @g13 = const -1_i64
+    @g14 = const false
+    @g15 = const null<FinalizationRegistry<i64>?>
+    @g16 = const -1_i64
+    @g17 = const 0_i64
+    @g18 = const null<__EncData?>
+    @g19 = const null<FinalizationRegistry<__BodyState>?>
+    @g20 = const null<__ConnPool?>
+    @g21 = const null<Map<string, __RCompiled>?>
+    @g22 = const null<Map<string, __RClass>?>
+    @g23 = const null<Map<i64, i64>?>
+    @g24 = const null<Map<i64, i64[]>?>
+    @g25 = const null<__UniData?>
+    @g26 = const null<__IdnaData?>
+    @g27 = const null<Map<string, __Zone>?>
     _1 = struct#173{}
-    @g26 = _1
-    @g27 = const null<__IntlData?>
-    @g28 = const null<__NumData?>
-    @g29 = const null<__Xoshiro128?>
-    @g30 = const "302a300506032b6570032100"
-    @g31 = const "302e020100300506032b657004220420"
-    @g32 = const "302a300506032b656e032100"
-    @g33 = const "302e020100300506032b656e04220420"
-    @g34 = const "3059301306072a8648ce3d020106082a8648ce3d030107034200"
-    @g35 = const "3076301006072a8648ce3d020106052b81040022036200"
+    @g28 = _1
+    @g29 = const null<__IntlData?>
+    @g30 = const null<__NumData?>
+    @g31 = const null<__Xoshiro128?>
+    @g32 = const "302a300506032b6570032100"
+    @g33 = const "302e020100300506032b657004220420"
+    @g34 = const "302a300506032b656e032100"
+    @g35 = const "302e020100300506032b656e04220420"
+    @g36 = const "3059301306072a8648ce3d020106082a8648ce3d030107034200"
+    @g37 = const "3076301006072a8648ce3d020106052b81040022036200"
     _2 = struct#194{}
     _3 = struct#195{_2}
-    @g36 = _3
-    goto bb6
+    @g38 = _3
+    goto bb7
   bb6:
     return
+  bb7:
+    goto bb6
+  bb8:
+    unreachable
+  bb9:
+    unreachable
+  bb10:
+    unreachable
+  bb11:
+    unreachable
+  bb12:
+    unreachable
+  bb13:
+    unreachable
+  bb14:
+    unreachable
+  bb15:
+    unreachable
+  bb16:
+    unreachable
+  bb17:
+    unreachable
+  bb18:
+    unreachable
+  bb19:
+    unreachable
+  bb20:
+    unreachable
+  bb21:
+    unreachable
+  bb22:
+    unreachable
+  bb23:
+    unreachable
+  bb24:
+    unreachable
+  bb25:
+    unreachable
+  bb26:
+    unreachable
+  bb27:
+    unreachable
+  bb28:
+    unreachable
+  bb29:
+    unreachable
+  bb30:
+    unreachable
+  bb31:
+    unreachable
+  bb32:
+    unreachable
+  bb33:
+    unreachable
+  bb34:
+    unreachable
+  bb35:
+    unreachable
+  bb36:
+    unreachable
+  bb37:
+    unreachable
+  bb38:
+    unreachable
+  bb39:
+    unreachable
 }
 
 fn Iterator<string>.iterator(_0: Iterator<string>) -> Iterator<string> {

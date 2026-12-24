@@ -735,6 +735,85 @@ class Response extends __Body {
 
 // ---- HTTP/1.1 messages ----
 
+/// The number `t` (ASCII digits only), or -1 when it isn't one or has more than 15 digits:
+/// what a peer sends must not overflow (a panic, which nothing could catch).
+function __wireNumber(t: string): int {
+  if (t.length == 0 || t.length > 15) return -1
+  let n = 0
+  for (const c of t) {
+    if (c < '0' || c > '9') return -1
+    n = n * 10 + (c as u32 as int) - 48
+  }
+  return n
+}
+
+/// The size in a chunk's first line (`1a;name=value`).
+function __chunkSize(line: string): int throws TypeError {
+  const semi = line.indexOf(";")
+  // (Space is allowed before an extension only. No digits at all is no size, not 0.)
+  const digits = (if (semi >= 0) line.slice(0, semi) else line).trimEnd()
+  if (digits.length == 0) throw new TypeError(`bad chunk size: ${line}`)
+  let size = 0
+  for (const c of digits) {
+    const v = __hexValue(c)
+    if (v < 0) throw new TypeError(`bad chunk size: ${line}`)
+    size = size * 16 + v
+    // (Past any real size, and long before it overflows.)
+    if (size > 0xFFFFFFFFFFFF) throw new TypeError(`bad chunk size: ${line}`)
+  }
+  return size
+}
+
+/// The number in a `content-length` header (sent more than once, all must agree).
+function __contentLength(value: string): int throws TypeError {
+  let n = -1
+  for (const part of value.split(",")) {
+    const v = __wireNumber(part.trim())
+    if (v < 0 || (n >= 0 && v != n)) throw new TypeError(`bad content-length: ${value}`)
+    n = v
+  }
+  return n
+}
+
+/// Whether the body `headers` describe is chunked. A server and a proxy in front of it must see
+/// the same end of a message, or one request hides another (request smuggling): a `request`
+/// whose framing could be read in two ways is refused (RFC 9112 §6.1, §6.3).
+function __isChunked(headers: Headers, request: bool): bool throws TypeError {
+  const te = headers.get("transfer-encoding")
+  if (te == null) return false
+  const codings = te.toLowerCase().split(",").map((s) => s.trim())
+  if (request &&
+      (codings.length != 1 || codings[0] != "chunked" || headers.has("content-length"))) {
+    throw new TypeError(`bad transfer-encoding: ${te}`)
+  }
+  return codings[codings.length - 1] == "chunked"
+}
+
+/// Whether `s` is a token (RFC 9110 §5.6.2), as methods and header names are.
+function __isToken(s: string): bool {
+  for (const c of s) {
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+        "!#$%&'*+-.^_`|~".includes(`${c}`))) return false
+  }
+  return s.length > 0
+}
+
+/// The URL a request is for, from its target and `Host`: neither may put another host, or
+/// anything but a host, in the other's place (`GET @evil.example/`).
+function __requestUrl(target: string, host: string): string throws TypeError {
+  for (const c of host) {
+    if (c <= ' ' || c == '/' || c == '?' || c == '#' || c == '@' || c == '\\' || c == ',') {
+      throw new TypeError(`bad host: ${host}`)
+    }
+  }
+  if (target.startsWith("/")) return `http://${host}${target}`
+  // (`OPTIONS *`: about the server, not a path of it.)
+  if (target == "*") return `http://${host}/*`
+  // The absolute form, as sent to a proxy, says the host itself.
+  if (target.toLowerCase().startsWith("http://")) return target
+  throw new TypeError(`bad request target: ${target}`)
+}
+
 /// Reads HTTP messages from a connection: the head up to the blank line, then bodies.
 class __HttpReader {
   conn: Conn
@@ -826,6 +905,7 @@ class __HttpReader {
         i = b.indexOf(13, i + 1)
       }
       const seen = this.buf.length - this.pos
+      if (seen > 8192) throw new TypeError("a line of a chunked body is too long")
       if (!(await this.more())) {
         throw new TypeError("the connection closed in the middle of a chunked body")
       }
@@ -834,52 +914,59 @@ class __HttpReader {
     return ""
   }
 
+  /// The line end after a chunk: anything else there means its size was wrong.
+  async chunkEnd(): Promise<void> throws Error {
+    const end = await this.exact(2)
+    if (end[0] != 13 || end[1] != 10) {
+      throw new TypeError("a chunk is longer than its size")
+    }
+  }
+
   /// The next `n` bytes.
   public async exact(n: int): Promise<Uint8Array> throws Error {
-    while (this.buf.length - this.pos < n) {
-      if (!(await this.more())) {
-        throw new TypeError("the connection closed before the end of the body")
+    let have = this.buf.length - this.pos
+    if (have < n) {
+      // (The pieces are joined once, at the end: joining each to the ones before copies a big
+      // body over and over. And nothing is reserved for an `n` the peer only claims.)
+      const parts: Uint8Array[] = [this.buf.slice(this.pos)]
+      while (have < n) {
+        const c = if (this.eof) null else await this.conn.read()
+        if (c == null) {
+          this.eof = true
+          throw new TypeError("the connection closed before the end of the body")
+        }
+        parts.push(c)
+        have += c.length
       }
+      this.buf = __concatBytes(parts)
+      this.pos = 0
     }
     const out = this.buf.slice(this.pos, this.pos + n)
     this.pos += n
     return out
   }
 
-  /// Everything until the connection ends (at most `max` bytes).
-  public async rest(max: int? = null): Promise<Uint8Array> throws Error {
-    while (await this.more()) {
-      if (max != null && this.buf.length - this.pos > max) __tooLarge(max)
-    }
-    const out = this.buf.slice(this.pos)
-    this.pos = this.buf.length
-    return out
-  }
-
-  /// A body as `headers` describe it (`untilEnd`: without a length, it lasts until the
-  /// connection ends, as a response's does; a request's is empty), of at most `max` bytes.
   /// The body framed by `headers` as a stream that reads the connection as it's read (#66):
   /// chunk by chunk, up to the `content-length`, or (with `untilEnd`) up to the connection's end.
+  /// `stopped`: why reading was stopped from outside, once it was (then the body fails with that,
+  /// not with what a closed connection looks like: maybe its end).
   /// `onEnd` learns when it's over and whether the connection can be reused.
   public bodyStream(
     headers: Headers,
     untilEnd: bool,
     max: int?,
-    onEnd: (clean: bool) => void
+    onEnd: (clean: bool) => void,
+    stopped: (() => Error?)? = null
   ): ReadableStream<Uint8Array> throws TypeError {
     const st = new __BodyState(onEnd)
+    st.stopped = stopped
     st.max = max
-    const te = headers.get("transfer-encoding")
-    if (te != null && te.toLowerCase().includes("chunked")) {
+    if (__isChunked(headers, !untilEnd)) {
       st.chunked = true
-    } else {
+    } else if (!headers.has("transfer-encoding")) {
       const cl = headers.get("content-length")
       if (cl != null) {
-        const t = cl.trim()
-        for (const c of t) {
-          if (!c.isDigit()) throw new TypeError(`bad content-length: ${cl}`)
-        }
-        st.remaining = if (t.length == 0) 0 else parseInt(t)
+        st.remaining = __contentLength(cl)
         if (max != null && st.remaining > max) __tooLarge(max)
       } else if (!untilEnd) {
         st.remaining = 0
@@ -899,19 +986,17 @@ class __HttpReader {
     c: ReadableStreamDefaultController<Uint8Array>
   ): Promise<void> throws Error {
     try {
-      if (st.chunked) {
-        const sizeLine = await this.line()
-        const semi = sizeLine.indexOf(";")
-        const hexText = (if (semi >= 0) sizeLine.slice(0, semi) else sizeLine).trim()
-        let size = 0
-        for (const ch of hexText) {
-          const v = __hexValue(ch)
-          if (v < 0) throw new TypeError(`bad chunk size: ${sizeLine}`)
-          size = size * 16 + v
-        }
+      if (st.chunked && st.remaining <= 0) {
+        const size = __chunkSize(await this.line())
         if (size == 0) {
           // Trailer fields, then the blank line.
-          while ((await this.line()).length > 0) {}
+          let trailer = 0
+          loop {
+            const field = await this.line()
+            if (field.length == 0) break
+            trailer += field.length
+            if (trailer > 65536) throw new TypeError("the trailer of a chunked body is too large")
+          }
           c.close()
           st.finish(true)
           return
@@ -919,8 +1004,14 @@ class __HttpReader {
         st.total += size
         const max = st.max
         if (max != null && st.total > max) __tooLarge(max)
+        if (size > 65536) {
+          // (A big chunk goes on as it arrives, below: the peer chooses its size.)
+          st.remaining = size
+          await this.pullPiece(st, c)
+          return
+        }
         const piece = await this.exact(size)
-        await this.line()
+        await this.chunkEnd()
         // (Cancelled while reading: the stream is gone.)
         if (st.finished) return
         c.enqueue(piece)
@@ -933,6 +1024,7 @@ class __HttpReader {
       }
       if (this.buf.length - this.pos == 0 && !(await this.more())) {
         if (st.finished) return
+        st.check()
         if (st.remaining > 0) throw new TypeError(
           "the connection closed before the end of the body"
         )
@@ -946,67 +1038,25 @@ class __HttpReader {
       if (st.remaining > 0 && n > st.remaining) n = st.remaining
       const piece = this.buf.slice(this.pos, this.pos + n)
       this.pos += n
-      st.total += n
+      if (!st.chunked) st.total += n
       const max = st.max
       if (max != null && st.total > max) __tooLarge(max)
       if (st.remaining > 0) st.remaining -= n
+      if (st.chunked && st.remaining == 0) await this.chunkEnd()
+      if (st.finished) return
       c.enqueue(piece)
-      if (st.remaining == 0) {
+      if (st.remaining == 0 && !st.chunked) {
         c.close()
         st.finish(true)
       }
     } catch (e) {
+      // (`finish` ends the fetch, whose reason must be read first.)
+      const f = st.stopped
+      const why = if (f != null) f() else null
       st.finish(false)
+      if (why != null) throw why
       throw e
     }
-  }
-
-  public async body(
-    headers: Headers,
-    untilEnd: bool,
-    max: int? = null
-  ): Promise<Uint8Array> throws Error {
-    const te = headers.get("transfer-encoding")
-    if (te != null && te.toLowerCase().includes("chunked")) {
-      const parts: Uint8Array[] = []
-      let total = 0
-      while (true) {
-        const sizeLine = await this.line()
-        const semi = sizeLine.indexOf(";")
-        const hexText = (if (semi >= 0) sizeLine.slice(0, semi) else sizeLine).trim()
-        let size = 0
-        for (const c of hexText) {
-          const v = __hexValue(c)
-          if (v < 0) {
-            throw new TypeError(`bad chunk size: ${sizeLine}`)
-          }
-          size = size * 16 + v
-        }
-        if (size == 0) {
-          // Trailer fields, then the blank line.
-          while ((await this.line()).length > 0) {}
-          break
-        }
-        total += size
-        if (max != null && total > max) __tooLarge(max)
-        parts.push(await this.exact(size))
-        await this.line()
-      }
-      return __concatBytes(parts)
-    }
-    const cl = headers.get("content-length")
-    if (cl != null) {
-      const t = cl.trim()
-      for (const c of t) {
-        if (!c.isDigit()) {
-          throw new TypeError(`bad content-length: ${cl}`)
-        }
-      }
-      const n = if (t.length == 0) 0 else parseInt(t)
-      if (max != null && n > max) __tooLarge(max)
-      return await this.exact(n)
-    }
-    if (untilEnd) await this.rest(max) else new Uint8Array(0)
   }
 }
 
@@ -1014,7 +1064,7 @@ class __HttpReader {
 /// Where a streamed body is (#66): its framing and what's left of it.
 class __BodyState {
   public chunked: bool = false
-  /// Bytes left of a `content-length` body (-1: not one).
+  /// Bytes left of a `content-length` body or of a chunk (-1: neither).
   public remaining: int = -1
   public max: int? = null
   public total: int = 0
@@ -1022,9 +1072,17 @@ class __BodyState {
   /// Told once, when the body ends: whether it was read to its end (the connection can be
   /// reused) or not (cancelled, failed, or read up to the connection's end).
   public onEnd: (clean: bool) => void
+  public stopped: (() => Error?)? = null
 
   constructor(onEnd: (clean: bool) => void) {
     this.onEnd = onEnd
+  }
+
+  /// Fails if reading was stopped from outside.
+  public check(): void throws Error {
+    const f = this.stopped
+    const why = if (f != null) f() else null
+    if (why != null) throw why
   }
 
   public finish(clean: bool): void {
@@ -1063,6 +1121,12 @@ struct __HttpHead {
 /// `GET /path HTTP/1.1` (or `HTTP/1.1 200 OK`) and `Name: value` lines.
 function __parseHead(text: string): __HttpHead throws TypeError {
   const lines = text.split("\r\n")
+  for (const line of lines) {
+    // (A line end by itself, which some servers take for one.)
+    if (line.includes("\n") || line.includes("\r") || line.includes("\u{0}")) {
+      throw new TypeError("bad character in an HTTP head")
+    }
+  }
   const start = lines[0]
   const a = start.indexOf(" ")
   if (a < 0) {
@@ -1076,19 +1140,35 @@ function __parseHead(text: string): __HttpHead throws TypeError {
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i]
     const colon = line.indexOf(":")
-    if (colon <= 0) {
+    // (Also refused: space before the colon, and a line that continues the one before.)
+    if (colon <= 0 || !__isToken(line.slice(0, colon))) {
       throw new TypeError(`bad HTTP header line: ${line}`)
     }
-    headers.append(line.slice(0, colon).trim(), line.slice(colon + 1))
+    headers.append(line.slice(0, colon), line.slice(colon + 1))
   }
   const head: __HttpHead = { first: start.slice(0, a), second, third, headers }
   return head
 }
 
+/// Checks what goes into a message's head: a line end in a value (from a query parameter, say)
+/// would add headers, or a whole message, of its own.
+function __checkHead(start: string, headers: Headers): void throws TypeError {
+  if (__breaksLine(start)) throw new TypeError("a line end or NUL in an HTTP start line")
+  for (const [k, v] of headers.__raw()) {
+    if (!__isToken(k)) throw new TypeError(`bad HTTP header name: ${k:?}`)
+    if (__breaksLine(v)) throw new TypeError(`a line end or NUL in the HTTP header ${k}`)
+  }
+}
+
+function __breaksLine(s: string): bool {
+  return s.includes("\r") || s.includes("\n") || s.includes("\u{0}")
+}
+
 /// Writes a head and `msg`'s body (`Content-Length` when known, else chunked; `noBody`:
-/// headers only).
+/// headers only). `unframed`: neither header, for a response that has no body (204, 304) or, to
+/// an HTTP/1.0 client, one of unknown length, which ends with the connection.
 async function __writeMessage(conn: Conn, start: string, extra: [string, string][], msg: __Body,
-  noBody: bool): Promise<void> throws Error {
+  noBody: bool, unframed: bool = false): Promise<void> throws Error {
   const n = msg.__length()
   let head = `${start}\r\n`
   for (const [k, v] of extra) {
@@ -1099,7 +1179,9 @@ async function __writeMessage(conn: Conn, start: string, extra: [string, string]
       head = `${head}${k}: ${v}\r\n`
     }
   }
-  if (n != null) {
+  if (unframed) {
+    head = `${head}\r\n`
+  } else if (n != null) {
     head = `${head}content-length: ${n}\r\n\r\n`
   } else {
     head = `${head}transfer-encoding: chunked\r\n\r\n`
@@ -1116,13 +1198,15 @@ async function __writeMessage(conn: Conn, start: string, extra: [string, string]
     }
   } else if (s != null) {
     for await (const chunk of s) {
-      if (chunk.length > 0) {
+      if (chunk.length > 0 && unframed) {
+        await conn.write(chunk)
+      } else if (chunk.length > 0) {
         await conn.writeText(`${chunk.length:x}\r\n`)
         await conn.write(chunk)
         await conn.writeText("\r\n")
       }
     }
-    await conn.writeText("0\r\n\r\n")
+    if (!unframed) await conn.writeText("0\r\n\r\n")
   }
 }
 
@@ -1196,6 +1280,7 @@ function __connPool(): __ConnPool {
 /// the request is then sent once more on a new connection (unless its body was a stream, which
 /// can't be sent twice).
 async function __fetchOnce(req: Request, ctl: __FetchControl): Promise<Response> throws Error {
+  ctl.streaming = false
   const u = new URL(req.url)
   const tls = u.protocol == "https:"
   if (u.protocol != "http:" && !tls) {
@@ -1268,6 +1353,8 @@ async function __exchange(
     const noLength = req.__bytes == null && req.__stream == null &&
       (req.method == "GET" || req.method == "HEAD")
     const target = `${u.pathname}${u.search}`
+    if (!__isToken(req.method)) throw new TypeError(`fetch: bad method: ${req.method:?}`)
+    __checkHead(target, req.headers)
     const r = new __HttpReader(c)
     try {
       if (noLength) {
@@ -1306,7 +1393,10 @@ async function __exchange(
       }
       started = true
       const h = __parseHead(text)
-      const status = parseInt(h.second)
+      const status = __wireNumber(h.second)
+      if (h.second.length != 3 || status < 100) {
+        throw new TypeError(`fetch failed: bad HTTP status: ${h.first} ${h.second}`)
+      }
       if (status >= 100 && status < 200) {
         // (An interim response: the real one follows.)
         continue
@@ -1327,14 +1417,20 @@ async function __exchange(
       // closed) when it ends, not now.
       const reusable = __keepsAlive(req, h, empty)
       const stream = r.bodyStream(h.headers, true, ctl.maxBodyBytes, (clean: bool) => {
-        if (ctl.conn == c) ctl.conn = null
+        const ours = ctl.conn == c
         if (clean && reusable && r.drained() && ctl.reason == null) {
           __connPool().give(key, c)
         } else {
           c.close()
         }
-      })
+        // (Not when a redirect has gone on to another connection.)
+        if (ours) {
+          ctl.conn = null
+          ctl.finish()
+        }
+      }, () => ctl.reason)
       streaming = true
+      ctl.streaming = true
       const res = new Response(stream, init)
       res.url = req.url
       return res
@@ -1463,6 +1559,10 @@ class __FetchControl {
   timers: int[] = []
   stops: (() => void)[] = []
   done: bool = false
+  /// Called when it has settled.
+  public ended: (() => void)? = null
+  /// Whether the last response's body is still to be read: the fetch goes on until it ends.
+  public streaming: bool = false
 
   constructor(connectTimeout: int?, maxBodyBytes: int?) {
     this.connectTimeout = connectTimeout
@@ -1476,7 +1576,7 @@ class __FetchControl {
     }
     this.reason = reason
     const c = this.conn
-    if (c != null) c.close()
+    if (c != null) c.__abort()
     const fs = this.stops
     this.stops = []
     for (const f of fs) f()
@@ -1506,8 +1606,21 @@ class __FetchControl {
   /// The fetch has settled: its timers go (they'd keep the program alive) and it can't stop.
   public finish(): void {
     this.done = true
+    const f = this.ended
+    this.ended = null
+    if (f != null) f()
     for (const t of this.timers) clearTimeout(t)
     this.timers = []
+  }
+
+  /// The response's head is here. The limits hold for its body too, but they don't keep the
+  /// program running for one that nobody reads.
+  public headDone(): void {
+    if (!this.streaming || this.done) {
+      this.finish()
+    } else {
+      for (const t of this.timers) __theLoop().unref(t)
+    }
   }
 
   /// The connection `p` makes, or a rejection with `reason` as soon as it stops (a connection
@@ -1576,21 +1689,23 @@ async function fetch(
   if (signal != null) {
     signal.throwIfAborted()
     const s: AbortSignal = signal
-    s.__onAbort(() => ctl.stop(s.reason ?? new AbortError("This operation was aborted")))
+    const id = s.__onAbort(() => ctl.stop(s.reason ?? new AbortError("This operation was aborted")))
+    ctl.ended = () => s.__offAbort(id)
   }
   const total = init.timeout ?? req.__timeout
   if (total != null) {
     ctl.timer(total, `fetch: no response within ${total} ms`)
   }
   try {
-    return await __fetchFollowing(req, ctl)
+    const res = await __fetchFollowing(req, ctl)
+    ctl.headDone()
+    return res
   } catch (e) {
+    ctl.finish()
     // (Closing the connection makes the pending read or write fail somehow: report why.)
     const r = ctl.reason
     if (r != null) throw r
     throw e
-  } finally {
-    ctl.finish()
   }
 }
 
@@ -1617,18 +1732,37 @@ async function __fetchFollowing(
     if (redirects > 20) {
       throw new TypeError("fetch: too many redirects")
     }
-    const next = new URL(loc, req.url).href
+    const to = new URL(loc, req.url)
+    const next = to.href
     const asGet = s == 303 || ((s == 301 || s == 302) && req.method == "POST")
+    // What proves who we are is for the server it was given for, not wherever that sends us.
+    const sameOrigin = to.origin == new URL(req.url).origin
+    const headers = new Headers(req.headers)
+    if (!sameOrigin) {
+      for (const name of ["authorization", "cookie", "proxy-authorization"]) headers.delete(name)
+    }
+    if (asGet) {
+      for (const name of [
+        "content-type",
+        "content-encoding",
+        "content-language",
+        "content-location"
+      ]) {
+        headers.delete(name)
+      }
+    }
+    const clientCert = if (sameOrigin) req.__clientCert else ""
+    const clientKey = if (sameOrigin) req.__clientKey else ""
     if (asGet) {
       req = new Request(
         next,
         {
           method: if (req.method == "HEAD") "HEAD" else "GET",
-          headers: req.headers,
+          headers,
           redirect: req.redirect,
           caCerts: req.__caCerts,
-          clientCert: req.__clientCert,
-          clientKey: req.__clientKey,
+          clientCert,
+          clientKey,
         }
       )
     } else {
@@ -1643,12 +1777,12 @@ async function __fetchFollowing(
           next,
           {
             method: req.method,
-            headers: req.headers,
+            headers,
             body: bb,
             redirect: req.redirect,
             caCerts: req.__caCerts,
-            clientCert: req.__clientCert,
-            clientKey: req.__clientKey,
+            clientCert,
+            clientKey,
           }
         )
       } else {
@@ -1656,11 +1790,11 @@ async function __fetchFollowing(
           next,
           {
             method: req.method,
-            headers: req.headers,
+            headers,
             redirect: req.redirect,
             caCerts: req.__caCerts,
-            clientCert: req.__clientCert,
-            clientKey: req.__clientKey,
+            clientCert,
+            clientKey,
           }
         )
       }
@@ -1726,7 +1860,10 @@ class Blob {
   constructor(parts: BlobPart[] = [], type: string = "") {
     // (One copy of everything: a blob doesn't change when its parts do.)
     this.__bytes = __concatBytes(parts.map((p) => __partBytes(p)))
-    this.type = type.toLowerCase()
+    // (As the File API says: a line end in it would start a header of its own in a form's body.)
+    let ascii = true
+    for (const c of type) if (c < ' ' || c > '~') ascii = false
+    this.type = if (ascii) type.toLowerCase() else ""
   }
 
   /// How many bytes it holds.
@@ -2124,7 +2261,20 @@ function __indexOfBytes(hay: Uint8Array, needle: Uint8Array, from: int): int {
 
 /// A `Content-Disposition` header's parameter (`name`, `filename`), unquoted, or `null`.
 function __dispositionParam(header: string, key: string): string? {
-  for (const param of header.split(";")) {
+  // (A `;` inside quotes is part of a value; a quote itself is written `%22`, as browsers do.)
+  const params: string[] = []
+  let start = 0
+  let quoted = false
+  for (let i = 0; i < header.length; i++) {
+    const c = header[i]
+    if (c == '"') quoted = !quoted
+    if (c == ';' && !quoted) {
+      params.push(header.slice(start, i))
+      start = i + 1
+    }
+  }
+  params.push(header.slice(start))
+  for (const param of params) {
     const p = param.trim()
     const eq = p.indexOf("=")
     if (eq > 0 && p.slice(0, eq).trim().toLowerCase() == key) {

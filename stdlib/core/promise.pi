@@ -714,6 +714,9 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
   started: bool = false
   running: bool = false
   finished: bool = false
+  /// (Generators.) What waits for an early exit to be done, and whether the paused `yield` was told.
+  leaving: Promise<void, E>? = null
+  told: bool = false
 
   /// An iterator with no steps (an `async function*` makes the ones that produce values).
   ///
@@ -757,7 +760,7 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
   /// ```
   public next(): Promise<T?, E> {
     const p = new Promise<T?, E>()
-    if (this.finished) {
+    if (this.finished || this.leaving != null) {
       p.__resolve(null)
       return p
     }
@@ -800,6 +803,10 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
 
   /// Runs the step up to its next `yield` (a value) or `await` (resumes by itself).
   pump(): void {
+    if (this.finished) {
+      // (Closed while it was waiting for something.)
+      return
+    }
     const step = this.step
     if (step == null) {
       // An iterator with no steps is done at once (#204).
@@ -820,12 +827,15 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
     if (this.values.length > 0) {
       const v = this.values[0]
       this.values = []
-      const head = this.requests[0]
-      this.requests = this.requests.slice(1)
       this.running = false
       s(() => this.pump())
-      head.__resolve(v)
+      // (None when a `finally` block yields during an early exit: the value is dropped.)
       if (this.requests.length > 0) {
+        const head = this.requests[0]
+        this.requests = this.requests.slice(1)
+        head.__resolve(v)
+      }
+      if (!this.running && (this.requests.length > 0 || this.leaving != null)) {
         this.resume()
       }
       return
@@ -839,6 +849,12 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
     if (rs.length > 0) {
       this.requests = rs.slice(1)
       rs[0].__rejectWith(e)
+    } else {
+      const l = this.leaving
+      if (l != null) {
+        this.leaving = null
+        l.__rejectWith(e)
+      }
     }
     this.finish(null)
   }
@@ -866,12 +882,32 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
   /// }
   /// println(await it.next())   // null
   /// ```
-  public __return(): void {
-    if (this.finished) return
-    this.finish(null)
+  public __return(): Promise<void, E> {
+    const p = new Promise<void, E>()
     const f = this.__onReturn
-    this.__onReturn = null
-    if (f != null) f()
+    if (this.finished || !this.started || f != null) {
+      this.__onReturn = null
+      if (!this.finished) {
+        this.finish(null)
+        if (f != null) f()
+      }
+      p.__resolve()
+      return p
+    }
+    const l = this.leaving
+    if (l != null) return l
+    // The paused `yield` returns, which runs the generator's `finally` blocks; one that's
+    // working on a `next()` gets there first.
+    this.leaving = p
+    if (!this.running) this.resume()
+    return p
+  }
+
+  /// Whether the `yield` that just resumed has to return (once).
+  public __returning(): bool {
+    if (this.leaving == null || this.told || this.requests.length > 0) return false
+    this.told = true
+    return true
   }
 
   finish(e: Error?): void {
@@ -879,6 +915,11 @@ class AsyncIterator<T, E extends Throwable = never> implements AsyncIterable<T, 
     this.running = false
     const rs = this.requests
     this.requests = []
+    const l = this.leaving
+    if (l != null) {
+      this.leaving = null
+      l.__resolve()
+    }
     let first = true
     for (const r of rs) {
       if (first && e != null) {

@@ -1433,9 +1433,18 @@ static void finish_marking(void) {
     sweep_cursor = all_blocks;
 }
 
-/* For the message encoder: the heap object containing `p` (its data, size and layout). */
+/* For the message encoder: the object (of the heap or an arena) containing `p` (its data, size and layout). */
 void *pikoc_gc_find_object(const void *p, int64_t *size, const PikocLayout **layout) {
     Obj *o = find_object(p);
+    if (!o && arena_level_of(p)) {
+        /* (An arena's, which ends before the message is read. Only its chunk is searched.) */
+        const Block *b = table_get((uintptr_t)p >> BLOCK_SHIFT);
+        for (char *c = b->cells; !o && c < b->bump;) {
+            Obj *at = (Obj *)c;
+            c += sizeof(Obj) + (((size_t)at->size + 15) & ~(size_t)15);
+            if ((const char *)p >= (const char *)(at + 1) && (const char *)p < c) o = at;
+        }
+    }
     if (!o) return NULL;
     *size = o->size;
     *layout = o->layout;
@@ -1528,4 +1537,67 @@ int64_t pikoc_gc_stat(int64_t which) {
         return 0;
     default: return 0;
     }
+}
+
+/* ---------------------------------------------------------------- the end of a thread */
+
+/* A worker's thread ends: its heap goes, with every table and list. (Nothing else points into
+ * it: messages are copies, and I/O jobs have their own memory.) */
+void pikoc_gc_thread_end(void) {
+    phase = IDLE;
+    globals = NULL;
+    pikoc_gc_top = NULL;
+    /* The received buffers no message took away again. (Those the program made itself are
+     * pikoc_worker.c's.) */
+    for (size_t i = 0; i < owned_buffers.len; i++) {
+        int64_t h;
+        memcpy(&h, (char *)(owned_buffers.items[i] + 1) + 8, sizeof h);
+        if (h) pikoc_buf_op(2, h, 0, 0);
+    }
+    while (arena_depth > 0) {
+        for (Block *b = arena_chunks[--arena_depth]; b;) {
+            Block *next = b->next;
+            free(b->cards);
+            free(b->first);
+            block_free(b);
+            b = next;
+        }
+    }
+    for (Block *b = all_blocks; b;) {
+        Block *next = b->next;
+        if (b->cell == 0) free(b->cards);
+        block_free(b);
+        b = next;
+    }
+    for (Block *b = spare; b;) {
+        Block *next = b->next;
+        block_free(b);
+        b = next;
+    }
+    all_blocks = spare = sweep_cursor = NULL;
+    nspare = 0;
+    memset(classes, 0, sizeof classes);
+    if (block_table) {
+        for (size_t i = 0; i < (size_t)1 << ROOT_BITS; i++) free(block_table[i]);
+        free(block_table);
+        block_table = NULL;
+    }
+    Stack *stacks[] = {&young_objects, &weak_objects,   &weak_young,    &weak_written,
+                       &young_ephemerons, &old_ephemerons, &owned_buffers, &young_stack,
+                       &remembered};
+    for (size_t i = 0; i < sizeof stacks / sizeof stacks[0]; i++) {
+        free(stacks[i]->items);
+        *stacks[i] = (Stack){NULL, 0, 0};
+    }
+    free(moved.items);
+    free(grey.items);
+    free(dirty.items);
+    free(arena_dirty.items);
+    free(pins);
+    moved.items = NULL;
+    grey.items = NULL;
+    dirty.items = arena_dirty.items = NULL;
+    pins = NULL;
+    moved.len = moved.cap = grey.len = grey.cap = dirty.len = dirty.cap = 0;
+    arena_dirty.len = arena_dirty.cap = npins = cappins = 0;
 }

@@ -144,7 +144,8 @@ there. Decision 260.
 ### External processes
 One cross-platform API runs wherever the platform supports processes, which is every native
 target. Arguments are passed as an array, never through a shell, so there are no quoting
-differences between Windows and POSIX.
+differences between Windows and POSIX. (Windows runs `.bat` and `.cmd` files with `cmd.exe`: an
+argument for one that can't be passed safely, with a `"`, a `%` or a line end, is an error.)
 ```ts
 import { Command } from "std/process"
 
@@ -428,7 +429,8 @@ it into a `T` through the JSON machinery (`@json.name` applies; dates are string
 `toml.stringify(tree)` writes plain keys, then `[tables]` and `[[arrays of tables]]` with
 dotted headers, and `toml.stringify<T>(value)` does the same for a struct or map (nulls left
 out). A key or table defined twice, an inline table extended later, leading zeros, a bad
-escape or an unclosed string is a `SyntaxError` with its line. `utf16.encode(text, {
+escape, an unclosed string or arrays and inline tables more than 250 deep is a `SyntaxError` with
+its line. `utf16.encode(text, {
 littleEndian = true, bom = false })` and `utf16.decode(bytes, littleEndian = true)` (a byte
 order mark decides; unpaired surrogates and an odd last byte decode as U+FFFD).
 
@@ -458,7 +460,8 @@ mark, default 1, a transform's readable side 0, counts `size(chunk)`, default 1 
 (#63; a locked stream's first step rejects with a `TypeError`): at the end it's released, and a loop that leaves early (`break`,
 `return`, a throw) releases it and cancels the stream, unless iterated through
 `values({ preventCancel: true })`. A `for await` over any `AsyncIterator` tells it about an
-early exit (`__return()`, JavaScript's `return()`): a generator is then finished. **Byte
+early exit (`__return()`, JavaScript's `return()`): a generator then finishes at its paused `yield`, running its
+`finally` blocks and `using` disposals, and the loop waits for that. **Byte
 streams** (#63): `new ReadableStream<Uint8Array>({ type: "bytes", start, pull, pullAsync,
 cancel, autoAllocateChunkSize })` with a `ReadableByteStreamController` (`enqueue(bytes)`,
 `close`, `error`, `desiredSize` in bytes, a mark of 0 by default, and `byobRequest`: the view a
@@ -652,7 +655,8 @@ and lookbehind (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`), classes (`[a-z]`,
 repeated group are reset at each repetition and an iteration that matches nothing ends the
 loop, as in JavaScript. The matcher backtracks; a match that resumes over 100 000 paths (plus
 100 per code point of the input) at one start position throws a `RangeError` (unchecked), naming catastrophic backtracking
-(#62: nested quantifiers such as `(a+)+` on a near miss), instead of running for hours. Flags: `g` (global), `i` (case-insensitive), `m`
+(#62: nested quantifiers such as `(a+)+` on a near miss), instead of running for hours. Groups and
+classes nested more than 250 deep are a `SyntaxError`. Flags: `g` (global), `i` (case-insensitive), `m`
 (`^`/`$` at line ends), `s` (`.` matches line ends), `y` (sticky), `u`, `v`, `d` (match indices).
 With `u` or `v` (#62): Unicode property escapes `\p{…}`/`\P{…}` (Unicode 16.0: a General_Category
 value, short or long (`\p{L}`, `\p{Lu}`, `\p{Letter}`, `\p{gc=Lu}`), a binary property
@@ -731,7 +735,8 @@ where an `int` can't hold it); durations' exact parts are `int` nanoseconds (abo
   `"earlier"`, `"later"`). `plus`/`minus` take a `Duration` (exact) or `DurationParts`
   (`{ months: 1, days: 2, hours: 3 }`: years and months keep the day, clamped to the month's
   end; days keep the wall-clock time; smaller units are exact). Also `with({ day: 1 })`,
-  `withZone`, `startOfDay`, `parse` (`…+01:00[Europe/Berlin]`; a mismatched offset throws),
+  `withZone`, `startOfDay`, `parse` (`…+01:00[Europe/Berlin]`; a mismatched offset throws, but
+  `…Z[Europe/Berlin]` is that instant in the zone),
   `toString()` (with `[zone]`), `toIsoString()` and `format(pattern)` (`yyyy-MM-dd HH:mm:ss`,
   `EEE`, `MMMM`, `a`, `XXX`, `z`, `VV`, `'quoted'`; see the doc comment). `since`/`until` are
   exact by default; with `{ largestUnit: "day" }` or larger they count calendar units on the wall
@@ -748,7 +753,9 @@ where an `int` can't hold it); durations' exact parts are `int` nanoseconds (abo
   (`largestUnit`, `smallestUnit`, `roundingMode` (default `"trunc"`), `roundingIncrement`):
   Temporal's ISO date difference (Jan 31 plus a month is Feb 29, but Jan 31 until Feb 29 is
   `P29D`; Feb 29 until Feb 28 next year is `P11M30D`), time borrowing from days, and rounding
-  for time units (larger ones only truncate); bad options panic.
+  for time units (larger ones only truncate); bad options panic. `a.since(b)` is `a.until(b)`
+  negated, with the rounding modes mirrored, so it counts months from `a` back and can differ from
+  `b.until(a)` (decision 417).
 - Calendars: ISO 8601 only. `[u-ca=iso8601]` annotations are accepted, other calendars are a
   `RangeError`. Plain types reject a UTC designator (`Z`) and ignore offsets and zones in what
   they parse. No leap seconds (as in Temporal and POSIX time): `:60` doesn't parse.

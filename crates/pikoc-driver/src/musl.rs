@@ -216,8 +216,7 @@ fn headers(t: Target) -> Result<PathBuf, String> {
         files.hash(&mut h);
         h.finish()
     };
-    let dir = std::env::temp_dir()
-        .join("pikoc-cache")
+    let dir = pikoc_runtime::cache_dir()
         .join("musl")
         .join(format!("{a}-include-{key:016x}"));
     if dir.is_dir() {

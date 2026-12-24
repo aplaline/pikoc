@@ -1,0 +1,10 @@
+// error: E0320
+// error: E0320
+// A base class's constructor calls a method that reads fields the subclass hasn't assigned yet.
+abstract class Base { constructor() { this.setup() }
+  private setup(): void { this.init() }
+  abstract init(): void }
+class Derived extends Base { public name: string; public xs: int[] = [1]
+  constructor() { super(); this.name = "n" }
+  override init(): void { println(this.name.length + this.xs.length) } }
+new Derived()

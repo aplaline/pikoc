@@ -1,0 +1,24 @@
+// error: E0308
+// error: E0308
+// error: E0308
+// error: E0308
+// A function whose result would have to be converted where it's called isn't the other type. (The
+// compiler crashed.) A closure around it is.
+interface I { m(): string }
+class C implements I { public m(): string { return "C" } }
+struct S implements I {
+  v: int
+  m(): string { return "S" }
+}
+function make(): C { return new C() }
+const a: () => I = make
+const s = (): S => S { v: 4 }
+const b: () => I = s
+const xs = (): int[] => [1, 2]
+const c: () => Iterable<int> = xs
+type F0 = () => int
+type F1 = (x: int) => int
+const five: F0 = () => 5
+const f = (): F0 => five
+const d: () => F1 = f
+const ok: () => I = () => make()

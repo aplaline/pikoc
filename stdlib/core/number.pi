@@ -243,7 +243,7 @@ class String {
   }
 
   /// The string of the characters with these codes, as JavaScript's `String.fromCharCode` for
-  /// codes below U+10000 (#429).
+  /// codes below U+10000 (#429): a surrogate pair is one character, half of one U+FFFD.
   ///
   /// @example
   /// ```ts
@@ -251,7 +251,17 @@ class String {
   /// ```
   public static fromCharCode(...codes: int[]): string {
     let out = ""
-    for (const c of codes) {
+    for (let i = 0; i < codes.length; i++) {
+      let c = codes[i]
+      if (c >= 0xD800 && c <= 0xDFFF) {
+        const low = if (c <= 0xDBFF && i + 1 < codes.length) codes[i + 1] else 0
+        if (low >= 0xDC00 && low <= 0xDFFF) {
+          c = 0x10000 + (c - 0xD800) * 0x400 + (low - 0xDC00)
+          i += 1
+        } else {
+          c = 0xFFFD
+        }
+      }
       out += `${(c as u32) as char}`
     }
     return out

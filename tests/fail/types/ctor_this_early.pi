@@ -1,0 +1,20 @@
+// error: E0320
+// error: E0320
+// error: E0320
+// error: E0320
+// `this` used while fields have no value: passed on, called on, in a function that may run at once and
+// in an initializer.
+class Reg { public static all: Reg[] = []
+  public name: string; constructor(n: string) { Reg.all.push(this); this.name = n } }
+class Calls { public name: string; constructor(n: string) { this.show(); this.name = n }
+  show(): void { println(this.name) } }
+class Runs {
+  public name: string; constructor(n: string) {
+    [1].forEach((_) => println(this.name)); this.name = n
+  }
+}
+class Order { public a: int = this.b.length; public b: string = "xyz" }
+new Reg("a")
+new Calls("a")
+new Runs("a")
+new Order()

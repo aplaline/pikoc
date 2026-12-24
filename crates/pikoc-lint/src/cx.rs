@@ -102,6 +102,24 @@ impl<'a> Cx<'a> {
         &self.text[span.start as usize..span.end as usize]
     }
 
+    /// The source of `span` with the whitespace between its tokens left out: the same for the
+    /// same code laid out differently.
+    pub fn code(&self, span: Span) -> String {
+        let mut out = String::new();
+        let mut pos = span.start;
+        for t in self.tokens[self.token_at(span.start)..]
+            .iter()
+            .take_while(|t| t.span.end <= span.end)
+        {
+            // (Comments, and a template's format spec.)
+            out.push_str(self.src(self.span(pos, t.span.start)).trim());
+            out.push_str(self.src(t.span));
+            out.push('\0');
+            pos = t.span.end;
+        }
+        out
+    }
+
     pub fn span(&self, start: u32, end: u32) -> Span {
         Span::new(self.file, start, end)
     }

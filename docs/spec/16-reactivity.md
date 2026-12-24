@@ -33,6 +33,8 @@ class Counter {
   before the constructor runs, so assigning it in the constructor is a write. A constructor
   parameter property can be reactive (`constructor(public reactive count: int)`, #71): its cell
   is made from the argument.
+- A field of type `Reactive<T>` gets its cell from its initializer, its parameter property or the
+  constructor, which has to give it one (`this.total = computed(…)`) before it reads or writes it.
 - `T` comes from the type annotation or the initializer, as for `let` (§4). Reactive bindings
   can't be destructuring patterns, `comptime`, or fields of structs (structs are values, §2).
 
@@ -64,6 +66,9 @@ println(d)                 // 4
 const snapshot = n         // no expected type: the value (int), not the cell
 const alias: Reactive<int> = n                       // the same cell
 ```
+- Each read can give something else, so a check says nothing about later reads: `if (user != null)
+  user.name` is an error for a reactive `user`. Check a copy: `const u = user`, then `if (u != null)
+  u.name`.
 - Any other expression of type `Reactive<T>` (a call of `computed`, or of a function returning
   `Reactive<T>`) gives the cell; where a `T` is expected, it's read.
 - For now, `Reactive<T>` is allowed only as the type of a reactive binding (`const`, parameter,

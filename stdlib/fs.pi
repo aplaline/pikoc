@@ -27,6 +27,12 @@ function __ioError(path: string, r: int, errno: int): IoError {
 function __job<T>(op: int, a: int, b: int, c: int, s: string, t: string, path: string,
   read: (res: __IoResult) => T): Promise<T, IoError> {
   const p = new Promise<T, IoError>()
+  // (The OS would read a path only up to a NUL: `a.txt\0.png` is `a.txt`. Operations 8, 37 and
+  // 38 have a second path.)
+  if (s.includes("\u{0}") || ((op == 8 || op == 37 || op == 38) && t.includes("\u{0}"))) {
+    p.__reject(new IoError(path, `a path can't contain a NUL character: ${path}`, "Other"))
+    return p
+  }
   __ioSubmit(op, a, b, c, s, t, (job: int) => {
     const r = __io(102, job, 0, 0, "", "")
     const r2 = __io(103, job, 0, 0, "", "")

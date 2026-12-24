@@ -334,8 +334,7 @@ fn items(toks: &[(TokenKind, usize, usize)], o: usize, c: usize) -> Vec<usize> {
 }
 
 fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
-    let src = src.replace("\r\n", "\n");
-    let (tokens, diags) = crate::lexer::lex(pikoc_diag::FileId(0), &src);
+    let (tokens, diags) = crate::lexer::lex(pikoc_diag::FileId(0), src);
     if let Some(d) = diags.iter().find(|d| d.is_error()) {
         return Err(d.message.clone());
     }
@@ -371,9 +370,28 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
     let mut line_start = true;
     let mut prev_line_last: Option<usize> = None; // last token of the previous code line
     let mut pos = 0;
+    if src.starts_with("#!") {
+        // The interpreter line stays the first.
+        pos = src.find('\n').unwrap_or(src.len());
+        out.push_str(src[..pos].trim_end());
+        line_start = false;
+    }
     for i in 0..=toks.len() {
         let next_start = toks.get(i).map_or(src.len(), |t| t.1);
-        let gap = &src[pos..next_start];
+        let mut gap = &src[pos..next_start];
+        // A template's format spec (`${x:03}`, `${d:yyyy//MM}`): part of the code, kept as it is.
+        if gap.trim_start().starts_with(':')
+            && toks.get(i).is_some_and(|t| {
+                matches!(
+                    t.0,
+                    TokenKind::TemplateMiddle { .. } | TokenKind::TemplateTail { .. }
+                )
+            })
+        {
+            out.push_str(gap);
+            line_start = false;
+            gap = "";
+        }
         // The gap: whitespace and comments.
         let mut newlines = 0usize;
         let mut pieces: Vec<(usize, &str)> = Vec::new(); // (newlines before, comment)
@@ -421,23 +439,9 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         }
         let tok = toks.get(i);
         let closer = tok.is_some_and(|t| closes(&t.0));
-        // A gap holding more than whitespace and comments (a template's format spec, `:x`)
-        // is part of the code: kept as it is.
-        if gap.chars().any(|c| !c.is_whitespace()) && pieces.is_empty() {
-            out.push_str(gap);
-            if let Some(&(ref kind, start, end)) = tok {
-                out.push_str(&src[start..end]);
-                stack_update(&mut stack, kind, &mut line_indent);
-                prev = Some(i);
-                pos = end;
-                line_start = false;
-                continue;
-            }
-            break;
-        }
         // Comments first.
         for (nl, c) in &pieces {
-            if prev.is_none() && out.is_empty() {
+            if out.is_empty() {
                 // At the start of the file.
             } else if *nl == 0 && !line_start {
                 // A comment after code on the same line: its spacing is kept.
@@ -455,7 +459,16 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
                 let d = stack.last().map_or(0, |l| l + 1);
                 out.push_str(&" ".repeat(d * opts.indent));
             }
-            out.push_str(c);
+            if c.starts_with("//") {
+                out.push_str(c.trim_end_matches('\r'));
+            } else {
+                for (n, line) in c.split('\n').enumerate() {
+                    if n > 0 {
+                        out.push('\n');
+                    }
+                    out.push_str(line.trim_end());
+                }
+            }
             line_start = false;
             if c.starts_with("//") {
                 // A line comment ends its line.
@@ -471,7 +484,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             && matches!(kind, TokenKind::Punct(Punct::Semi))
             && newlines == 0
             && pieces.is_empty()
-            && semi_ends_statement(&toks, i, &src, &brackets)
+            && semi_ends_statement(&toks, i, src, &brackets)
         {
             pos = end;
             if let Some(next) = toks.get(i + 1)
@@ -483,7 +496,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             continue;
         }
         // Line breaks before the token.
-        if prev.is_some() && newlines > 0 && !line_start {
+        if newlines > 0 && !line_start {
             out.push('\n');
             line_start = true;
         }
@@ -499,6 +512,12 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
                 out.push('\n');
             }
         }
+        // The last `=` of `===` or `!==`, which are two tokens.
+        let triple = matches!(kind, TokenKind::Punct(Punct::Eq))
+            && prev.is_some_and(|p| {
+                toks[p].2 == start
+                    && matches!(toks[p].0, TokenKind::Punct(Punct::EqEq | Punct::NotEq))
+            });
         if line_start {
             let mut d = stack.last().map_or(0, |l| l + 1);
             if closer {
@@ -541,14 +560,14 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             // One space around a binary operator (#79): `a+b` is `a + b`.
             let around_binary = !in_operator_name
                 && ((binary_op(kind) && ends_operand(pk, prev_closed_ctl)) || prev_binary);
-            if matches!(pk, TokenKind::Punct(Punct::Comma)) || !none || around_binary {
+            if matches!(pk, TokenKind::Punct(Punct::Comma)) || !none || (around_binary && !triple) {
                 out.push(' ');
             }
         }
         // (Whether this token is a binary operator: then the next one is spaced from it.)
         let this_binary = !in_operator_name
             && binary_op(kind)
-            && prev.is_some_and(|p| ends_operand(&toks[p].0, prev_closed_ctl));
+            && (triple || prev.is_some_and(|p| ends_operand(&toks[p].0, prev_closed_ctl)));
         // `operator []=(…)`, `operator +(…)`: an operator's name, as written.
         match kind {
             TokenKind::Kw(crate::token::Kw::Operator) => in_operator_name = true,
@@ -563,13 +582,19 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             TokenKind::Punct(Punct::LParen) => {
                 use crate::token::Kw;
                 let before = prev.map(|p| &toks[p].0);
+                // (A decorator's `)` doesn't end a statement either; nor does `for await (…)`'s.)
+                let for_await = matches!(before, Some(TokenKind::Kw(Kw::Await)))
+                    && i >= 2
+                    && matches!(toks[i - 2].0, TokenKind::Kw(Kw::For));
                 ctl_parens.push((
-                    matches!(
-                        before,
-                        Some(TokenKind::Kw(
-                            Kw::If | Kw::While | Kw::For | Kw::Match | Kw::Switch | Kw::Catch
-                        ))
-                    ),
+                    for_await
+                        || decorator_args(&toks, i)
+                        || matches!(
+                            before,
+                            Some(TokenKind::Kw(
+                                Kw::If | Kw::While | Kw::For | Kw::Match | Kw::Switch | Kw::Catch
+                            ))
+                        ),
                     matches!(before, Some(TokenKind::Kw(Kw::Match | Kw::Switch))),
                 ));
             }
@@ -613,7 +638,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         }
         // `semicolons: true`: a statement line inside a block ends with `;` (#79).
         if opts.semicolons
-            && semi_wanted_after(&toks, i, &src, &brackets, line_first_tok, prev_closed_ctl)
+            && semi_wanted_after(&toks, i, src, &brackets, line_first_tok, prev_closed_ctl)
         {
             out.push(';');
         }
@@ -627,19 +652,10 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         prev_binary = this_binary;
         pos = end;
     }
-    // Trailing whitespace, then exactly one final newline.
-    // (Not after a line comment, whose text is kept as it is.)
-    let mut lines: Vec<&str> = out
-        .lines()
-        .map(|l| if l.contains("//") { l } else { l.trim_end() })
-        .collect();
-    while lines.last().is_some_and(|l| l.is_empty()) {
-        lines.pop();
-    }
-    while lines.first().is_some_and(|l| l.is_empty()) {
-        lines.remove(0);
-    }
-    let mut text = lines.join("\n");
+    // Exactly one final newline. (Nothing was put at the end of a line that would need trimming,
+    // and what a literal or a comment has there is its own.)
+    let mut text = out.trim_start_matches('\n').to_string();
+    text.truncate(text.trim_end_matches('\n').len());
     text.push('\n');
     Ok(text)
 }
@@ -664,6 +680,8 @@ fn semi_ends_statement(
         Some(next) => {
             src[end..next.1].contains('\n')
                 && !matches!(next.0, TokenKind::Punct(Punct::RBrace | Punct::Semi))
+                // (`/` would divide what's before it.)
+                && !matches!(next.0, TokenKind::Regex { .. })
                 && i > 0
                 && !matches!(toks[i - 1].0, TokenKind::Punct(Punct::Semi | Punct::LBrace))
         }
@@ -698,6 +716,7 @@ fn semi_wanted_after(
     };
     src[toks[i].2..next.1].contains('\n')
         && !continues_line(&next.0)
+        && !crate::newline::continues_at_start(&next.0)
         && !binary_op(&next.0)
         && !matches!(
             next.0,
@@ -713,6 +732,15 @@ fn semi_wanted_after(
                     | Punct::FatArrow
             ) | TokenKind::Kw(Kw::Else | Kw::Catch | Kw::Finally)
         )
+}
+
+/// Whether the `(` at `toks[i]` holds a decorator's arguments (`@a.b(`).
+fn decorator_args(toks: &[(TokenKind, usize, usize)], i: usize) -> bool {
+    toks[..i]
+        .iter()
+        .rev()
+        .find(|t| !matches!(t.0, TokenKind::Ident(_) | TokenKind::Punct(Punct::Dot)))
+        .is_some_and(|t| i > 0 && matches!(t.0, TokenKind::Punct(Punct::At)))
 }
 
 /// Whether a `{` after this token starts an object, map or type literal (not statements).
@@ -928,6 +956,73 @@ mod tests {
     }
 
     #[test]
+    fn format_specs_are_kept() {
+        let src = "println(`${d:yyyy//MM} ${d:a/*b}`)\nconst t =\n  `a ${k:03}`\nconst z = 2\n";
+        assert_eq!(f(src), src);
+        let on = FmtOptions {
+            semicolons: true,
+            ..FmtOptions::default()
+        };
+        assert_eq!(
+            format("const a = `${k:03}`\nconst b = 1\n", on).unwrap(),
+            "const a = `${k:03}`;\nconst b = 1;\n"
+        );
+    }
+
+    #[test]
+    fn semicolons_not_before_a_continuation() {
+        let on = FmtOptions {
+            semicolons: true,
+            ..FmtOptions::default()
+        };
+        for src in [
+            "const ok = a\n  < 2;\n",
+            "const n = u\n  as int;\n",
+            "const r = 0\n  ..3;\n",
+            "function f(): int\n  throws Error {\n  return 1\n}\n",
+            "class B\n  extends A {}\n",
+            "@derive(\n  Eq\n)\nclass A {}\n",
+            "for await (const x of g())\n  println(x);\n",
+        ] {
+            let once = format(src, on).unwrap();
+            assert_eq!(
+                once.matches(';').count(),
+                src.matches(';').count(),
+                "{once}"
+            );
+        }
+    }
+
+    #[test]
+    fn semicolon_before_a_regex_stays() {
+        let src = "n = 2;\n/b/.test(s)\n";
+        assert_eq!(f(src), src);
+    }
+
+    #[test]
+    fn interpreter_line() {
+        for src in [
+            "#!/usr/bin/env pikoc\n// comment\nf()\n",
+            "#!/usr/bin/env pikoc\n\n// comment\n\nf()\n",
+            "#!/usr/bin/env pikoc\nf()\n",
+            "#!/usr/bin/env pikoc\n",
+        ] {
+            assert_eq!(f(src), src);
+        }
+    }
+
+    #[test]
+    fn literals_are_kept_as_they_are() {
+        // Spaces at a line's end, and line breaks, are part of a literal that spans lines.
+        let src = "const a = `x  \n  y \n`\nconst b = \"\"\"\n  z  \n  \"\"\"\n";
+        assert_eq!(f(src), src);
+        assert_eq!(
+            f("const a = `x\r\ny`  \r\n/* c \r\n d */ \r\nf() // e \r\n\r\n\r\n\r\ng()\r\n"),
+            "const a = `x\r\ny`\n/* c\n d */\nf() // e \n\ng()\n"
+        );
+    }
+
+    #[test]
     fn binary_operators_are_spaced() {
         assert_eq!(f("const x = a+b*-c\n"), "const x = a + b * -c\n");
         // A bigint literal is an operand (#60).
@@ -936,6 +1031,7 @@ mod tests {
             f("x+=1\ny=x??0\nz=(a)-1\n"),
             "x += 1\ny = x ?? 0\nz = (a) - 1\n"
         );
+        assert_eq!(f("a===1\na !== -2\n"), "a === 1\na !== -2\n");
         // Unary after a condition, generics, `>>` closing them, operator names: as written.
         assert_eq!(
             f("const v = if (n<0) -1 else 1\n"),

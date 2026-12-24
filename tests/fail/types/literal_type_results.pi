@@ -1,0 +1,18 @@
+// error: E0308
+// error: E0308
+// error: E0308
+// error: E0308
+// error: E0308
+// error: E0308
+// What arithmetic makes needn't be one of a literal type's values.
+type N = 1 | 2
+type W = "a" | "b"
+let n: N = 2
+let w: W = "a"
+const a: N = n * n
+const b: N = n << 2
+const c: N = ~n
+n += 1
+n++
+w += "a"
+println(`${a} ${b} ${c}`)

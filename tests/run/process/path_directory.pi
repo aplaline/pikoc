@@ -1,0 +1,12 @@
+// A directory in `PATH` that's named as the program isn't the program.
+// expect: the tool
+import { mkdir, writeText, chmod } from "std/fs"
+import { Command, cwd } from "std/process"
+
+await mkdir("first/tool", recursive: true)
+await mkdir("second")
+await writeText("second/tool", "#!/bin/sh\necho the tool\n")
+await chmod("second/tool", 0o755)
+const path = `${cwd()}/first:${cwd()}/second:/usr/bin:/bin`
+const out = await new Command("tool", env: new Map([["PATH", path]])).output()
+println(out.stdout.trim())

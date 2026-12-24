@@ -239,7 +239,7 @@ export class NumberFormat {
   /// println(new Intl.NumberFormat("pl-PL").format(12345))   // 12 345
   /// ```
   public format(n: int): string {
-    return this.__f.format(n as number)
+    return this.__f.formatInt(n)
   }
 
   /// `x` formatted as typed pieces, as JavaScript's `formatToParts`.

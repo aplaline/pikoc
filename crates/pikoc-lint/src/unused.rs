@@ -18,7 +18,7 @@ use pikoc_diag::{Diagnostic, FileId, Span, codes};
 use pikoc_driver::Checked;
 use pikoc_sema::hir::{self, ExprKind, Program, StructId};
 use pikoc_syntax::ast;
-use pikoc_syntax::token::TokenKind;
+use pikoc_syntax::token::{Punct, TokenKind};
 use std::collections::HashSet;
 
 /// Private methods the language calls without a visible call (protocols).
@@ -133,11 +133,29 @@ fn imports(m: &ast::Module, text: &str, file: FileId, out: &mut Vec<Diagnostic>)
         })
         .filter_map(|t| match &t.kind {
             TokenKind::Ident(n) => Some(n.as_str()),
+            // (`10n` makes one.)
+            TokenKind::BigInt(_) => Some("BigInt"),
             _ => None,
         })
         .collect();
     let is_unused = |n: &ast::Ident| !n.name.starts_with('_') && !used.contains(n.name.as_str());
-    for (stmt, members) in &groups {
+    for (stmt, members) in &mut groups {
+        // (The parser puts `import d, { a }`'s `d` last.)
+        members.sort_by_key(|(_, s)| s.start);
+        let brace = |p: Punct| {
+            tokens
+                .iter()
+                .find(|t| {
+                    t.kind == TokenKind::Punct(p)
+                        && stmt.start <= t.span.start
+                        && t.span.end <= stmt.end
+                })
+                .map_or(stmt.start, |t| t.span.start)
+        };
+        let (open, close) = (brace(Punct::LBrace), brace(Punct::RBrace));
+        let default = members.first().is_some_and(|(_, s)| s.end <= open);
+        let list = default as usize;
+        let none_listed = members[list..].iter().all(|(i, _)| is_unused(names[*i]));
         let all = members.iter().all(|(i, _)| is_unused(names[*i]));
         for (k, (i, span)) in members.iter().enumerate() {
             let n = names[*i];
@@ -154,11 +172,18 @@ fn imports(m: &ast::Module, text: &str, file: FileId, out: &mut Vec<Diagnostic>)
                     }
                     d = d.fix(Span::new(file, stmt.start, end as u32), "");
                 }
+            } else if default && k == 0 {
+                d = d.fix(Span::new(file, span.start, open), "");
+            } else if default && none_listed {
+                // (`, { … }`, once.)
+                if k == list {
+                    d = d.fix(Span::new(file, members[0].1.end, close + 1), "");
+                }
             } else {
                 // The name and the comma after it (or, for the last one, before it).
                 let cut = match members.get(k + 1) {
                     Some((_, next)) => Span::new(file, span.start, next.start),
-                    None if k > 0 => Span::new(file, members[k - 1].1.end, span.end),
+                    None if k > list => Span::new(file, members[k - 1].1.end, span.end),
                     None => *span,
                 };
                 d = d.fix(cut, "");
@@ -239,6 +264,11 @@ fn from_program(
         .values()
         .chain(t.getters.values())
         .chain(t.setters.values())
+        .chain(
+            t.element_ops
+                .values()
+                .flat_map(|(g, s)| g.iter().chain([s])),
+        )
     {
         r.fns.insert(*f);
     }

@@ -1,0 +1,29 @@
+// expect:   ✓ before
+// expect:   ✗ waits for nothing
+// expect:       never finished: its promise is pending, and nothing is left that could settle it
+// expect:   ✓ after
+// expect:   ✗ a hook that never finishes > fails its test
+// expect:       never finished: its promise is pending, and nothing is left that could settle it
+// expect:   ✓ last
+// expect: pikoc-test: 3 passed, 2 failed, 0 skipped
+// An async test whose promise nothing can settle any more fails, and the tests after it still run.
+// exit: 1
+import { env } from "std/process"
+import { test, describe, beforeEach, expect } from "std/test"
+import { delay } from "std/timers"
+
+env.set("PIKOC_TEST_TIMES", "0")
+test("before", () => expect(1).toBe(1))
+test("waits for nothing", async () => {
+  await delay(1)
+  await new Promise<void>((_resolve) => {})
+})
+test("after", async () => {
+  await delay(1)
+  expect(2).toBe(2)
+})
+describe("a hook that never finishes", () => {
+  beforeEach(async () => { await new Promise<void>((_resolve) => {}) })
+  test("fails its test", () => expect(3).toBe(3))
+})
+test("last", () => expect(4).toBe(4))

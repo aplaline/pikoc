@@ -6358,7 +6358,8 @@ impl Resolver {
                 expr: Some(inner),
                 delegate: false,
             } if self.f.async_gen => {
-                // `{ __it.__put(v); yield __it.__pause() }`
+                // `{ __it.__put(v); yield __it.__pause(); if (__it.__returning()) return }`: an
+                // early exit of `for await` finishes the generator there (as #424).
                 let put = build::call(
                     build::member(build::ident("__it", span), "__put", span),
                     vec![(**inner).clone()],
@@ -6369,11 +6370,24 @@ impl Resolver {
                     Vec::new(),
                     span,
                 );
+                let returning = build::e(
+                    ast::ExprKind::If {
+                        cond: Box::new(build::call(
+                            build::member(build::ident("__it", span), "__returning", span),
+                            Vec::new(),
+                            span,
+                        )),
+                        then: Box::new(build::e(ast::ExprKind::Return(None), span)),
+                        else_: None,
+                    },
+                    span,
+                );
                 let put = self.lower_expr(&put);
                 let pause = self.lower_expr(&pause);
                 let y = self.expr(ExprKind::Yield(Box::new(pause)), span);
+                let returning = self.lower_expr(&returning);
                 ExprKind::Block(Block {
-                    stmts: vec![Stmt::Expr(put), Stmt::Expr(y)],
+                    stmts: vec![Stmt::Expr(put), Stmt::Expr(y), Stmt::Expr(returning)],
                     tail: None,
                     span,
                 })
@@ -6833,7 +6847,7 @@ impl Resolver {
             A::Instanceof { expr, ty } => {
                 let e2 = self.lower_expr(expr);
                 match self.resolve_type(ty) {
-                    Ty::Class(class, _, _) => ExprKind::InstanceOf {
+                    class @ Ty::Class(..) => ExprKind::InstanceOf {
                         expr: Box::new(e2),
                         class,
                     },
@@ -7828,16 +7842,23 @@ impl Resolver {
     }
 
     /// A type named in a pattern (`x is string`, `p is Point`), if `name` is one.
-    fn pattern_type(&self, name: &str) -> Option<Ty> {
+    fn pattern_type(&mut self, name: &ast::Ident) -> Option<Ty> {
+        let (span, name) = (name.span, name.name.as_str());
         if let Some(t) = Ty::from_name(name) {
             return Some(t);
+        }
+        if self.aliases.outside_prelude(&self.mods, name) {
+            return Some(self.alias(name, span));
         }
         if let Some(id) = self.top_structs.get(&self.mods, name) {
             return Some(self.struct_ty(*id));
         }
-        self.top_enums
-            .get(&self.mods, name)
-            .map(|id| self.enum_ty(*id))
+        if let Some(id) = self.top_enums.get(&self.mods, name) {
+            return Some(self.enum_ty(*id));
+        }
+        self.aliases
+            .contains_key(&self.mods, name)
+            .then(|| self.alias(name, span))
     }
 
     fn field_patterns(&mut self, fields: &[ast::FieldPat], b: &mut Binds) -> Vec<FieldPat> {
@@ -7875,9 +7896,9 @@ impl Resolver {
                 name_span: n.span,
                 args: VariantPatArgs::None,
             },
-            P::Ident(n) if !self.is_value_name(&n.name) && self.pattern_type(&n.name).is_some() => {
+            P::Ident(n) if !self.is_value_name(&n.name) && self.pattern_type(n).is_some() => {
                 PatKind::Type {
-                    ty: self.pattern_type(&n.name).expect("checked"),
+                    ty: self.pattern_type(n).expect("checked"),
                     bind: None,
                     fields: None,
                 }
@@ -8986,7 +9007,7 @@ impl Resolver {
     /// `for await (pat of iter) body` →
     /// `{ const it = iter.asyncIterator(); let done = false; try { loop { done = true;
     /// const n = await it.next(); done = false; if (n == null) { done = true; break }
-    /// const pat = n; body } } finally { if (!done) it.__return() } }`: a loop that leaves
+    /// const pat = n; body } } finally { if (!done) await it.__return() } }`: a loop that leaves
     /// early (`break`, `return`, a throw from the body) tells the iterator (#63: a stream's
     /// iterator then releases its reader lock and cancels it, as JavaScript's `return()`). A
     /// failing `next()` doesn't: the iteration is over.
@@ -9081,9 +9102,12 @@ impl Resolver {
                     span,
                 )),
                 then: Box::new(build::block(
-                    vec![build::stmt(build::call(
-                        build::member(build::ident(&it, span), "__return", span),
-                        Vec::new(),
+                    vec![build::stmt(build::e(
+                        ast::ExprKind::Await(Box::new(build::call(
+                            build::member(build::ident(&it, span), "__return", span),
+                            Vec::new(),
+                            span,
+                        ))),
                         span,
                     ))],
                     span,

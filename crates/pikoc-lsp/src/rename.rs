@@ -64,8 +64,13 @@ pub fn rename(
     if pikoc_syntax::token::Kw::parse(new_name).is_some() {
         return Err(format!("`{new_name}` is a keyword"));
     }
-    let (_, target) = target(idx, offset)?;
-    let indexes = project_indexes(docs, uri)?;
+    let (here, target) = target(idx, offset)?;
+    let def = idx.at(offset).ok_or("nothing to rename here")?.def;
+    // What's renamed is the name as it's written: the declaration's own, or another one an
+    // import or an export gives it (`import { f as g }`), which is this file's only.
+    let old = idx.sm.snippet(here).to_string();
+    let alias = old != idx.sm.snippet(def);
+    let (files, indexes) = checked_project(docs, uri)?;
     // The declarations renamed together: the target, and its method family.
     let mut targets: HashSet<Decl> = HashSet::from([target.clone()]);
     for (_, i) in &indexes {
@@ -82,16 +87,22 @@ pub fn rename(
         }
     }
     let mut changes: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut edits: HashMap<&str, Vec<(Span, String)>> = HashMap::new();
     let mut done: HashSet<(String, u32)> = HashSet::new();
     for (u, i) in &indexes {
+        if alias && u != uri {
+            continue;
+        }
         for &(at, def) in &i.links {
-            if at.file != i.file || !decl_of(i, def).is_ok_and(|d| targets.contains(&d)) {
+            if at.file != i.file
+                || i.sm.snippet(at) != old
+                || !decl_of(i, def).is_ok_and(|d| targets.contains(&d))
+            {
                 continue;
             }
             if !done.insert((u.clone(), at.start)) {
                 continue;
             }
-            let old = i.sm.snippet(at);
             let text = if i.shorthand.contains(&at) {
                 // `S { x }`: the field is renamed (`S { y: x }`) or the variable (`S { x: y }`).
                 if field_decl(i, def) {
@@ -102,6 +113,7 @@ pub fn rename(
             } else {
                 new_name.to_string()
             };
+            edits.entry(u).or_default().push((at, text.clone()));
             changes
                 .entry(u.clone())
                 .or_default()
@@ -111,7 +123,57 @@ pub fn rename(
     if changes.is_empty() {
         return Err("no uses of this name were found".into());
     }
-    Ok(json!({ "changes": changes }))
+    // Not every use is known here (a named argument, `f(b: 1)`, a variant in a pattern), and the
+    // new name may be taken: the project is checked with it before anything is changed.
+    let after: Vec<(&File, String)> = files
+        .iter()
+        .map(|f| {
+            let mut es = edits.remove(f.uri.as_str()).unwrap_or_default();
+            es.sort_by_key(|(at, _)| std::cmp::Reverse(at.start));
+            let mut text = f.text.clone();
+            for (at, new) in es {
+                text.replace_range(at.start as usize..at.end as usize, &new);
+            }
+            (f, text)
+        })
+        .collect();
+    let overlay = after
+        .iter()
+        .filter_map(|(f, t)| Some((uri_to_path(&f.uri)?, t.clone())))
+        .collect();
+    pikoc_driver::with_overlay(overlay, || {
+        for (f, text) in &after {
+            let new = errors(&check(&f.uri, text).0);
+            if new.len() > f.errors.len() {
+                let why = new
+                    .iter()
+                    .find(|e| !f.errors.contains(e))
+                    .unwrap_or(&new[0]);
+                let file = f.uri.rsplit('/').next().unwrap_or(&f.uri);
+                return Err(format!(
+                    "renaming `{old}` to `{new_name}` would break {file}: {why}"
+                ));
+            }
+        }
+        Ok(json!({ "changes": changes }))
+    })
+}
+
+/// A file of the project as it was checked.
+struct File {
+    uri: String,
+    text: String,
+    errors: Vec<String>,
+}
+
+/// The errors among a check's diagnostics.
+fn errors(diags: &BTreeMap<String, Vec<Value>>) -> Vec<String> {
+    diags
+        .values()
+        .flatten()
+        .filter(|d| d["severity"] == 1)
+        .map(|d| d["message"].as_str().unwrap_or_default().to_string())
+        .collect()
 }
 
 /// Every file of the project around document `uri` checked as an entry and indexed (open
@@ -120,6 +182,12 @@ pub fn project_indexes(
     docs: &HashMap<String, String>,
     uri: &str,
 ) -> Result<Vec<(String, Index)>, String> {
+    Ok(checked_project(docs, uri)?.1)
+}
+
+type Checked = (Vec<File>, Vec<(String, Index)>);
+
+fn checked_project(docs: &HashMap<String, String>, uri: &str) -> Result<Checked, String> {
     let doc_path = uri_to_path(uri).ok_or("the document isn't a file")?;
     // Open documents by path, for their unsaved text and their URIs.
     let open: HashMap<PathBuf, (&String, &String)> = docs
@@ -131,18 +199,34 @@ pub fn project_indexes(
     if !files.iter().any(|f| canonical(f) == doc_canon) {
         files.push(doc_path.clone());
     }
-    Ok(files
+    // (Imports read the open documents' text as well.)
+    let overlay = docs
         .iter()
-        .filter_map(|f| {
+        .filter_map(|(u, t)| Some((uri_to_path(u)?, t.clone())))
+        .collect();
+    let mut out: Checked = (Vec::new(), Vec::new());
+    pikoc_driver::with_overlay(overlay, || {
+        for f in &files {
             let c = canonical(f);
-            let (u, text) = match open.get(&c) {
+            let (uri, text) = match open.get(&c) {
                 Some((u, t)) => ((*u).clone(), (*t).clone()),
-                None => (path_to_uri(f), std::fs::read_to_string(f).ok()?),
+                None => match std::fs::read_to_string(f) {
+                    Ok(t) => (path_to_uri(f), t),
+                    Err(_) => continue,
+                },
             };
-            let (_, index) = check(&u, &text);
-            Some((u, index?))
-        })
-        .collect())
+            let (diags, index) = check(&uri, &text);
+            if let Some(i) = index {
+                out.1.push((uri.clone(), i));
+            }
+            out.0.push(File {
+                uri,
+                text,
+                errors: errors(&diags),
+            });
+        }
+    });
+    Ok(out)
 }
 
 /// A declaration of any file (the core library's too), independent of the check: its file

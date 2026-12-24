@@ -9,6 +9,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 mod bundle;
+mod cache;
+
+pub use cache::cache_dir;
 
 /// An installed pikoc's resource directory (decisions 296, 297): `PIKOC_HOME`, or `share/pikoc`
 /// next to the executable's `bin/`, or (built with feature `embed`) the bundled resources,
@@ -46,7 +49,7 @@ fn embedded() -> Option<PathBuf> {
         env!("CARGO_PKG_VERSION"),
         env!("PIKOC_RESOURCES_HASH")
     );
-    let dir = std::env::temp_dir().join("pikoc-cache/home").join(name);
+    let dir = cache_dir().join("home").join(name);
     match unpack_once(BUNDLE, &dir) {
         Ok(()) => {
             mark_used_and_prune(&dir, std::time::SystemTime::now());

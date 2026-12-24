@@ -1,0 +1,16 @@
+// `stripAnsi` removes every kind of escape, and `displayWidth` counts nonspacing marks of all
+// scripts as nothing.
+// expect: [ab] [ab] [ab] [ab] [ab] [ab] [ab]
+// expect: 4 true true
+// expect: 1 2 1 2 2 6 1 5 1
+import { displayWidth, stripAnsi } from "std/term"
+const e = "\u{1b}"
+println([
+  `a${e}(Bb`, `a${e}7b${e}8`, `a${e}Pq#0;2${e}\\b`, `a${e}_Gx${e}\\b`, `${e}]8;;http://x\u{7}ab${e}]8;;${e}\\`,
+  `${e}[1;31mab${e}[0m`, `a${e}#8b${e}c`,
+].map(x => `[${stripAnsi(x)}]`).join(" "))
+// One that doesn't end stays, and many of them take no longer than their length.
+const open = `${e}Pab`
+const many = `${e}]x`.repeat(50000)
+println(`${stripAnsi(open).length} ${stripAnsi(open) == open} ${stripAnsi(many) == many}`)
+println(["ที่", "कि", "é", "가", "가", "日本語", "\u{ad}", "hello", "a\u{200d}"].map(x => `${displayWidth(x)}`).join(" "))

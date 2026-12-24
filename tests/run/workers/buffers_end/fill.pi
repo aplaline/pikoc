@@ -1,0 +1,20 @@
+import { self } from "std/worker"
+import { Done, Job } from "./types"
+
+const held: ArrayBuffer[] = []
+
+self.onmessage = (j: Job) => {
+  for (let i = 0; i < j.mb; i++) {
+    const b = new ArrayBuffer(1048576)
+    // (A byte in every page, so that it's resident.)
+    const bytes = new Uint8Array(b, 0)
+    for (let at = 0; at < b.byteLength; at += 4096) bytes.set(at, 1)
+    held.push(b)
+  }
+  const ones = new Uint8Array(1000)
+  ones.fill(1)
+  const moved = ones.buffer.slice(0, 1000)
+  const kept = ones.buffer.slice(0, 500)
+  self.postMessage(Done { sum: held.length, kept: kept, moved: moved }, { transfer: [moved] })
+  if (!moved.detached || kept.detached) panic("the wrong buffer moved")
+}

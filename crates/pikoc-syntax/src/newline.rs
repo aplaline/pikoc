@@ -113,7 +113,7 @@ fn continues_at_end(kind: &TokenKind) -> bool {
 }
 
 /// A line starting with this token continues the previous line.
-fn continues_at_start(kind: &TokenKind) -> bool {
+pub(crate) fn continues_at_start(kind: &TokenKind) -> bool {
     match kind {
         TokenKind::Punct(p) => matches!(
             p,

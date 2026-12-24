@@ -51,6 +51,7 @@ pub fn lower(
     file_id: pikoc_diag::FileId,
 ) -> (mir::Program, Vec<Diagnostic>) {
     let file = sources.file(file_id);
+    let (early_globals, late_globals) = early_globals(program);
     let mut cx = Cx {
         program,
         types,
@@ -60,6 +61,7 @@ pub fn lower(
         diags: Vec::new(),
         reported: HashSet::new(),
         itables: Vec::new(),
+        itable_tags: Vec::new(),
         instances: Vec::new(),
         cur_subst: Vec::new(),
         fn_values: Vec::new(),
@@ -71,7 +73,8 @@ pub fn lower(
         inline_entry: false,
         synths: Vec::new(),
         synth_globals: Vec::new(),
-        early_globals: early_globals(program),
+        early_globals,
+        late_globals,
         unknown_tags: Vec::new(),
         export_items: Vec::new(),
     };
@@ -176,7 +179,12 @@ pub fn lower(
             next += 1;
         }
         let tests: Vec<usize> = (0..cx.synths.len())
-            .filter(|k| matches!(cx.synths[*k].0, Synth::UnknownTest(_) | Synth::UnknownName))
+            .filter(|k| {
+                matches!(
+                    cx.synths[*k].0,
+                    Synth::UnknownTest(_) | Synth::UnknownName | Synth::Same(Ty::Unknown)
+                )
+            })
             .collect();
         if tests.is_empty() || tests_saw == Some(cx.unknown_tags.len()) {
             break;
@@ -339,6 +347,7 @@ pub fn lower(
         structs,
         enums,
         itables,
+        itable_tags: std::mem::take(&mut cx.itable_tags),
         sources: Vec::new(),
     };
     erase_program(&mut mir);
@@ -1059,15 +1068,28 @@ fn drop_unused_exit_hook(p: &mut mir::Program) {
     if used {
         return;
     }
-    for b in &mut p.fns[p.entry.0 as usize].blocks {
+    let blocks = &mut p.fns[p.entry.0 as usize].blocks;
+    for i in 0..blocks.len() {
         if let Terminator::Call {
             callee: Callee::Fn(f),
             next,
             ..
-        } = &b.term
+        } = &blocks[i].term
             && *f == hook
         {
-            b.term = Terminator::Goto(*next);
+            let next = *next;
+            // (With it goes the look for an error it let through.)
+            let check = &mut blocks[next.0 as usize];
+            if let Terminator::Branch { else_, .. } = check.term
+                && matches!(
+                    check.stmts.last().map(|s| &s.rvalue),
+                    Some(Rvalue::ExceptionPending)
+                )
+            {
+                check.stmts.pop();
+                check.term = Terminator::Goto(else_);
+            }
+            blocks[i].term = Terminator::Goto(next);
         }
     }
 }
@@ -1246,6 +1268,8 @@ struct Cx<'a> {
     /// The (implementing type, interface) pairs that need an itable, by itable index.
     /// (implementer, its type arguments when it's generic (#51), interface).
     itables: Vec<(Imp, StructId)>,
+    /// The `unknown` tag of each itable's implementing type.
+    itable_tags: Vec<u32>,
     /// The MIR id of the function being lowered.
     cur_mir: FnId,
     /// Generator step functions (by MIR id): the frame slots after the captures in their
@@ -1266,6 +1290,8 @@ struct Cx<'a> {
     /// Top-level bindings a function can use before their declarations have run (see
     /// `early_globals`): each gets an "initialized" flag, checked where functions use it.
     early_globals: HashSet<hir::GlobalId>,
+    /// Those of them declared without a value (`let x: T`): the flag is set when they get one.
+    late_globals: HashSet<hir::GlobalId>,
     /// The types values of `unknown` were made from (#53), by tag (from 2: 0 is null, 1 a class
     /// object).
     unknown_tags: Vec<Ty>,
@@ -1341,6 +1367,7 @@ const REFLECT_FNS: &[&str] = &[
     "__reflectGet",
     "__reflectSet",
     "__reflectShow",
+    "__same",
 ];
 
 /// The first placeholder id of a synthesized function.
@@ -1374,6 +1401,9 @@ enum Synth {
     JsonRead(Ty),
     /// `(w: __JsonWriter, v: T)`: writes `v` as JSON.
     JsonWrite(Ty),
+    /// `(a: T, b: T) -> bool`: whether two values are the same for a test (`__same`): objects by
+    /// their fields, whatever their `toString` says.
+    Same(Ty),
     /// A call of C variadic extern `f` with extra arguments of these types: its parameters,
     /// then the extras (native code calls the C function; the interpreter panics).
     CVariadic(FnId, Vec<Ty>),
@@ -1615,6 +1645,12 @@ impl Cx<'_> {
         self.synth(Synth::Show(t.clone()))
     }
 
+    /// Whether the debug form of a `t` is built in MIR: the backends have none for classes, nor for
+    /// functions, references and interface values, wherever in it they are.
+    fn debug_in_mir(&self, t: &Ty) -> bool {
+        self.contains_class(t, &mut Vec::new()) || !debuggable(self.program, t, &mut Vec::new())
+    }
+
     /// Whether `t` has a class value in it (through arrays, nullables, tuples and struct
     /// fields): its debug text is then built in MIR (`Synth::Debug`).
     fn contains_class(&self, t: &Ty, seen: &mut Vec<StructId>) -> bool {
@@ -1784,7 +1820,7 @@ impl Cx<'_> {
             | Synth::FieldShow(t)
             | Synth::Debug(t) => t,
             Synth::Info { of, .. } => of,
-            Synth::JsonRead(t) | Synth::JsonWrite(t) | Synth::UnknownTest(t) => t,
+            Synth::JsonRead(t) | Synth::JsonWrite(t) | Synth::UnknownTest(t) | Synth::Same(t) => t,
             Synth::CVariadic(..) | Synth::Export(..) | Synth::UnknownName => &Ty::Void,
         };
         let span = match about {
@@ -1804,8 +1840,10 @@ impl Cx<'_> {
             handlers: Vec::new(),
             finallies: Vec::new(),
             guards: Vec::new(),
+            panicking: None,
             propagate: None,
             generator: None,
+            read_early: HashSet::new(),
         };
         let (name, params, ret, value) = match what {
             Synth::Show(t) => {
@@ -1860,6 +1898,11 @@ impl Cx<'_> {
                 let this = b.temp(t.clone());
                 let v = b.debug_body(this, t, span);
                 (format!("{t}.<debug>"), vec![this], Ty::Str, Some(v))
+            }
+            Synth::Same(t) => {
+                let (x, y) = (b.temp(t.clone()), b.temp(t.clone()));
+                b.same_body(x, y, t, span);
+                (format!("{t}.<same>"), vec![x, y], Ty::Bool, None)
             }
             Synth::UnknownTest(t) => {
                 let u = b.temp(Ty::Unknown);
@@ -1974,6 +2017,28 @@ impl Cx<'_> {
             .position(|(f, a)| *f == id && *a == subst)
         {
             Some(i) => FnId((base + i) as u32),
+            None if subst
+                .iter()
+                .flat_map(|(_, args)| args)
+                .any(pikoc_sema::expansive::too_big) =>
+            {
+                let f = self.program.func(id);
+                if self.reported.insert((f.name_span.start, f.name_span.end)) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ENDLESS_GENERIC,
+                            format!("`{}` would need endlessly many versions of itself", f.name),
+                        )
+                        .primary(
+                            f.name_span,
+                            "it gets to itself with a bigger type each time",
+                        )
+                        .note("a generic function is compiled once per set of type arguments")
+                        .help("call it with the same type arguments, or take an `unknown`"),
+                    );
+                }
+                id
+            }
             None => {
                 self.instances.push((id, subst));
                 FnId((base + self.instances.len() - 1) as u32)
@@ -2270,6 +2335,12 @@ impl Cx<'_> {
                 }
             }
         }
+        let mut ty = self.program.struct_ty(imp);
+        if let Ty::Class(_, _, a) | Ty::Struct(_, _, a) = &mut ty {
+            *a = args.to_vec().into();
+        }
+        let tag = self.unknown_tag(&ty);
+        self.itable_tags.push(tag);
         self.itables.push((key, iface));
         self.itables.len() as u32 - 1
     }
@@ -2298,6 +2369,9 @@ impl Cx<'_> {
                 }
             }
         }
+        let name = self.program.enums[eid.0 as usize].name.as_str().into();
+        let tag = self.unknown_tag(&Ty::Enum(eid, name, args.to_vec().into()));
+        self.itable_tags.push(tag);
         self.itables.push((key, iface));
         self.itables.len() as u32 - 1
     }
@@ -2696,8 +2770,10 @@ impl Cx<'_> {
             handlers: Vec::new(),
             finallies: Vec::new(),
             guards: Vec::new(),
+            panicking: None,
             propagate: None,
             generator: None,
+            read_early: HashSet::new(),
         };
         for (i, (l, t)) in f.locals.iter().zip(local_tys.iter()).enumerate() {
             // A struct's `this` is passed by reference (a class's is already one).
@@ -2862,6 +2938,7 @@ struct Check {
     span: Span,
 }
 
+#[derive(Clone)]
 struct LoopTarget {
     brk: BlockId,
     cont: BlockId,
@@ -2887,10 +2964,51 @@ struct FnBuilder<'c, 'a> {
     /// The handlers of the panic guards around the code being lowered, outermost first: a
     /// generator's `yield` leaves them (the step returns) and re-arms them on resuming.
     guards: Vec<BlockId>,
+    /// In a `finally` that runs for a panic: the block that lets the panic go on.
+    panicking: Option<BlockId>,
     /// The block that passes an exception on to the caller (made when first needed).
     propagate: Option<BlockId>,
     /// A generator step function's state machine.
     generator: Option<GenState>,
+    /// Operands to copy as they're read: a later one may change what they were read from.
+    read_early: HashSet<hir::ExprId>,
+}
+
+/// A field whose assignment calls code: there's no place to write to.
+enum Through {
+    /// `rec.name` of a `Map<string, V>`: `rec.get("name")`, `rec.set("name", …)` (#383).
+    Record {
+        recv: Operand,
+        key: Operand,
+        get: FnId,
+        set: FnId,
+        ty: Ty,
+        map: Ty,
+    },
+    /// A property with accessors.
+    Accessor {
+        recv: Operand,
+        getter: Option<FnId>,
+        setter: FnId,
+        ty: Ty,
+    },
+    /// `obj[i]` of a type with `operator []` and `operator []=`.
+    Element {
+        /// The object, or the struct's place.
+        object: Place,
+        object_ty: Ty,
+        index: Operand,
+        get: Option<FnId>,
+        set: FnId,
+        ty: Ty,
+    },
+    /// A field, at `path`, of a struct in a reactive cell.
+    CellField {
+        cell: Operand,
+        cell_ty: Ty,
+        whole: Ty,
+        path: Vec<u32>,
+    },
 }
 
 /// Code that runs whenever control leaves a region (`return`, `break`, `continue`).
@@ -3464,6 +3582,18 @@ impl FnBuilder<'_, '_> {
         (Operand::Copy(name), Operand::Copy(msg))
     }
 
+    /// `break` and `continue` of a loop outside a `finally` that runs for a panic: the panic goes
+    /// on instead.
+    fn resume_panic(&mut self) -> bool {
+        match self.panicking {
+            Some(resume) if self.loops.is_empty() => {
+                self.diverge(Terminator::Goto(resume));
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Runs the enclosing `finally` blocks (innermost first) whose `try` is inside the
     /// innermost `min_loops` loops… i.e. those entered at a loop depth of at least
     /// `min_loops`, on the way out of them.
@@ -3471,6 +3601,7 @@ impl FnBuilder<'_, '_> {
         let saved_f = self.finallies.clone();
         let saved_h = self.handlers.clone();
         let saved_g = self.guards.clone();
+        let saved_l = self.loops.clone();
         for i in (0..saved_f.len()).rev() {
             let (fin, loops, handlers) = saved_f[i];
             if loops < min_loops {
@@ -3478,6 +3609,8 @@ impl FnBuilder<'_, '_> {
             }
             self.finallies.truncate(i);
             self.handlers.truncate(handlers);
+            // (A `break` in it leaves the loop around the `try`, not one inside.)
+            self.loops.truncate(loops);
             match fin {
                 Fin::Finally(fin, outer_guards) => {
                     self.guards.truncate(outer_guards);
@@ -3493,6 +3626,7 @@ impl FnBuilder<'_, '_> {
         self.finallies = saved_f;
         self.handlers = saved_h;
         self.guards = saved_g;
+        self.loops = saved_l;
     }
 
     /// `it.return()` on a `for-of`'s iterator that's left early (#424).
@@ -3558,15 +3692,12 @@ impl FnBuilder<'_, '_> {
             (g.env, g.captures, g.yields.clone())
         };
         let state_place = Place::deref(env).field(captures);
+        // The yields share one save of the frame, and one restore (else the code grows with their
+        // number times the variables').
+        let leave = self.new_block();
+        let out = self.temp(ret.clone());
         for (k, (save, value, _)) in yields.iter().enumerate() {
             self.switch_to(*save);
-            for (l, slot) in &frame {
-                self.assign(
-                    Place::deref(env).field(*slot),
-                    Rvalue::Use(Operand::Copy(Place::local(*l))),
-                    span,
-                );
-            }
             self.assign(
                 state_place.clone(),
                 Rvalue::Use(Operand::Const(Const::Int(k as i128 + 1, IntTy::I64))),
@@ -3574,8 +3705,18 @@ impl FnBuilder<'_, '_> {
             );
             let elem = self.locals[value.0 as usize].ty.clone();
             let v = self.convert(Operand::Copy(Place::local(*value)), &elem, ret, span);
-            self.terminate(Terminator::Return(Some(v)));
+            self.assign(Place::local(out), Rvalue::Use(v), span);
+            self.terminate(Terminator::Goto(leave));
         }
+        self.switch_to(leave);
+        for (l, slot) in &frame {
+            self.assign(
+                Place::deref(env).field(*slot),
+                Rvalue::Use(Operand::Copy(Place::local(*l))),
+                span,
+            );
+        }
+        self.terminate(Terminator::Return(Some(Operand::Copy(Place::local(out)))));
         // Dispatch: 0 starts, k resumes after yield k (restoring the frame), else done.
         self.switch_to(dispatch);
         let state = self.rvalue_to_temp(
@@ -3610,8 +3751,9 @@ impl FnBuilder<'_, '_> {
             });
             self.switch_to(yes);
             match resume {
-                None => self.terminate(Terminator::Goto(start)),
-                Some(r) => {
+                None => {
+                    self.terminate(Terminator::Goto(start));
+                    self.switch_to(no);
                     for (l, slot) in &frame {
                         self.assign(
                             Place::local(*l),
@@ -3619,8 +3761,8 @@ impl FnBuilder<'_, '_> {
                             span,
                         );
                     }
-                    self.terminate(Terminator::Goto(r));
                 }
+                Some(r) => self.terminate(Terminator::Goto(r)),
             }
             self.switch_to(no);
         }
@@ -3676,13 +3818,19 @@ impl FnBuilder<'_, '_> {
             let body = self.new_block();
             let handler = self.new_block();
             self.terminate(Terminator::Guard { body, handler });
-            let saved_h = std::mem::take(&mut self.handlers);
+            // Whatever way it leaves by (`return`, `break`, an error), the panic goes on (spec §7.5).
+            let resume = self.new_block();
+            let saved_h = std::mem::replace(&mut self.handlers, vec![resume]);
             let saved_f = std::mem::take(&mut self.finallies);
             let saved_l = std::mem::take(&mut self.loops);
             let saved_g = std::mem::take(&mut self.guards);
+            let saved_r = self.panicking.replace(resume);
             self.switch_to(handler);
             self.expr(f);
+            self.terminate(Terminator::Goto(resume));
+            self.switch_to(resume);
             self.terminate(Terminator::Resume);
+            self.panicking = saved_r;
             self.handlers = saved_h;
             self.finallies = saved_f;
             self.loops = saved_l;
@@ -3906,11 +4054,12 @@ impl FnBuilder<'_, '_> {
             let flag = self.cx.inited_flag(g);
             let ok = Operand::Copy(Place::global(flag));
             let name = self.cx.program.global(g).name.clone();
-            self.panic_unless(
-                ok,
-                &format!("`{name}` used before its declaration ran"),
-                span,
-            );
+            let msg = if self.cx.late_globals.contains(&g) {
+                format!("`{name}` used before it was assigned")
+            } else {
+                format!("`{name}` used before its declaration ran")
+            };
+            self.panic_unless(ok, &msg, span);
         }
         self.place(v)
     }
@@ -3963,6 +4112,19 @@ impl FnBuilder<'_, '_> {
     /// Like [`Self::place_of`], but leaves the bounds checks in `checks` (an assignment checks
     /// after evaluating its value, which might change the array).
     fn place_deferred(&mut self, e: &Expr, checks: &mut Vec<Check>) -> Place {
+        let p = self.place_deferred_now(e, checks);
+        // The object of `x.f = { x = y; 1 }`: the `x` before (a struct is a place to write to).
+        if self.read_early.contains(&e.id) && self.ty(e).is_ref() {
+            let v = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(p)), self.ty(e), e.span);
+            let Operand::Copy(p) = v else {
+                unreachable!("rvalue_to_temp gives a place")
+            };
+            return p;
+        }
+        p
+    }
+
+    fn place_deferred_now(&mut self, e: &Expr, checks: &mut Vec<Check>) -> Place {
         if let Some(cell_ty) = self.cx.cell_read(e.id) {
             // A reactive binding's value (spec §16.2), not the cell.
             let cell = self.place_deferred_raw(e, checks);
@@ -4233,6 +4395,9 @@ impl FnBuilder<'_, '_> {
                     let t = self.var_ty(Var::Local(*l));
                     let v = match init {
                         Some(init) => self.expr(init),
+                        None if matches!(t, Ty::Nullable(_)) => {
+                            self.convert(Operand::Const(Const::Void), &Ty::Null, &t, *span)
+                        }
                         None => Operand::Const(Const::Void),
                     };
                     self.assign(Place::local(Local(l.0)), Rvalue::BoxNew(t, v), *span);
@@ -4244,9 +4409,16 @@ impl FnBuilder<'_, '_> {
                             let p = self.place(*var);
                             self.assign(p, Rvalue::Use(v), *span);
                         }
+                    } else if let t @ Ty::Nullable(_) = self.var_ty(*var) {
+                        // (Only a nullable one can be read before it's assigned.)
+                        let null = Operand::Const(Const::Void);
+                        let v = self.convert(null, &Ty::Null, &t, *span);
+                        let p = self.place(*var);
+                        self.assign(p, Rvalue::Use(v), *span);
                     }
                     if let Var::Global(g) = var
                         && self.cx.early_globals.contains(g)
+                        && !self.cx.late_globals.contains(g)
                     {
                         let flag = self.cx.inited_flag(*g);
                         let t = Rvalue::Use(Operand::Const(Const::Bool(true)));
@@ -4271,6 +4443,29 @@ impl FnBuilder<'_, '_> {
 
     /// Lowers `e` and applies its recorded coercion.
     fn expr(&mut self, e: &Expr) -> Operand {
+        let v = self.converted(e);
+        if let Operand::Copy(_) = v
+            && self.read_early.contains(&e.id)
+        {
+            let t = self.ty_of(e);
+            if has_value(&t) {
+                return self.rvalue_to_temp(Rvalue::Use(v), t, e.span);
+            }
+        }
+        v
+    }
+
+    fn order(&self) -> crate::order::Order<'_> {
+        crate::order::Order {
+            program: self.cx.program,
+            types: self.cx.types,
+            f: self.hir_fn,
+        }
+    }
+
+    fn converted(&mut self, e: &Expr) -> Operand {
+        let early = self.order().read_early(e);
+        self.read_early.extend(early);
         let mut v = self.expr_inner(e);
         if let Some(cell) = self.cx.cell_read(e.id) {
             v = self.cell_get(v, &cell, e.span);
@@ -4326,6 +4521,8 @@ impl FnBuilder<'_, '_> {
                 self.switch_to(join);
                 Operand::Copy(res)
             }
+            // (What it is, not that it was seen through the interface: decision 415.)
+            Ty::Iface(..) => self.rvalue_to_temp(Rvalue::IfaceToUnknown(v), Ty::Unknown, span),
             t @ Ty::Class(..) => {
                 let tag = self.cx.unknown_tag(&t);
                 self.rvalue_to_temp(Rvalue::ToUnknown(v, tag), Ty::Unknown, span)
@@ -4395,10 +4592,6 @@ impl FnBuilder<'_, '_> {
                 a.iter().map(|x| x.subst(owner, args)).collect::<Vec<_>>() == want_args
             })
         };
-        if iface {
-            let k = self.cx.unknown_tag(t);
-            cands.push((k, None, t.clone()));
-        }
         // Non-generic classes (tag 1), deepest first so a subclass's own table is used.
         let mut classes: Vec<StructId> = (0..p.structs.len())
             .map(|i| StructId(i as u32))
@@ -4587,6 +4780,12 @@ impl FnBuilder<'_, '_> {
         }
         // (Read only where `ok`: the payload is another type's otherwise.)
         let v = Place::local(self.temp(t.clone()));
+        // (For a literal type, or an array of one, the tag is its base type's: the value is
+        // looked at too.)
+        let all = lits_in(t).then(|| Place::local(self.temp(Ty::Bool)));
+        if let Some(all) = &all {
+            self.assign(all.clone(), Rvalue::Use(ok.clone()), span);
+        }
         let (yes, done) = (self.new_block(), self.new_block());
         self.terminate(Terminator::Branch {
             cond: ok.clone(),
@@ -4596,9 +4795,137 @@ impl FnBuilder<'_, '_> {
         self.switch_to(yes);
         let inner = self.unknown_value(u, t, span);
         self.assign(v.clone(), Rvalue::Use(Operand::Copy(inner)), span);
+        if let Some(all) = &all {
+            let is = self.lits_ok(Operand::Copy(v.clone()), t, span);
+            self.assign(all.clone(), Rvalue::Use(is), span);
+        }
         self.terminate(Terminator::Goto(done));
         self.switch_to(done);
-        (ok, v)
+        (all.map_or(ok, Operand::Copy), v)
+    }
+
+    /// Whether `v` is one of a literal type's values.
+    fn is_one_of(&mut self, v: &Operand, base: &Ty, vals: &[LitVal], span: Span) -> Operand {
+        let mut any = Operand::Const(Const::Bool(false));
+        for l in vals {
+            let c = match l {
+                LitVal::Int(n) => int_const(*n, &base.erase()),
+                LitVal::Bool(b) => Operand::Const(Const::Bool(*b)),
+                LitVal::Str(s) => Operand::Const(Const::Str(s.to_string())),
+            };
+            let eq = Rvalue::Binary(mir::BinOp::Eq, v.clone(), c);
+            let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+            any = self.rvalue_to_temp(Rvalue::Binary(mir::BinOp::BitOr, any, eq), Ty::Bool, span);
+        }
+        any
+    }
+
+    /// Whether the literal types in `t` (itself, or in arrays, tuples and nullables) have only
+    /// their values in `v`, which holds a `t` otherwise.
+    fn lits_ok(&mut self, v: Operand, t: &Ty, span: Span) -> Operand {
+        if !lits_in(t) {
+            return Operand::Const(Const::Bool(true));
+        }
+        let int = |n: i128| Operand::Const(Const::Int(n, IntTy::I64));
+        match t {
+            Ty::Lits(base, vals) => self.is_one_of(&v, base, vals, span),
+            Ty::Nullable(inner) => {
+                let ok = Place::local(self.temp(Ty::Bool));
+                let null = self.rvalue_to_temp(Rvalue::IsNull(v.clone()), Ty::Bool, span);
+                self.assign(ok.clone(), Rvalue::Use(null.clone()), span);
+                let (some, done) = (self.new_block(), self.new_block());
+                self.terminate(Terminator::Branch {
+                    cond: null,
+                    then: done,
+                    else_: some,
+                });
+                self.switch_to(some);
+                let x = self.rvalue_to_temp(Rvalue::Unwrap(v), (**inner).clone(), span);
+                let one = self.lits_ok(x, inner, span);
+                self.assign(ok.clone(), Rvalue::Use(one), span);
+                self.terminate(Terminator::Goto(done));
+                self.switch_to(done);
+                Operand::Copy(ok)
+            }
+            Ty::Tuple(ts) => {
+                let all = self.temp(t.clone());
+                self.assign(Place::local(all), Rvalue::Use(v), span);
+                let mut ok = Operand::Const(Const::Bool(true));
+                for (i, t) in ts.iter().enumerate().filter(|(_, t)| lits_in(t)) {
+                    let x = Operand::Copy(Place::local(all).field(i as u32));
+                    let one = self.lits_ok(x, t, span);
+                    let both = Rvalue::Binary(mir::BinOp::BitAnd, ok, one);
+                    ok = self.rvalue_to_temp(both, Ty::Bool, span);
+                }
+                ok
+            }
+            // Element by element, up to the first that isn't one of them.
+            Ty::Array(elem) | Ty::Fixed(elem, _) => {
+                let xs = self.temp(t.clone());
+                self.assign(Place::local(xs), Rvalue::Use(v), span);
+                let n = match t {
+                    Ty::Fixed(_, n) => int(*n as i128),
+                    _ => {
+                        let len = Rvalue::ArrayLen(Operand::Copy(Place::local(xs)));
+                        self.rvalue_to_temp(len, Ty::INT, span)
+                    }
+                };
+                let i = self.temp(Ty::INT);
+                self.assign(Place::local(i), Rvalue::Use(int(0)), span);
+                let ok = Place::local(self.temp(Ty::Bool));
+                let yes = Rvalue::Use(Operand::Const(Const::Bool(true)));
+                self.assign(ok.clone(), yes, span);
+                let (head, body, next) = (self.new_block(), self.new_block(), self.new_block());
+                let done = self.new_block();
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(head);
+                let at = || Operand::Copy(Place::local(i));
+                let more = Rvalue::Binary(mir::BinOp::Lt, at(), n);
+                let more = self.rvalue_to_temp(more, Ty::Bool, span);
+                self.terminate(Terminator::Branch {
+                    cond: more,
+                    then: body,
+                    else_: done,
+                });
+                self.switch_to(body);
+                let x = Rvalue::Use(Operand::Copy(Place::local(xs).index(i)));
+                let x = self.rvalue_to_temp(x, (**elem).clone(), span);
+                let one = self.lits_ok(x, elem, span);
+                self.assign(ok.clone(), Rvalue::Use(one), span);
+                self.terminate(Terminator::Branch {
+                    cond: Operand::Copy(ok.clone()),
+                    then: next,
+                    else_: done,
+                });
+                self.switch_to(next);
+                let step = Rvalue::Binary(mir::BinOp::Add, at(), int(1));
+                self.assign(Place::local(i), step, span);
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(done);
+                Operand::Copy(ok)
+            }
+            _ => Operand::Const(Const::Bool(true)),
+        }
+    }
+
+    /// `v as to` where `to` has a literal type in it: a panic unless it holds only its values.
+    fn check_literal(&mut self, v: Operand, from: &Ty, to: &Ty, span: Span) -> Operand {
+        if !lits_in(to) || from.widens_to(to) {
+            return v;
+        }
+        let v = self.rvalue_to_temp(Rvalue::Use(v), to.clone(), span);
+        let ok = self.lits_ok(v.clone(), to, span);
+        let (done, bad) = (self.new_block(), self.new_block());
+        self.terminate(Terminator::Branch {
+            cond: ok,
+            then: done,
+            else_: bad,
+        });
+        self.switch_to(bad);
+        self.panic_with(format!("the value isn't a `{to}`"), span);
+        self.terminate(Terminator::Unreachable);
+        self.switch_to(done);
+        v
     }
 
     /// Whether the `unknown` value `u` holds a `t` by its tag (#53; not a class or interface:
@@ -4967,6 +5294,20 @@ impl FnBuilder<'_, '_> {
                 let ExprKind::Call { callee, args, .. } = &inner.kind else {
                     return Operand::Const(Const::Void);
                 };
+                let pending = !self.finallies.is_empty()
+                    || !self.handlers.is_empty()
+                    || !self.guards.is_empty();
+                if pending && self.cx.reported.insert((e.span.start, e.span.end)) {
+                    self.cx.diags.push(
+                        Diagnostic::error(
+                            codes::BAD_TAILCALL,
+                            "`tailcall` leaves a `try`, `using`, `arena` or `for`-`of` that isn't done",
+                        )
+                        .primary(e.span, "can't be a guaranteed tail call")
+                        .note("what they do at their end would have to run after the call")
+                        .help("call it without `tailcall`, or after them"),
+                    );
+                }
                 let id = match &callee.kind {
                     ExprKind::Fn(id) => *id,
                     _ => self.cx.types.overloads[&inner.id],
@@ -5092,6 +5433,11 @@ impl FnBuilder<'_, '_> {
                 self.user_call(e, m, object, &[index, value], Ty::Void);
                 Operand::Const(Const::Void)
             }
+            ExprKind::Assign { target, .. } | ExprKind::IncDec { target, .. }
+                if self.is_through(target) =>
+            {
+                self.write_through(e)
+            }
             ExprKind::Assign {
                 op: Some(_),
                 target,
@@ -5103,120 +5449,35 @@ impl FnBuilder<'_, '_> {
                 let place = self.target_place(target, &mut checks, e.span);
                 self.emit_checks(&checks);
                 let t = self.place_ty(&place);
-                let recv = self.receiver(&place, &t, e.span);
+                // (On a copy: evaluating `w` may change `v`, or move an array's elements.)
+                let old = Place::local(self.temp(t.clone()));
+                self.assign(
+                    old.clone(),
+                    Rvalue::Use(Operand::Copy(place.clone())),
+                    e.span,
+                );
+                let recv = self.receiver(&old, &t, e.span);
                 let mut ops = vec![recv];
                 let rest = self.call_operands(e, m, std::slice::from_ref(&**value));
                 ops.extend(rest);
                 let v = self.call_fn_value(m, ops, t, e.span);
+                // (And the array may have shrunk.)
+                self.emit_checks(&checks);
                 self.assign(place, Rvalue::Use(v), e.span);
                 Operand::Const(Const::Void)
             }
-            // `rec.name = v` / `rec.name += v`: `rec.set("name", …)` (#383).
+            // The first value of a `let x: T` that functions use: from now on they can.
             ExprKind::Assign {
-                op,
-                target:
-                    hir::Target::Field {
-                        id, object, name, ..
-                    },
+                op: None,
+                target: hir::Target::Var(v @ Var::Global(g)),
                 value,
-            } if self.cx.types.records.contains(id) => {
-                let rt = self.ty_of(object);
-                let sid = self.cx.core_struct("Map");
-                let def = self.cx.program.struct_def(sid);
-                let (get, set) = (
-                    def.method("get").expect("Map.get"),
-                    def.method("set").expect("Map.set"),
-                );
-                let (get, set) = (self.method_of(get, &rt), self.method_of(set, &rt));
-                let recv = self.expr(object);
-                let key = Operand::Const(Const::Str(name.clone()));
-                let vt = self.ty(value);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let cur = self.call_fn_value(
-                            get,
-                            vec![recv.clone(), key.clone()],
-                            vt.clone().nullable(),
-                            e.span,
-                        );
-                        let cur = self.rvalue_to_temp(Rvalue::Unwrap(cur), vt.clone(), e.span);
-                        let rhs = self.expr(value);
-                        self.rvalue_to_temp(Rvalue::Binary(bin_op(*op), cur, rhs), vt, e.span)
-                    }
-                };
-                self.call_fn_value(set, vec![recv, key, v], rt, e.span);
-                Operand::Const(Const::Void)
-            }
-            ExprKind::Assign {
-                op,
-                target: target @ hir::Target::Field { id, object, .. },
-                value,
-            } if self.cx.types.setters.contains_key(id) => {
-                // `obj.prop = v` / `obj.prop += v` through accessors.
-                let setter = self.cx.types.setters[id];
-                let rt = self.ty_of(object);
-                let setter = self.method_of(setter, &rt);
-                let recv = self.expr(object);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let Some(getter) =
-                            self.cx.program.struct_def(self.class_of(object)).getter(
-                                match target {
-                                    hir::Target::Field { name, .. } => name,
-                                    _ => unreachable!(),
-                                },
-                            )
-                        else {
-                            return Operand::Const(Const::Void);
-                        };
-                        let vt = self.ty(value);
-                        let getter = self.method_of(getter, &rt);
-                        let cur =
-                            self.call_fn_value(getter, vec![recv.clone()], vt.clone(), e.span);
-                        let rhs = self.expr(value);
-                        self.rvalue_to_temp(Rvalue::Binary(bin_op(*op), cur, rhs), vt, e.span)
-                    }
-                };
-                self.call_fn_value(setter, vec![recv, v], Ty::Void, e.span);
-                Operand::Const(Const::Void)
-            }
-            ExprKind::Assign {
-                op,
-                target: hir::Target::Field { id, object, .. },
-                value,
-            } if self.struct_in_cell(object).is_some() => {
-                // `point.x = v` with `point` reactive: the struct is a value, so the whole
-                // value is written back (spec §16.6); also through nested struct fields
-                // (`state.pos.x = v`, #71).
-                let (base, path) = self.struct_in_cell(object).expect("checked");
-                let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
-                let st = self.ty_of(base);
-                let cell = self.expr_inner(base);
-                let cur = self.cell_get(cell.clone(), &cell_ty, e.span);
-                let tmp = Place::local(self.temp(st));
-                self.assign(tmp.clone(), Rvalue::Use(cur), e.span);
-                let mut inner = tmp.clone();
-                for i in path {
-                    inner = inner.field(i);
-                }
-                let field = inner.field(self.cx.types.fields[id]);
-                let v = match op {
-                    None => self.expr(value),
-                    Some(op) => {
-                        let rhs = self.expr(value);
-                        let ft = self.place_ty(&field);
-                        self.rvalue_to_temp(
-                            Rvalue::Binary(bin_op(*op), Operand::Copy(field.clone()), rhs),
-                            ft,
-                            e.span,
-                        )
-                    }
-                };
-                self.assign(field, Rvalue::Use(v), e.span);
-                self.cell_set(cell, &cell_ty, Operand::Copy(tmp), e.span);
-                Operand::Const(Const::Void)
+            } if self.cx.late_globals.contains(g) => {
+                let place = self.place(*v);
+                let result = self.assign_to(e, &None, value, place, Vec::new());
+                let flag = self.cx.inited_flag(*g);
+                let t = Rvalue::Use(Operand::Const(Const::Bool(true)));
+                self.assign(Place::global(flag), t, e.span);
+                result
             }
             ExprKind::Assign { op, target, value } => {
                 let mut checks = Vec::new();
@@ -5225,48 +5486,6 @@ impl FnBuilder<'_, '_> {
                 let result = self.assign_to(e, op, value, place, checks);
                 self.place_hook("__triggerObject", &hook_place, e.span);
                 result
-            }
-            ExprKind::IncDec {
-                target: hir::Target::Field { id, object, .. },
-                inc,
-                prefix,
-            } if self.struct_in_cell(object).is_some() => {
-                // `point.x++` with `point` reactive (or `state.pos.x++`): written back as a
-                // whole, as an assignment is (#71; it was lost).
-                let (base, path) = self.struct_in_cell(object).expect("checked");
-                let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
-                let st = self.ty_of(base);
-                let cell = self.expr_inner(base);
-                let cur = self.cell_get(cell.clone(), &cell_ty, e.span);
-                let tmp = Place::local(self.temp(st));
-                self.assign(tmp.clone(), Rvalue::Use(cur), e.span);
-                let mut inner = tmp.clone();
-                for i in path {
-                    inner = inner.field(i);
-                }
-                let field = inner.field(self.cx.types.fields[id]);
-                let vt = self.place_ty(&field);
-                let Ty::Int(it) = vt else {
-                    return Operand::Const(Const::Void);
-                };
-                let old = self.rvalue_to_temp(
-                    Rvalue::Use(Operand::Copy(field.clone())),
-                    vt.clone(),
-                    e.span,
-                );
-                let op = if *inc {
-                    mir::BinOp::Add
-                } else {
-                    mir::BinOp::Sub
-                };
-                let new = self.rvalue_to_temp(
-                    Rvalue::Binary(op, old.clone(), Operand::Const(Const::Int(1, it))),
-                    vt,
-                    e.span,
-                );
-                self.assign(field, Rvalue::Use(new.clone()), e.span);
-                self.cell_set(cell, &cell_ty, Operand::Copy(tmp), e.span);
-                if *prefix { new } else { old }
             }
             ExprKind::IncDec {
                 target,
@@ -5382,7 +5601,8 @@ impl FnBuilder<'_, '_> {
             }
             ExprKind::InstanceOf { expr, class } => {
                 let v = self.expr(expr);
-                let c = self.cx.bare_class(*class);
+                // (With its type arguments: each instance is a type of its own in WasmGC.)
+                let c = self.mono(class);
                 self.rvalue_to_temp(Rvalue::InstanceOf(v, c), Ty::Bool, e.span)
             }
             ExprKind::New { args, .. } => {
@@ -5439,7 +5659,7 @@ impl FnBuilder<'_, '_> {
             ExprKind::Object { fields, .. } => {
                 let (sid, order) = self.cx.types.objects[&e.id].clone();
                 let nfields = self.cx.program.struct_def(sid).fields.len();
-                let mut ops: Vec<Option<Operand>> = vec![None; nfields.max(order.len())];
+                let mut ops: Vec<Option<Operand>> = vec![None; nfields];
                 // Evaluate in source order, store in declaration order; a spread sets every
                 // field, and later entries win.
                 for (f, slot) in fields.iter().zip(&order) {
@@ -5751,6 +5971,9 @@ impl FnBuilder<'_, '_> {
                     v => v,
                 };
                 self.run_finallies(self.loops.len());
+                if self.resume_panic() {
+                    return Operand::Const(Const::Void);
+                }
                 let target = self.loops.last().expect("resolver checked break placement");
                 let (brk, result) = (target.brk, target.result.clone());
                 if let (Some((v, vt)), Some(r)) = (v, result)
@@ -5763,6 +5986,9 @@ impl FnBuilder<'_, '_> {
             }
             ExprKind::Continue => {
                 self.run_finallies(self.loops.len());
+                if self.resume_panic() {
+                    return Operand::Const(Const::Void);
+                }
                 let cont = self
                     .loops
                     .last()
@@ -5781,6 +6007,10 @@ impl FnBuilder<'_, '_> {
                     v => v,
                 };
                 self.run_finallies(0);
+                if let Some(resume) = self.panicking {
+                    self.diverge(Terminator::Goto(resume));
+                    return Operand::Const(Const::Void);
+                }
                 if self.generator.is_some() {
                     self.generator_done(e.span);
                     let dead = self.new_block();
@@ -5840,6 +6070,9 @@ impl FnBuilder<'_, '_> {
                 {
                     return Operand::Const(Const::Int(*n, *it));
                 }
+                if from.erase() == to.erase() && lits_in(to) {
+                    return self.check_literal(v, &from, to, e.span);
+                }
                 let raw = |t: &Ty| match t {
                     Ty::Ref(_) => true,
                     Ty::Nullable(t) => matches!(**t, Ty::Ref(_)),
@@ -5850,7 +6083,8 @@ impl FnBuilder<'_, '_> {
                     // that may be 0, so null stays null).
                     return self.rvalue_to_temp(Rvalue::Use(v), to.clone(), e.span);
                 }
-                self.rvalue_to_temp(Rvalue::Cast(v, to.clone()), to.clone(), e.span)
+                let v = self.rvalue_to_temp(Rvalue::Cast(v, to.clone()), to.clone(), e.span);
+                self.check_literal(v, &from, to, e.span)
             }
         }
     }
@@ -6362,7 +6596,14 @@ impl FnBuilder<'_, '_> {
         span: Span,
     ) -> Operand {
         let mut place = self.place_of(scrutinee);
-        if place.has_index() || !matches!(scrutinee.kind, ExprKind::Var(_)) {
+        // (A guard may assign the variable: the arms after it still look at the same value.)
+        let guards = arms.iter().any(|a| a.guard.is_some());
+        let stable = match scrutinee.kind {
+            ExprKind::Var(Var::Local(l)) => !guards || !self.hir_fn.local(l).mutable,
+            ExprKind::Var(Var::Global(g)) => !guards || !self.cx.program.global(g).mutable,
+            _ => false,
+        };
+        if place.has_index() || !stable {
             // A stable copy: arm bodies may change the array or variable it came from.
             let st = self.place_ty(&place);
             let t = Place::local(self.temp(st));
@@ -6404,9 +6645,12 @@ impl FnBuilder<'_, '_> {
             self.switch_to(next);
         }
         // Exhaustiveness was checked: no value gets here (except past a switch statement).
-        let _ = span;
         if switch {
             self.terminate(Terminator::Goto(join));
+        } else if holds_lits(&self.ty(scrutinee)) {
+            // (`xs as Dir[]` doesn't look at each element, and C may give any number.)
+            self.panic_with("no arm of the `match` is for this value".to_string(), span);
+            self.terminate(Terminator::Unreachable);
         } else {
             self.terminate(Terminator::Unreachable);
         }
@@ -6664,12 +6908,8 @@ impl FnBuilder<'_, '_> {
                 self.bind(*l, place, p.span);
                 self.match_pattern(sub, place, fail);
             }
-            PatKind::Type {
-                ty: want,
-                bind,
-                fields,
-            } => {
-                let place = &self.downcast(p, want, place, fail);
+            PatKind::Type { bind, fields, .. } => {
+                let place = &self.downcast(p, place, fail);
                 if let Some(l) = bind {
                     self.bind(*l, place, p.span);
                 }
@@ -6735,9 +6975,8 @@ impl FnBuilder<'_, '_> {
                 self.branch_unless(eq, fail);
                 self.variant_fields_match(p, args, place, vi, fail);
             }
-            PatKind::Struct { sid, fields } => {
-                let st = self.cx.program.struct_ty(*sid);
-                let place = &self.downcast(p, &st, place, fail);
+            PatKind::Struct { fields, .. } => {
+                let place = &self.downcast(p, place, fail);
                 let idx = self.cx.types.pat_fields[&p.id].clone();
                 for (f, i) in fields.iter().zip(idx) {
                     self.match_pattern(&f.pat, &place.field(i), fail);
@@ -6839,10 +7078,11 @@ impl FnBuilder<'_, '_> {
 
     /// For a downcast pattern: checks the runtime class (failing otherwise) and returns the
     /// object in a temporary of the subclass type. Other patterns keep their place.
-    fn downcast(&mut self, p: &hir::Pattern, to: &Ty, place: &Place, fail: BlockId) -> Place {
-        if !self.cx.types.downcasts.contains(&p.id) {
+    fn downcast(&mut self, p: &hir::Pattern, place: &Place, fail: BlockId) -> Place {
+        let Some(to) = self.cx.types.downcasts.get(&p.id) else {
             return place.clone();
-        }
+        };
+        let to = &self.mono(to);
         let Ty::Class(..) = to else {
             return place.clone();
         };
@@ -7070,6 +7310,9 @@ impl FnBuilder<'_, '_> {
     /// and compound values in the debug format, as fields in a class's default form show.
     fn show_value(&mut self, v: Operand, t: &Ty, span: Span, quote: bool) -> Operand {
         let debug = |b: &mut Self, v: Operand| {
+            if !debuggable(b.cx.program, t, &mut Vec::new()) {
+                return b.debug_text(v, t, span);
+            }
             let spec = pikoc_sema::format::parse("?").expect("valid spec");
             b.rvalue_to_temp(Rvalue::Format(v, spec), Ty::Str, span)
         };
@@ -8592,7 +8835,7 @@ impl FnBuilder<'_, '_> {
             }
             _ => {}
         }
-        if !self.cx.contains_class(t, &mut Vec::new()) {
+        if !self.cx.debug_in_mir(t) {
             let spec = pikoc_sema::format::parse("?").expect("valid spec");
             return self.rvalue_to_temp(Rvalue::Format(v, spec), Ty::Str, span);
         }
@@ -8622,6 +8865,12 @@ impl FnBuilder<'_, '_> {
         let lit = |s: &str| Operand::Const(Const::Str(s.to_string()));
         match t {
             Ty::Class(sid, name, args) => {
+                // A library class whose string form leaves something out (`Date`: the
+                // milliseconds) or that has none has its own debug form.
+                if let Some(m) = self.cx.program.struct_def(*sid).method("__debug") {
+                    let m = self.method_of(m, t);
+                    return self.call_fn_value(m, vec![val()], Ty::Str, span);
+                }
                 // Its own string form, if it has one (`Map`, `Set`, user classes).
                 if self.cx.to_string_method(*sid).is_some() {
                     return self.show_value(val(), t, span, false);
@@ -8781,11 +9030,353 @@ impl FnBuilder<'_, '_> {
                 let x = self.rvalue_to_temp(Rvalue::Use(val()), inner.clone(), span);
                 self.debug_text(x, &inner, span)
             }
+            // (An enum or a union with such a part: what it is, as for that itself.)
+            _ if !debuggable(self.cx.program, t, &mut Vec::new()) => lit(&format!("<{t}>")),
             _ => {
                 let spec = pikoc_sema::format::parse("?").expect("valid spec");
                 self.rvalue_to_temp(Rvalue::Format(val(), spec), Ty::Str, span)
             }
         }
+    }
+
+    /// Whether `a` and `b` are the same for a test (`Synth::Same`).
+    fn same(&mut self, a: Operand, b: Operand, t: &Ty, span: Span) -> Operand {
+        match t.erase() {
+            Ty::Int(_) | Ty::Bool | Ty::Char | Ty::Str => {
+                self.rvalue_to_temp(Rvalue::Binary(mir::BinOp::Eq, a, b), Ty::Bool, span)
+            }
+            Ty::Fn(..) => self.identical_values(a, b, t, span),
+            Ty::Iface(..) => {
+                let a = self.box_unknown(a, t, span);
+                let b = self.box_unknown(b, t, span);
+                self.same(a, b, &Ty::Unknown, span)
+            }
+            t => {
+                let f = self.cx.synth(Synth::Same(t));
+                self.call_fn_value(f, vec![a, b], Ty::Bool, span)
+            }
+        }
+    }
+
+    /// Goes on if `ok`, else to `no`.
+    fn go_on_if(&mut self, ok: Operand, no: BlockId) {
+        let yes = self.new_block();
+        self.terminate(Terminator::Branch {
+            cond: ok,
+            then: yes,
+            else_: no,
+        });
+        self.switch_to(yes);
+    }
+
+    /// The body of `Synth::Same(t)` for its parameters `a` and `b`.
+    fn same_body(&mut self, a: Local, b: Local, t: &Ty, span: Span) {
+        let no = self.new_block();
+        let ret = |v: bool| Terminator::Return(Some(Operand::Const(Const::Bool(v))));
+        let (pa, pb) = (Place::local(a), Place::local(b));
+        let read = |p: &Place| Operand::Copy(p.clone());
+        let int = |n: i128| Operand::Const(Const::Int(n, IntTy::I64));
+        match t {
+            Ty::Float(_) => {
+                let f64t = Ty::Float(pikoc_sema::FloatTy::F64);
+                let x = self.convert(read(&pa), t, &f64t, span);
+                let y = self.convert(read(&pb), t, &f64t, span);
+                let f = self.cx.core_fn("__sameNumber");
+                let ok = self.call_fn_value(f, vec![x, y], Ty::Bool, span);
+                self.go_on_if(ok, no);
+            }
+            Ty::Class(sid, _, args) => self.same_objects(a, b, t, *sid, args, no, span),
+            Ty::Struct(sid, _, args) => {
+                let fields = self.same_fields(*sid, args, 0);
+                self.fields_same(&pa, &pb, &fields, no, span);
+            }
+            Ty::Tuple(ts) => {
+                let fields: Vec<(u32, Ty)> = (0..).zip(ts.iter().cloned()).collect();
+                self.fields_same(&pa, &pb, &fields, no, span);
+            }
+            Ty::Nullable(inner) => {
+                let na = self.rvalue_to_temp(Rvalue::IsNull(read(&pa)), Ty::Bool, span);
+                let nb = self.rvalue_to_temp(Rvalue::IsNull(read(&pb)), Ty::Bool, span);
+                let both = Rvalue::Binary(mir::BinOp::Eq, na.clone(), nb);
+                let both = self.rvalue_to_temp(both, Ty::Bool, span);
+                self.go_on_if(both, no);
+                let null = self.new_block();
+                let some = self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, na), Ty::Bool, span);
+                self.go_on_if(some, null);
+                let x = self.rvalue_to_temp(Rvalue::Unwrap(read(&pa)), (**inner).clone(), span);
+                let y = self.rvalue_to_temp(Rvalue::Unwrap(read(&pb)), (**inner).clone(), span);
+                let ok = self.same(x, y, inner, span);
+                self.go_on_if(ok, no);
+                self.terminate(Terminator::Goto(null));
+                self.switch_to(null);
+            }
+            Ty::Array(e) | Ty::Fixed(e, _) => {
+                let n = match t {
+                    Ty::Fixed(_, n) => int(*n as i128),
+                    _ => {
+                        let n = self.rvalue_to_temp(Rvalue::ArrayLen(read(&pa)), Ty::INT, span);
+                        let m = self.rvalue_to_temp(Rvalue::ArrayLen(read(&pb)), Ty::INT, span);
+                        let eq = Rvalue::Binary(mir::BinOp::Eq, n.clone(), m);
+                        let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+                        self.go_on_if(eq, no);
+                        n
+                    }
+                };
+                let i = self.temp(Ty::INT);
+                self.assign(Place::local(i), Rvalue::Use(int(0)), span);
+                let (head, done) = (self.new_block(), self.new_block());
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(head);
+                let more = Rvalue::Binary(mir::BinOp::Lt, Operand::Copy(Place::local(i)), n);
+                let more = self.rvalue_to_temp(more, Ty::Bool, span);
+                self.go_on_if(more, done);
+                let x = Rvalue::Use(Operand::Copy(pa.index(i)));
+                let x = self.rvalue_to_temp(x, (**e).clone(), span);
+                let y = Rvalue::Use(Operand::Copy(pb.index(i)));
+                let y = self.rvalue_to_temp(y, (**e).clone(), span);
+                let ok = self.same(x, y, e, span);
+                self.go_on_if(ok, no);
+                let next = Rvalue::Binary(mir::BinOp::Add, Operand::Copy(Place::local(i)), int(1));
+                self.assign(Place::local(i), next, span);
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(done);
+            }
+            Ty::Enum(eid, _, args) => {
+                let u32t = Ty::Int(IntTy::U32);
+                let ta = self.rvalue_to_temp(Rvalue::Tag(read(&pa)), u32t.clone(), span);
+                let tb = self.rvalue_to_temp(Rvalue::Tag(read(&pb)), u32t, span);
+                let eq = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), tb);
+                let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+                self.go_on_if(eq, no);
+                let owner = Ty::enum_owner(*eid);
+                let variants: Vec<Vec<Ty>> = (self.cx.program.enum_def(*eid).variants.iter())
+                    .map(|v| v.fields.iter().map(|f| f.ty.subst(owner, args)).collect())
+                    .collect();
+                for (vi, fields) in variants.iter().enumerate() {
+                    if fields.is_empty() {
+                        continue;
+                    }
+                    let k = Operand::Const(Const::Int(vi as i128, IntTy::U32));
+                    let is = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), k);
+                    let is = self.rvalue_to_temp(is, Ty::Bool, span);
+                    let other = self.new_block();
+                    self.go_on_if(is, other);
+                    for (i, ft) in fields.iter().enumerate() {
+                        let x = read(&pa.variant_field(vi as u32, i as u32));
+                        let y = read(&pb.variant_field(vi as u32, i as u32));
+                        let ok = self.same(x, y, ft, span);
+                        self.go_on_if(ok, no);
+                    }
+                    self.terminate(ret(true));
+                    self.switch_to(other);
+                }
+            }
+            Ty::Unknown => self.same_unknown(a, b, no, span),
+            Ty::Iface(..) | Ty::Fn(..) => {
+                let ok = self.same(read(&pa), read(&pb), t, span);
+                self.go_on_if(ok, no);
+            }
+            t if !has_value(t) => {}
+            // (A range, a reference: as their text says.)
+            t => {
+                let x = self.debug_text(read(&pa), t, span);
+                let y = self.debug_text(read(&pb), t, span);
+                let ok = self.same(x, y, &Ty::Str, span);
+                self.go_on_if(ok, no);
+            }
+        }
+        self.terminate(ret(true));
+        self.switch_to(no);
+        self.terminate(ret(false));
+    }
+
+    /// The fields of `sid<args>` from index `from` that `__same` looks at (`__` names are the
+    /// library's internals: an error's captured addresses, say).
+    fn same_fields(&self, sid: StructId, args: &[Ty], from: usize) -> Vec<(u32, Ty)> {
+        let owner = Ty::type_owner(sid);
+        (self.cx.program.struct_def(sid).fields.iter().enumerate())
+            .skip(from)
+            .map(|(i, f)| (i as u32, f.name.as_str(), f.ty.subst(owner, args)))
+            .filter(|(_, n, t)| has_value(t) && !n.starts_with("__"))
+            .map(|(i, _, t)| (i, t))
+            .collect()
+    }
+
+    fn fields_same(&mut self, a: &Place, b: &Place, fields: &[(u32, Ty)], no: BlockId, span: Span) {
+        for (i, t) in fields {
+            let x = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(a.field(*i))), t.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(b.field(*i))), t.clone(), span);
+            let ok = self.same(x, y, t, span);
+            self.go_on_if(ok, no);
+        }
+    }
+
+    /// `same_body` for objects: the same one, or two of the same class with the same fields. A
+    /// library class has a say: its `__sameAs`, else its text. (Its subclasses' own fields count.)
+    #[allow(clippy::too_many_arguments)]
+    fn same_objects(
+        &mut self,
+        a: Local,
+        b: Local,
+        t: &Ty,
+        sid: StructId,
+        args: &[Ty],
+        no: BlockId,
+        span: Span,
+    ) {
+        let ret = |v: bool| Terminator::Return(Some(Operand::Const(Const::Bool(v))));
+        let (oa, ob) = (
+            || Operand::Copy(Place::local(a)),
+            || Operand::Copy(Place::local(b)),
+        );
+        let same = self.identical_values(oa(), ob(), t, span);
+        let differ = self.new_block();
+        let one = self.new_block();
+        self.terminate(Terminator::Branch {
+            cond: same,
+            then: one,
+            else_: differ,
+        });
+        self.switch_to(one);
+        self.terminate(ret(true));
+        self.switch_to(differ);
+        // Objects of a subclass: as that.
+        for st in subclass_instances(self.cx.program, t) {
+            let ia = self.rvalue_to_temp(Rvalue::InstanceOf(oa(), st.clone()), Ty::Bool, span);
+            let ib = self.rvalue_to_temp(Rvalue::InstanceOf(ob(), st.clone()), Ty::Bool, span);
+            let eq = Rvalue::Binary(mir::BinOp::Eq, ia.clone(), ib);
+            let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+            self.go_on_if(eq, no);
+            let other = self.new_block();
+            self.go_on_if(ia, other);
+            let x = self.rvalue_to_temp(Rvalue::Use(oa()), st.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(ob()), st.clone(), span);
+            let r = self.same(x, y, &st, span);
+            self.terminate(Terminator::Return(Some(r)));
+            self.switch_to(other);
+        }
+        // Being compared further up (a cycle): the same if it's with the same object.
+        let (ia, ib) = (self.ref_id(oa(), span), self.ref_id(ob(), span));
+        let enter = self.cx.core_fn("__sameEnter");
+        let seen = self.call_fn_value(enter, vec![ia, ib], Ty::INT, span);
+        let zero = Operand::Const(Const::Int(0, IntTy::I64));
+        let fresh = Rvalue::Binary(mir::BinOp::Eq, seen.clone(), zero.clone());
+        let fresh = self.rvalue_to_temp(fresh, Ty::Bool, span);
+        let cycle = self.new_block();
+        self.go_on_if(fresh, cycle);
+        let go = self.cur;
+        self.switch_to(cycle);
+        let ok = Rvalue::Binary(mir::BinOp::Gt, seen, zero);
+        let ok = self.rvalue_to_temp(ok, Ty::Bool, span);
+        self.terminate(Terminator::Return(Some(ok)));
+        self.switch_to(go);
+        let leave = self.new_block();
+        let p = self.cx.program;
+        let library = |s: StructId| {
+            let f = p.struct_def(s).name_span.file;
+            p.prelude_files.contains(&f) || p.std_files.contains(&f)
+        };
+        let mut from = 0;
+        let mut at = Some(sid);
+        while let Some(s) = at {
+            let def = p.struct_def(s);
+            at = def.base;
+            if !library(s) {
+                continue;
+            }
+            let lt = Ty::Class(
+                s,
+                def.name.as_str().into(),
+                self.cx.program.owner_args(t, s).into(),
+            );
+            let hook = def.method("__sameAs");
+            if hook.is_none()
+                && def.method("__debug").is_none()
+                && self.cx.to_string_method(s).is_none()
+            {
+                break;
+            }
+            from = def.fields.len();
+            let x = self.rvalue_to_temp(Rvalue::Use(oa()), lt.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(ob()), lt.clone(), span);
+            let ok = match hook {
+                Some(m) => {
+                    let m = self.method_of(m, &lt);
+                    self.call_fn_value(m, vec![x, y], Ty::Bool, span)
+                }
+                None => {
+                    let x = self.debug_text(x, &lt, span);
+                    let y = self.debug_text(y, &lt, span);
+                    self.same(x, y, &Ty::Str, span)
+                }
+            };
+            self.go_on_if(ok, leave);
+            break;
+        }
+        let fields = self.same_fields(sid, args, from);
+        self.fields_same(&Place::local(a), &Place::local(b), &fields, leave, span);
+        let exit = self.cx.core_fn("__sameLeave");
+        self.call_fn_value(exit, Vec::new(), Ty::Void, span);
+        let yes = self.new_block();
+        self.terminate(Terminator::Goto(yes));
+        self.switch_to(leave);
+        self.call_fn_value(exit, Vec::new(), Ty::Void, span);
+        self.terminate(Terminator::Goto(no));
+        self.switch_to(yes);
+    }
+
+    /// `same_body` for `unknown`s: of the same type (by their tags), with the same value.
+    fn same_unknown(&mut self, a: Local, b: Local, no: BlockId, span: Span) {
+        let p = self.cx.program;
+        let u32t = Ty::Int(IntTy::U32);
+        let (ua, ub) = (
+            || Operand::Copy(Place::local(a)),
+            || Operand::Copy(Place::local(b)),
+        );
+        let ta = self.rvalue_to_temp(Rvalue::UnknownTag(ua()), u32t.clone(), span);
+        let tb = self.rvalue_to_temp(Rvalue::UnknownTag(ub()), u32t, span);
+        let eq = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), tb);
+        let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+        self.go_on_if(eq, no);
+        // (Tag 1: an object of a class that isn't generic, looked at as its topmost one.)
+        let mut cands: Vec<(u32, Ty)> = (0..p.structs.len())
+            .map(|i| StructId(i as u32))
+            .filter(|s| {
+                let d = p.struct_def(*s);
+                d.is_class && !d.is_interface && d.generics.is_empty() && d.base.is_none()
+            })
+            .map(|s| (1, p.struct_ty(s)))
+            .collect();
+        for x in self.cx.unknown_tags.clone() {
+            let k = self.cx.unknown_tag(&x);
+            cands.push((k, x));
+        }
+        for (k, held) in cands {
+            let k = Operand::Const(Const::Int(k as i128, IntTy::U32));
+            let is = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), k.clone());
+            let is = self.rvalue_to_temp(is, Ty::Bool, span);
+            let other = self.new_block();
+            self.go_on_if(is, other);
+            let x = self.unknown_value(ua(), &held, span);
+            let y = self.unknown_value(ub(), &held, span);
+            if matches!(k, Operand::Const(Const::Int(1, _))) {
+                for v in [&x, &y] {
+                    let of = Rvalue::InstanceOf(Operand::Copy(v.clone()), held.clone());
+                    let of = self.rvalue_to_temp(of, Ty::Bool, span);
+                    self.go_on_if(of, other);
+                }
+            }
+            let r = self.same(Operand::Copy(x), Operand::Copy(y), &held, span);
+            self.terminate(Terminator::Return(Some(r)));
+            self.switch_to(other);
+        }
+        // Null, or objects of unrelated classes.
+        let zero = Operand::Const(Const::Int(0, IntTy::U32));
+        let null = Rvalue::Binary(mir::BinOp::Eq, ta, zero);
+        let null = self.rvalue_to_temp(null, Ty::Bool, span);
+        self.terminate(Terminator::Return(Some(null)));
+        let dead = self.new_block();
+        self.switch_to(dead);
     }
 
     /// `Name { a: …, b: … }` (or `Name {}`) for the fields of the value at `place`.
@@ -8800,7 +9391,8 @@ impl FnBuilder<'_, '_> {
         let shown: Vec<(usize, &(String, Ty))> = fields
             .iter()
             .enumerate()
-            .filter(|(_, (_, t))| has_value(t))
+            // (`__` names are the library's internals: an error's captured addresses, say.)
+            .filter(|(_, (n, t))| has_value(t) && !n.starts_with("__"))
             .collect();
         // (An anonymous object's name is its field names: it shows as `{ a: 1 }`, #53.)
         let head = if name.starts_with('{') {
@@ -8855,7 +9447,7 @@ impl FnBuilder<'_, '_> {
                 match self.cx.types.formats.get(&p.expr.id).copied() {
                     Some(spec)
                         if spec.kind == pikoc_sema::format::Kind::Debug
-                            && self.cx.contains_class(&t, &mut Vec::new()) =>
+                            && self.cx.debug_in_mir(&t) =>
                     {
                         // Classes inside: the debug text from MIR, then width and fill (#11).
                         let text = self.debug_text(v, &t, p.expr.span);
@@ -9128,13 +9720,14 @@ impl FnBuilder<'_, '_> {
     /// method) is generic.
     /// Method `m` of a value of type `recv` (an instance for a generic type).
     fn method_of(&mut self, m: FnId, recv: &Ty) -> FnId {
-        let args = recv.type_args();
-        match self.cx.program.func(m).owner {
-            Some(sid) if !args.is_empty() => self
-                .cx
-                .instance(m, vec![(Ty::type_owner(sid), args.to_vec())]),
-            _ => m,
+        let Some(owner) = self.cx.program.func(m).owner else {
+            return m;
+        };
+        let args = self.cx.program.owner_args(recv, owner);
+        if args.is_empty() {
+            return m;
         }
+        self.cx.instance(m, vec![(Ty::type_owner(owner), args)])
     }
 
     /// `{ a: 1, [k]: v, ...m }` building a `Map<K, V>` (`ty`): `new Map`, then a `set` per entry
@@ -9448,7 +10041,14 @@ impl FnBuilder<'_, '_> {
         let Some((place, tmp)) = back else {
             return;
         };
-        let checks: Vec<Check> = place
+        let checks = self.index_checks(&place, span);
+        self.emit_checks(&checks);
+        self.assign(place, Rvalue::Use(Operand::Copy(Place::local(tmp))), span);
+    }
+
+    /// The bounds checks of every index in `place`.
+    fn index_checks(&self, place: &Place, span: Span) -> Vec<Check> {
+        place
             .proj
             .iter()
             .enumerate()
@@ -9463,9 +10063,7 @@ impl FnBuilder<'_, '_> {
                 }),
                 _ => None,
             })
-            .collect();
-        self.emit_checks(&checks);
-        self.assign(place, Rvalue::Use(Operand::Copy(Place::local(tmp))), span);
+            .collect()
     }
 
     /// The receiver argument for a method of the type of `place`'s value: a reference for a
@@ -9485,14 +10083,23 @@ impl FnBuilder<'_, '_> {
     fn user_call(&mut self, e: &Expr, m: FnId, object: &Expr, args: &[&Expr], ty: Ty) -> Operand {
         let t = self.ty_of(object);
         let place = self.place_of(object);
-        let recv = self.receiver(&place, &t, e.span);
+        // (`vs[0] + grow()`: an array's element is copied, as for a method.)
+        let (recv, back) = match t {
+            Ty::Class(..) => (Operand::Copy(place), None),
+            _ => self.struct_receiver(place, &t, e.span),
+        };
         let mut ops = vec![recv];
         for a in args {
             let v = self.expr(a);
             ops.push(v);
         }
         let m = self.method_target(e, m);
-        self.call_fn_value(m, ops, ty, e.span)
+        let v = self.call_fn_value(m, ops, ty, e.span);
+        // An operand to its right may have changed the element: its value stays, then.
+        if !self.read_early.contains(&object.id) || matches!(e.kind, ExprKind::Assign { .. }) {
+            self.write_back(back, e.span);
+        }
+        v
     }
 
     /// `a.equals(b)`, `a.compareTo(b)`, `a.hashCode()` derived field by field.
@@ -9638,17 +10245,22 @@ impl FnBuilder<'_, '_> {
                 self.switch_to(join);
             }
             Some(op) => {
+                // (`total += bump()`: the `total` before `bump` changes it.)
+                let mut old = Operand::Copy(place.clone());
+                if let ExprKind::Assign { target, .. } = &e.kind
+                    && self.order().changes_target(target, value)
+                {
+                    self.emit_checks(&checks);
+                    let t = self.place_ty(&place);
+                    old = self.rvalue_to_temp(Rvalue::Use(old), t, e.span);
+                }
                 let mut v = self.expr(value);
                 if *op == ast::BinOp::Add && self.place_ty(&place).erase() == Ty::Str {
                     let vt = self.cx.final_ty(value.id);
                     v = self.stringify(v, &vt, value.span);
                 }
                 self.emit_checks(&checks);
-                self.assign(
-                    place.clone(),
-                    Rvalue::Binary(bin_op(*op), Operand::Copy(place), v),
-                    e.span,
-                );
+                self.assign(place.clone(), Rvalue::Binary(bin_op(*op), old, v), e.span);
             }
         }
         Operand::Const(Const::Void)
@@ -9801,6 +10413,333 @@ impl FnBuilder<'_, '_> {
     /// A write of a reactive cell (it triggers what depends on it).
     fn cell_set(&mut self, cell: Operand, cell_ty: &Ty, v: Operand, span: Span) {
         self.cell_call("__set", vec![cell, v], cell_ty, Ty::Void, span);
+    }
+
+    /// Whether assigning `target` calls code instead of writing a place (see [`Through`]).
+    fn is_through(&self, target: &hir::Target) -> bool {
+        let (id, object) = match target {
+            hir::Target::Field { id, object, .. } => (id, object),
+            hir::Target::Index { index, .. } => {
+                return self.cx.types.element_ops.contains_key(&index.id);
+            }
+            hir::Target::Var(_) => return false,
+        };
+        self.cx.types.records.contains(id)
+            || self.cx.types.setters.contains_key(id)
+            || self.struct_in_cell(object).is_some()
+    }
+
+    /// `target` (an [`Self::is_through`] one), its object evaluated.
+    fn through(&mut self, target: &hir::Target, span: Span) -> Through {
+        if let hir::Target::Index { object, index } = target {
+            let (get, set) = self.cx.types.element_ops[&index.id];
+            let object_ty = self.ty_of(object);
+            let mut place = self.place_of(object);
+            if matches!(object_ty, Ty::Class(..)) {
+                // (Kept: evaluating the index or the value may change the variable.)
+                let o = Rvalue::Use(Operand::Copy(place));
+                place = Place::local(self.temp(object_ty.clone()));
+                self.assign(place.clone(), o, span);
+            }
+            let i = self.expr(index);
+            let it = self.ty_of(index);
+            let index = Place::local(self.temp(it));
+            self.assign(index.clone(), Rvalue::Use(i), span);
+            let ty = self.cx.sig(set).params[1].clone();
+            let ty = match self.cx.program.func(set).owner {
+                Some(o) => {
+                    let args = self.cx.program.owner_args(&object_ty, o);
+                    self.mono(&ty.subst(Ty::type_owner(o), &args))
+                }
+                None => ty,
+            };
+            return Through::Element {
+                object: place,
+                index: Operand::Copy(index),
+                get: get.map(|g| self.method_of(g, &object_ty)),
+                set: self.method_of(set, &object_ty),
+                object_ty,
+                ty,
+            };
+        }
+        let hir::Target::Field {
+            id, object, name, ..
+        } = target
+        else {
+            unreachable!("a field")
+        };
+        let rt = self.ty_of(object);
+        if self.cx.types.records.contains(id) {
+            let sid = self.cx.core_struct("Map");
+            let def = self.cx.program.struct_def(sid);
+            let (get, set) = (
+                def.method("get").expect("Map.get"),
+                def.method("set").expect("Map.set"),
+            );
+            let (get, set) = (self.method_of(get, &rt), self.method_of(set, &rt));
+            return Through::Record {
+                recv: self.expr(object),
+                key: Operand::Const(Const::Str(name.clone())),
+                get,
+                set,
+                ty: rt.type_args()[1].clone(),
+                map: rt,
+            };
+        }
+        if let Some(setter) = self.cx.types.setters.get(id).copied() {
+            let sid = self.class_of(object);
+            let getter = self.cx.program.struct_def(sid).getter(name);
+            let owner = self.cx.program.func(setter).owner;
+            let ty = self.cx.sig(setter).params[0].clone();
+            let ty = match owner {
+                Some(o) => {
+                    let args = self.cx.program.owner_args(&rt, o);
+                    self.mono(&ty.subst(Ty::type_owner(o), &args))
+                }
+                None => ty,
+            };
+            return Through::Accessor {
+                getter: getter.map(|g| self.method_of(g, &rt)),
+                setter: self.method_of(setter, &rt),
+                recv: self.expr(object),
+                ty,
+            };
+        }
+        // `point.x = v` with `point` reactive: the struct is a value, so the whole value is
+        // written back (spec §16.6); also through nested struct fields (`state.pos.x = v`, #71).
+        let (base, mut path) = self.struct_in_cell(object).expect("checked");
+        path.push(self.cx.types.fields[id]);
+        let cell_ty = self.cx.cell_read(base.id).expect("a cell read");
+        let whole = self.ty_of(base);
+        let cell = self.expr_inner(base);
+        let cell = self.rvalue_to_temp(Rvalue::Use(cell), cell_ty.clone(), span);
+        Through::CellField {
+            cell,
+            cell_ty,
+            whole,
+            path,
+        }
+    }
+
+    /// The value of a reactive cell holding a struct, as a copy, and the field at `path` in it.
+    fn cell_field(
+        &mut self,
+        cell: &Operand,
+        cell_ty: &Ty,
+        whole: &Ty,
+        path: &[u32],
+        span: Span,
+    ) -> (Place, Place) {
+        let cur = self.cell_get(cell.clone(), cell_ty, span);
+        let copy = Place::local(self.temp(whole.clone()));
+        self.assign(copy.clone(), Rvalue::Use(cur), span);
+        let field = path.iter().fold(copy.clone(), |p, i| p.field(*i));
+        (copy, field)
+    }
+
+    /// Calls `operator []` or `operator []=` for [`Through::Element`].
+    fn element_call(
+        &mut self,
+        m: FnId,
+        object: &Place,
+        object_ty: &Ty,
+        args: Vec<Operand>,
+        ty: Ty,
+        span: Span,
+    ) -> Operand {
+        let (recv, back) = match object_ty {
+            Ty::Class(..) => (Operand::Copy(object.clone()), None),
+            _ => {
+                // (The value may have shrunk the array the struct is in.)
+                let checks = self.index_checks(object, span);
+                self.emit_checks(&checks);
+                self.struct_receiver(object.clone(), object_ty, span)
+            }
+        };
+        let mut ops = vec![recv];
+        ops.extend(args);
+        let v = self.call_fn_value(m, ops, ty, span);
+        self.write_back(back, span);
+        v
+    }
+
+    /// The current value of `t`, in a temporary, and its type.
+    fn read_through(&mut self, t: &Through, span: Span) -> (Operand, Ty) {
+        match t {
+            Through::Record {
+                recv, key, get, ty, ..
+            } => {
+                let cur = self.call_fn_value(
+                    *get,
+                    vec![recv.clone(), key.clone()],
+                    ty.clone().nullable(),
+                    span,
+                );
+                (cur, ty.clone().nullable())
+            }
+            Through::Accessor {
+                recv, getter, ty, ..
+            } => {
+                let getter = getter.expect("type-checked: read and written");
+                let cur = self.call_fn_value(getter, vec![recv.clone()], ty.clone(), span);
+                (cur, ty.clone())
+            }
+            Through::Element {
+                object,
+                object_ty,
+                index,
+                get,
+                ty,
+                ..
+            } => {
+                let get = get.expect("type-checked: read and written");
+                let args = vec![index.clone()];
+                let cur = self.element_call(get, object, object_ty, args, ty.clone(), span);
+                (cur, ty.clone())
+            }
+            Through::CellField {
+                cell,
+                cell_ty,
+                whole,
+                path,
+            } => {
+                let (_, field) = self.cell_field(cell, cell_ty, whole, path, span);
+                let ty = self.place_ty(&field);
+                let cur = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(field)), ty.clone(), span);
+                (cur, ty)
+            }
+        }
+    }
+
+    fn set_through(&mut self, t: &Through, v: Operand, span: Span) {
+        match t {
+            Through::Record {
+                recv,
+                key,
+                set,
+                map,
+                ..
+            } => {
+                let args = vec![recv.clone(), key.clone(), v];
+                self.call_fn_value(*set, args, map.clone(), span);
+            }
+            Through::Accessor { recv, setter, .. } => {
+                self.call_fn_value(*setter, vec![recv.clone(), v], Ty::Void, span);
+            }
+            Through::Element {
+                object,
+                object_ty,
+                index,
+                set,
+                ..
+            } => {
+                let args = vec![index.clone(), v];
+                self.element_call(*set, object, object_ty, args, Ty::Void, span);
+            }
+            Through::CellField {
+                cell,
+                cell_ty,
+                whole,
+                path,
+            } => {
+                let (copy, field) = self.cell_field(cell, cell_ty, whole, path, span);
+                self.assign(field, Rvalue::Use(v), span);
+                self.cell_set(cell.clone(), cell_ty, Operand::Copy(copy), span);
+            }
+        }
+    }
+
+    /// `x = v`, `x op= v` and `x++` where assigning `x` calls code (see [`Through`]).
+    fn write_through(&mut self, e: &Expr) -> Operand {
+        let void = Operand::Const(Const::Void);
+        let (target, op, value) = match &e.kind {
+            ExprKind::Assign { op, target, value } => (target, *op, Some(&**value)),
+            ExprKind::IncDec { target, .. } => (target, None, None),
+            _ => unreachable!("a write"),
+        };
+        let t = self.through(target, e.span);
+        let (Some(op), Some(value)) = (op, value) else {
+            if let Some(value) = value {
+                let v = self.expr(value);
+                self.set_through(&t, v, e.span);
+                return void;
+            }
+            let ExprKind::IncDec { inc, prefix, .. } = e.kind else {
+                unreachable!("an assignment has a value")
+            };
+            let (old, vt) = self.read_present(&t, e.span);
+            let Ty::Int(it) = vt else {
+                return void;
+            };
+            let op = if inc {
+                mir::BinOp::Add
+            } else {
+                mir::BinOp::Sub
+            };
+            let one = Operand::Const(Const::Int(1, it));
+            let new = self.rvalue_to_temp(Rvalue::Binary(op, old.clone(), one), vt, e.span);
+            self.set_through(&t, new.clone(), e.span);
+            return if prefix { new } else { old };
+        };
+        // `&&=`, `||=`, `??=`: the value is evaluated and assigned only when the current one
+        // calls for it.
+        if matches!(op, ast::BinOp::And | ast::BinOp::Or | ast::BinOp::Nullish) {
+            let cond = if op == ast::BinOp::Nullish {
+                let (cur, _) = self.read_through(&t, e.span);
+                self.rvalue_to_temp(Rvalue::IsNull(cur), Ty::Bool, e.span)
+            } else {
+                let (cur, _) = self.read_present(&t, e.span);
+                if op == ast::BinOp::And {
+                    cur
+                } else {
+                    self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, cur), Ty::Bool, e.span)
+                }
+            };
+            let write = self.new_block();
+            let join = self.new_block();
+            self.terminate(Terminator::Branch {
+                cond,
+                then: write,
+                else_: join,
+            });
+            self.switch_to(write);
+            let v = self.expr(value);
+            self.set_through(&t, v, e.span);
+            self.terminate(Terminator::Goto(join));
+            self.switch_to(join);
+            return void;
+        }
+        let (cur, vt) = self.read_present(&t, e.span);
+        let v = if let Some(m) = self.cx.types.op_calls.get(&e.id).copied() {
+            // `x += w` with `operator +`.
+            let cur = self.in_place(cur, &vt, e.span);
+            let mut ops = vec![self.receiver(&cur, &vt, e.span)];
+            ops.extend(self.call_operands(e, m, std::slice::from_ref(value)));
+            self.call_fn_value(m, ops, vt, e.span)
+        } else {
+            let mut rhs = self.expr(value);
+            if op == ast::BinOp::Add && vt.erase() == Ty::Str {
+                let from = self.cx.final_ty(value.id);
+                rhs = self.stringify(rhs, &from, value.span);
+            }
+            self.rvalue_to_temp(Rvalue::Binary(bin_op(op), cur, rhs), vt, e.span)
+        };
+        self.set_through(&t, v, e.span);
+        void
+    }
+
+    /// [`Self::read_through`] for an operator, which needs a value: a record without the key
+    /// panics.
+    fn read_present(&mut self, t: &Through, span: Span) -> (Operand, Ty) {
+        let (cur, ty) = self.read_through(t, span);
+        let (Through::Record { .. }, Ty::Nullable(inner)) = (t, &ty) else {
+            return (cur, ty);
+        };
+        let null = self.rvalue_to_temp(Rvalue::IsNull(cur.clone()), Ty::Bool, span);
+        let ok = self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, null), Ty::Bool, span);
+        self.panic_unless(ok, panics::NULL_UNWRAP, span);
+        let v = self.rvalue_to_temp(Rvalue::Unwrap(cur), (**inner).clone(), span);
+        (v, (**inner).clone())
     }
 
     /// `x = v`, `x op= v` and `x++` where `x` holds a reactive cell (spec §16.2).
@@ -10575,6 +11514,7 @@ impl FnBuilder<'_, '_> {
                 let what = match name.as_str() {
                     "__jsonRead" => Synth::JsonRead(targs[0].clone()),
                     "__jsonWrite" => Synth::JsonWrite(targs[0].clone()),
+                    "__same" => Synth::Same(targs[0].erase()),
                     "__reflectType" | "__reflectTypeOf" => Synth::Info {
                         seen: targs[0].clone(),
                         of: targs[0].clone(),
@@ -10930,9 +11870,31 @@ impl FnBuilder<'_, '_> {
     }
 }
 
+/// Whether `t` is a literal type (`1 | 2`), or an array, tuple or nullable of one: what
+/// `lits_ok` looks at.
+fn lits_in(t: &Ty) -> bool {
+    match t {
+        Ty::Lits(..) => true,
+        Ty::Nullable(t) | Ty::Array(t) | Ty::Fixed(t, _) => lits_in(t),
+        Ty::Tuple(ts) => ts.iter().any(lits_in),
+        _ => false,
+    }
+}
+
+/// Whether values of `t` hold one of a literal type (`1 | 2`), itself or in a tuple.
+fn holds_lits(t: &Ty) -> bool {
+    match t {
+        Ty::Lits(..) => true,
+        Ty::Nullable(t) => holds_lits(t),
+        Ty::Tuple(ts) => ts.iter().any(holds_lits),
+        _ => false,
+    }
+}
+
 /// A literal pattern's value as a constant of the matched type.
 fn lit_const(l: &hir::LitPat, ty: &Ty) -> Const {
-    match (l, ty) {
+    // (A member of `1 | "one"` is a literal type.)
+    match (l, &ty.erase()) {
         (hir::LitPat::Int(v), Ty::Int(it)) => Const::Int(*v, *it),
         (hir::LitPat::Int(v), Ty::Float(ft)) => Const::Float(*v as f64, *ft),
         (hir::LitPat::Float(v), Ty::Float(ft)) => Const::Float(*v, *ft),
@@ -11014,8 +11976,9 @@ enum SynthGlobal {
 /// The top-level bindings a function might use before their declarations run: those declared
 /// after top-level code of the same file that can call functions (or in such code), and used by
 /// some function. Bindings declared before any such code need no check: an imported module's code
-/// runs before the importer's, so nothing else can reach them early.
-fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
+/// runs before the importer's, so nothing else can reach them early. The second set: those
+/// declared without a value (of a type that isn't nullable), checked wherever a function uses them.
+fn early_globals(p: &hir::Program) -> (HashSet<hir::GlobalId>, HashSet<hir::GlobalId>) {
     fn block(b: &hir::Block, f: &mut dyn FnMut(&Expr)) {
         for s in &b.stmts {
             match s {
@@ -11091,6 +12054,7 @@ fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
         block(&f.body, &mut |e| used(e, &mut in_fns));
     }
     let mut early = HashSet::new();
+    let mut late = HashSet::new();
     for f in p.fns.iter().filter(|f| f.is_entry) {
         let mut ran_code_in = HashSet::new();
         for s in &f.body.stmts {
@@ -11108,11 +12072,16 @@ fn early_globals(p: &hir::Program) -> HashSet<hir::GlobalId> {
                 ..
             } = s
                 && in_fns.contains(g)
-                && ran_code_in.contains(&span.file)
             {
-                early.insert(*g);
+                let no_value = init.is_none() && !matches!(p.global(*g).ty, Some(Ty::Nullable(_)));
+                if no_value {
+                    late.insert(*g);
+                }
+                if no_value || ran_code_in.contains(&span.file) {
+                    early.insert(*g);
+                }
             }
         }
     }
-    early
+    (early, late)
 }

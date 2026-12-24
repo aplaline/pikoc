@@ -22,8 +22,10 @@ const SCAN_EVERY: Duration = Duration::from_secs(60);
 /// The default size limit, in MiB.
 const DEFAULT_LIMIT_MB: u64 = 1024;
 
-/// Whether `name` is a run-cache entry's (16 lowercase hex digits).
+/// Whether `name` is a run-cache entry's (16 lowercase hex digits), or one's that is being built
+/// (`<entry>.tmp…`; a build that was killed leaves it).
 fn is_entry(name: &str) -> bool {
+    let name = name.split_once(".tmp").map_or(name, |(entry, _)| entry);
     name.len() == 16 && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
@@ -181,6 +183,7 @@ mod tests {
     #[test]
     fn entry_names() {
         assert!(is_entry("00366ba7f344f4d5"));
+        assert!(is_entry("00366ba7f344f4d5.tmp812-0"));
         assert!(!is_entry("runtime"));
         assert!(!is_entry("00366ba7f344f4d"));
         assert!(!is_entry("00366BA7F344F4D5"));

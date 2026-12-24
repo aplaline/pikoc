@@ -1,0 +1,12 @@
+// `/` after a member named like a keyword divides. (It was read as the start of a regex.)
+// expect: 5 2 1
+// expect: true
+class A {
+  public default: int = 20
+  public in: int = 8
+}
+const a = new A()
+const m: A? = a
+println(`${a.default / 2 / 2} ${a.in / 2 / 2} ${(m?.in ?? 1) / 8}`)
+function f(): bool { return /b\/c/.test("ab/c") }
+println(f())

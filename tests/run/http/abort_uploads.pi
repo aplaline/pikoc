@@ -1,0 +1,28 @@
+// Uploads stopped while the server doesn't read: the program goes on, and a server that reads later
+// gets what was sent of each (on Windows, all of it: the system takes any amount at once) and then
+// its end. (On WASI, closing such a connection held everything up.)
+// expect: AbortError
+// expect: all ended
+import { listen, Conn } from "std/net"
+const l = await listen(0)
+const url = `http://127.0.0.1:${l.addr.port}/`
+for (let i = 0; i < 20; i++) {
+  const accepting = l.accept()
+  try {
+    await fetch(url, { method: "POST", body: new Uint8Array(20000000), timeout: 30 })
+  } catch (e) {
+    if (i == 0) println(e.name)
+  }
+  const c = await accepting
+  if (c == null) continue
+  let n = 0
+  for (;;) {
+    const part = await c.read()
+    if (part == null) break
+    n += part.length
+  }
+  c.close()
+  if (n == 0) println("nothing arrived")
+}
+l.close()
+println("all ended")

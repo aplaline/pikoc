@@ -1,0 +1,6 @@
+// A finite value whose percentage is infinite shows it as an infinite value does.
+// expect: Infinity -Infinity Infinity
+// expect: Infinity
+const x = 1.7e308
+println(`${x:%} ${-x:%} ${x:.2%}`)
+println(`${1.0 / 0.0:%}`)

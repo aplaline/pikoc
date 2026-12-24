@@ -1,0 +1,10 @@
+// What the system gives that isn't UTF-8 arrives with U+FFFD for each bad sequence: a string is
+// always UTF-8.
+// expect: [a�b�] 4
+import { readlink, remove } from "std/fs"
+import { Command } from "std/process"
+
+await new Command("sh", ["-c", `ln -s "$(printf 'a\\377b\\342\\202')" bad-link`]).status()
+const to = await readlink("bad-link")
+println(`[${to}] ${to.length}`)
+await remove("bad-link")

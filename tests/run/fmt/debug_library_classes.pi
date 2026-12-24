@@ -1,0 +1,17 @@
+// The debug form of library classes: nothing internal, and all that tells two values apart (so
+// `expect(a).toEqual(b)` does too).
+// expect: Error { message: "a", cause: null }
+// expect: MyError { message: "b", cause: Error { message: "a", cause: null }, code: 3 }
+// expect: 1970-01-01T00:00:00.001Z [1970-01-01T00:00:00.000Z] Invalid Date
+// expect: Deque [1, 2, 3] true Deque []
+import { Deque } from "std/collections"
+class MyError extends Error {
+  constructor(m: string, public code: int, cause: Error) { super(m, cause) }
+}
+println(`${new Error("a"):?}`)
+println(`${new MyError("b", 3, new Error("a")):?}`)
+println(`${new Date(1):?} ${[new Date(0)]:?} ${new Date(0.0 / 0.0):?}`)
+const d = new Deque<int>([3])
+d.pushFront(2)
+d.pushFront(1)
+println(`${d:?} ${`${d:?}` == `${new Deque<int>([1, 2, 3]):?}`} ${new Deque<string>():?}`)

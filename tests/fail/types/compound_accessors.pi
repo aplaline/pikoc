@@ -1,0 +1,12 @@
+// error: E0309
+// error: E0308
+// `op=` and `++` read a property first. (Without a getter they did nothing.)
+class G {
+  n: int = 1
+  public set only(x: int) { this.n = x }
+  public get mixed(): string { return "a" }
+  public set mixed(x: int) { this.n = x }
+}
+const g = new G()
+g.only += 1
+g.mixed++

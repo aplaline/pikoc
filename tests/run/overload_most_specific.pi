@@ -1,0 +1,39 @@
+// Overloads where one's parameter converts to the other's: the most specific one that fits.
+// expect: A B B
+// expect: C I
+// expect: int? int int?
+// expect: string unknown unknown
+// expect: int union int
+// expect: unknown int
+// expect: T T
+class A {}
+class B extends A {}
+class B2 extends B {}
+function who(a: A): string { return "A" }
+function who(b: B): string { return "B" }
+println(`${who(new A())} ${who(new B())} ${who(new B2())}`)
+interface I { m(): int }
+class C implements I { public m(): int { return 1 } }
+class D implements I { public m(): int { return 1 } }
+function w(a: I): string { return "I" }
+function w(b: C): string { return "C" }
+println(`${w(new C())} ${w(new D())}`)
+function n(a: int?): string { return "int?" }
+function n(b: int): string { return "int" }
+const maybe: int? = [5].at(0)
+const q = 5
+println(`${n(maybe)} ${n(q)} ${n(null)}`)
+function v(a: unknown): string { return "unknown" }
+function v(a: string): string { return "string" }
+const s = "x"
+println(`${v(s)} ${v(1.5)} ${v(new D())}`)
+type U = int | string
+function k(a: U): string { return "union" }
+function k(a: int): string { return "int" }
+println(`${k(q)} ${k(s)} ${k(1)}`)
+function c(a: unknown, n: int): string { return "unknown" }
+function c(a: int): string { return "int" }
+println(`${c(s, 1)} ${c(1)}`)
+function g<T>(x: T): string { return "T" }
+function g(x: unknown): string { return "unknown" }
+println(`${g(1)} ${g(s)}`)

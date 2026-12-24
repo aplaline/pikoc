@@ -38,7 +38,13 @@ class Dog extends Animal {
   and `constructor(s: string)`, §5.1). One constructor can delegate to another with
   `this(...)`. `super(...)` calls the base constructor. Constructor parameter properties
   (`public name: string`) declare and assign a field.
-- Every field must be definitely assigned by the end of each constructor.
+- Every field must be definitely assigned by the end of each constructor, and before the constructor
+  reads it (E0320). Until then `this` can only be used to assign and read fields: calling a method,
+  passing `this` on, or giving a function that reads an unassigned field to something that may call it
+  is an error (decision 415). A function that's only stored (`this.onClick = () => this.count++`) is
+  fine. Parameter properties, then initializers in declaration order, come before the constructor's body.
+- A base class's constructor runs before the subclass's fields are assigned, so a method it calls on
+  `this` can't read them where a subclass overrides it (E0320).
 - **String form**: a class instance converts to a string silently in templates (`${p}`),
   `print`/`println`, `p.toString()` and `+` with a string (§3.3). It uses the class's
   `toString(): string` (no parameters, or only defaulted ones; no `throws`; any visibility; inherited ones count). Without
@@ -82,6 +88,10 @@ class Circle implements Shape {
   `class Cell<T> implements Box<T>`: each instance (`Cell<int>`, `Cell<string>`) has its own
   itable. A generic interface's default methods work as other defaults: each implementation
   gets an instance for its type arguments.
+- Instances of a generic class with different type arguments are different types: a `Map<string,
+  Dog>` isn't a `Map<string, Animal>`, which any animal could be put into. Only what just gives out
+  values gives out subclasses too: a `Promise<Dog>`, `Iterator<Dog>` or `AsyncIterator<Dog>` is a
+  `Promise<Animal>` and so on, and `Promise<T, never>` fits where `Promise<T, Error>` is expected.
 - A class can extend a generic class with type arguments, `class IntBox extends Box<int>` or
   `class Cell<T> extends Box<T>` (#51): inherited fields and methods see them, `super(…)` and
   `super.method()` call the base's instance, and an `IntBox` is a `Box<int>` (not a

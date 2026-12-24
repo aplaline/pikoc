@@ -1,0 +1,43 @@
+// The `ArrayBuffer`s a worker made go when it ends, but not the ones it sent: 640 MiB in twenty workers one after
+// the other, resident memory stays well below that (measured where /proc exists).
+// expect: 640 buffers, 20000 and 10000 bytes received; freed: true
+import { Done, Job } from "./types"
+import { exists, readText } from "std/fs"
+
+async function rssMb(): Promise<int> throws IoError {
+  if (!(await exists("/proc/self/status"))) return 0
+  for (const line of (await readText("/proc/self/status")).split("\n")) {
+    if (line.startsWith("VmRSS:")) return parseInt(
+      line.split(" ").filter((p: string) => p != "")[1]
+    ) / 1024
+  }
+  0
+}
+
+function sum(b: ArrayBuffer): int {
+  let s = 0
+  const bytes = new Uint8Array(b, 0)
+  for (let i = 0; i < bytes.length; i++) s += bytes[i]
+  s
+}
+
+const before = try! await rssMb()
+let buffers = 0
+let moved = 0
+let kept = 0
+const got: Done[] = []
+for (let i = 0; i < 20; i++) {
+  const w = new Worker<Job, Done>("./fill")
+  const done = Promise.withResolvers<Done, never>()
+  w.onmessage = (d: Done) => done.resolve(d)
+  w.postMessage(Job { mb: 32 })
+  got.push(await done.promise)
+  w.terminate()
+}
+for (const d of got) {
+  buffers += d.sum
+  moved += sum(d.moved)
+  kept += sum(d.kept)
+}
+const after = try! await rssMb()
+println(`${buffers} buffers, ${moved} and ${kept} bytes received; freed: ${after - before < 250}`)

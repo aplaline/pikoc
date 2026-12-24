@@ -5,6 +5,7 @@
 // expect: OKP Ed25519 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo
 // expect: true
 // expect: false
+// expect: malleable false
 // expect: 1fa68b0a8112b447aef34bd8fb5a7b829d3e862371d2cfe5
 // expect: 00112233445566778899aabbccddeeff
 // expect: RSASSA-PKCS1-v1_5 256 true false
@@ -51,6 +52,16 @@ const edPub = await subtle.importKey(
 )
 println(await subtle.verify("Ed25519", edPub, sig, new Uint8Array(0)))
 println(await subtle.verify("Ed25519", edPub, sig, Uint8Array.from([1])))
+// (S + L in place of S: RFC 8032 requires S < L.)
+const order = hex.decode("edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
+const other = sig.slice(0, 64)
+let carry = 0
+for (let i = 0; i < 32; i++) {
+  const sum = (other[32 + i] as int) + (order[i] as int) + carry
+  other[32 + i] = (sum & 255) as u8
+  carry = sum >> 8
+}
+println(`malleable ${await subtle.verify("Ed25519", edPub, other, new Uint8Array(0))}`)
 // AES-KW: RFC 3394 4.1
 const kek = await subtle.importKey(
   "raw",

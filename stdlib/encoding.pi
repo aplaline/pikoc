@@ -312,11 +312,18 @@ export class Toml {
 /// The TOML codec.
 export const toml = new Toml()
 
+// What a table's path is kept as: `["a.b"]` and `[a.b]` are two (and one path's is the start of
+// those below it).
+function __tomlId(path: string[]): string {
+  return path.map(p => `${p.length}:${p}.`).join("")
+}
+
 /// A TOML document's parser.
 class __TomlParser {
   public cs: string[] = []
   public i: int = 0
   public line: int = 1
+  depth: int = 0
   public root: Map<string, TomlValue> = new Map<string, TomlValue>()
   // Tables defined by a header (`[a.b]`), and arrays of tables, by their dotted path.
   public defined: Set<string> = new Set<string>()
@@ -389,9 +396,10 @@ class __TomlParser {
             this.bump() != "]")) throw this.fail("a table header isn't closed")
         this.endOfLine()
         const name = path.join(".")
+        const id = __tomlId(path)
         if (arr) {
-          if (this.defined.has(name) && !this.arrays.has(name)) throw this.fail(`\`${name}\` is a table, not an array of tables`)
-          this.arrays.add(name)
+          if (this.defined.has(id) && !this.arrays.has(id)) throw this.fail(`\`${name}\` is a table, not an array of tables`)
+          this.arrays.add(id)
           const parent = this.tableAt(path.slice(0, path.length - 1))
           const last = path[path.length - 1]
           const existing = parent.get(last)
@@ -406,12 +414,14 @@ class __TomlParser {
             _ => throw this.fail(`\`${name}\` is defined twice`),
           }
           // (Its sub-tables start afresh for each element.)
-          for (const d of this.defined.values()) {
-            if (d.startsWith(`${name}.`)) this.defined.delete(d)
+          for (const seen of [this.defined, this.arrays, this.frozen]) {
+            for (const d of [...seen]) {
+              if (d != id && d.startsWith(id)) seen.delete(d)
+            }
           }
         } else {
-          if (this.defined.has(name) || this.arrays.has(name)) throw this.fail(`the table \`${name}\` is defined twice`)
-          this.defined.add(name)
+          if (this.defined.has(id) || this.arrays.has(id)) throw this.fail(`the table \`${name}\` is defined twice`)
+          this.defined.add(id)
           this.tableAt(path);
         }
         current = path
@@ -436,12 +446,13 @@ class __TomlParser {
     for (const k of path) {
       walked.push(k)
       const name = walked.join(".")
-      if (this.frozen.has(name)) throw this.fail(`\`${name}\` can't be extended`)
+      const id = __tomlId(walked)
+      if (this.frozen.has(id)) throw this.fail(`\`${name}\` can't be extended`)
       const next = t.get(k)
       match (next) {
         Table(entries) => t = entries,
         Array(items) => {
-          if (!this.arrays.has(name) || items.length == 0) throw this.fail(`\`${name}\` is an array, not a table`)
+          if (!this.arrays.has(id) || items.length == 0) throw this.fail(`\`${name}\` is an array, not a table`)
           match (items[items.length - 1]) {
             Table(entries) => t = entries,
             _ => throw this.fail(`\`${name}\` is an array, not a table`),
@@ -467,10 +478,10 @@ class __TomlParser {
     t.set(last, v)
     match (v) {
       Table(_) => {
-        this.frozen.add(full.join("."));
+        this.frozen.add(__tomlId(full));
       }
       Array(_) => {
-        this.frozen.add(full.join("."));
+        this.frozen.add(__tomlId(full));
       }
       _ => {},
     }
@@ -499,6 +510,15 @@ class __TomlParser {
   }
 
   public value(): TomlValue throws SyntaxError {
+    this.depth += 1
+    // (Each takes stack: a text of nothing but `[` would run out of it, which ends the program.)
+    if (this.depth > 250) throw this.fail("nested more than 250 deep")
+    const v = this.innerValue()
+    this.depth -= 1
+    return v
+  }
+
+  innerValue(): TomlValue throws SyntaxError {
     const c = this.peek()
     if (c == "\"") {
       if (this.peek(1) == "\"" && this.peek(2) == "\"") return TomlValue.Str(this.multilineBasic())
@@ -545,7 +565,9 @@ class __TomlParser {
     const s = t.replaceAll("_", "")
     if (s.startsWith("0x") || s.startsWith("0o") || s.startsWith("0b")) {
       const radix = if (s.startsWith("0x")) 16 else if (s.startsWith("0o")) 8 else 2
-      const v = int.parse(s.slice(2), radix)
+      // (`int.parse` takes a sign.)
+      const signed = t[2] == '-' || t[2] == '+' || t[2] == '_'
+      const v = if (signed) null else int.parse(s.slice(2), radix)
       if (v == null) throw this.fail(`bad number ${t:?}`)
       return TomlValue.Int(v ?? 0)
     }
@@ -634,7 +656,11 @@ class __TomlParser {
     if (e == "u" || e == "U") {
       const n = if (e == "u") 4 else 8
       const h: string[] = []
-      for (let k = 0; k < n; k++) h.push(this.bump())
+      for (let k = 0; k < n; k++) {
+        const d = this.bump()
+        if (d == "" || int.parse(d, 16) == null) throw this.fail("a bad unicode escape")
+        h.push(d)
+      }
       const code = int.parse(h.join(""), 16)
       if (code == null) throw this.fail("a bad unicode escape")
       const n2 = code ?? 0

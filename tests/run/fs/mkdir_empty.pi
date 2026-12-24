@@ -1,0 +1,13 @@
+// An empty path names no directory, `recursive` or not.
+// expect: NotFound
+// expect: NotFound
+import { mkdir } from "std/fs"
+
+for (const r of [true, false]) {
+  try {
+    await mkdir("", recursive: r)
+    println("made")
+  } catch (e: IoError) {
+    println(e.kind)
+  }
+}

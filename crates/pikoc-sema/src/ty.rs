@@ -299,6 +299,21 @@ impl Ty {
     }
 
     /// Whether any type parameter occurs in this type.
+    /// Whether the type parameter `p` is in this type.
+    pub fn mentions(&self, p: &Ty) -> bool {
+        let Ty::Param(owner, i, _) = p else {
+            return false;
+        };
+        let n = *i as usize + 1;
+        // (Replacing it changes the type.)
+        let mut args: Vec<Ty> = (0..n)
+            .map(|k| Ty::Param(*owner, k as u32, "".into()))
+            .collect();
+        let before = self.subst(*owner, &args);
+        args[n - 1] = Ty::Never;
+        self.subst(*owner, &args) != before
+    }
+
     pub fn has_any_params(&self) -> bool {
         match self {
             Ty::Param(..) | Ty::FixedN(..) => true,
@@ -485,6 +500,20 @@ impl Ty {
     }
 }
 
+impl Ty {
+    /// Whether what follows the type's text would belong to a part of it.
+    fn is_open(&self) -> bool {
+        match self {
+            Ty::Fn(..) => true,
+            Ty::Union(_, ms) => ms.len() > 1,
+            Ty::Lits(_, ls) => ls.len() > 1,
+            // (An erased union: an enum named by its members.)
+            Ty::Enum(_, name, _) => name.contains(" | "),
+            _ => false,
+        }
+    }
+}
+
 impl fmt::Display for Ty {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -524,7 +553,9 @@ impl fmt::Display for Ty {
                 Ok(())
             }
             Ty::Ref(t) => write!(f, "ptr<{t}>"),
-            Ty::Array(t) if matches!(**t, Ty::Nullable(_)) => write!(f, "({t})[]"),
+            // (Without the parentheses, `(() => int)[]` would read as a function giving `int[]`.)
+            Ty::Array(t) if matches!(**t, Ty::Nullable(_)) || t.is_open() => write!(f, "({t})[]"),
+            Ty::Nullable(t) if t.is_open() => write!(f, "({t})?"),
             Ty::Array(t) => write!(f, "{t}[]"),
             Ty::Fixed(t, n) => write!(f, "[{t}; {n}]"),
             Ty::FixedN(t, n) => write!(f, "[{t}; {n}]"),

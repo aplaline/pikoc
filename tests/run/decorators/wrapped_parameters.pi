@@ -1,0 +1,16 @@
+// A decorator whose parameters are on lines of their own. (The program's own `c` was taken for the
+// one its body uses, and the program for part of the decorator's.)
+// expect: hi
+import { ClassDecl } from "std/meta"
+
+decorator function described(
+  c: ClassDecl,
+): void {
+  c.addMethod(`public describe(): string { return "hi" }`)
+}
+
+@described
+class Counter {}
+
+const c = new Counter()
+println(c.describe())

@@ -602,10 +602,33 @@ impl Program {
         generics.get(*i as usize).map_or(&[][..], |g| &g.bounds[..])
     }
 
+    /// The type arguments of `owner`, a type or the base class of it that a member comes from, for
+    /// a value of type `recv`.
+    pub fn owner_args(&self, recv: &Ty, owner: StructId) -> Vec<Ty> {
+        let args = recv.type_args();
+        match recv {
+            Ty::Class(sid, ..) if *sid != owner => self
+                .base_args_of(*sid, owner)
+                .unwrap_or_default()
+                .iter()
+                .map(|t| t.subst(Ty::type_owner(*sid), args))
+                .collect(),
+            _ => args.to_vec(),
+        }
+    }
+
     /// Whether `sid` is the core library's `Map`.
     pub fn is_core_map(&self, sid: StructId) -> bool {
         let d = &self.structs[sid.0 as usize];
         d.name == "Map" && self.prelude_files.contains(&d.name_span.file)
+    }
+
+    /// Whether `sid` is one of the core library's classes that only give out values of their type
+    /// parameters.
+    pub fn only_gives(&self, sid: StructId) -> bool {
+        let d = &self.structs[sid.0 as usize];
+        matches!(&*d.name, "Promise" | "Iterator" | "AsyncIterator")
+            && self.prelude_files.contains(&d.name_span.file)
     }
 
     /// `K` and `V` when `t` is a core `Map<K, V>`.
@@ -1286,7 +1309,8 @@ pub enum ExprKind {
     /// `expr instanceof C`
     InstanceOf {
         expr: Box<Expr>,
-        class: StructId,
+        /// The class, with its type arguments.
+        class: Ty,
     },
     /// `const { a, ...rest } = object`: the fields of `object` (a struct or a class instance)
     /// other than `without`, as an anonymous object (#53).

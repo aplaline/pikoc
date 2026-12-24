@@ -17,6 +17,75 @@ function __isSpecial(scheme: string): bool {
     scheme == "ftp" || scheme == "file"
 }
 
+/// The IPv6 address `s` as the URL Standard writes it (lowercase, no leading zeros, the longest
+/// run of zeros as `::`), or null when it isn't one.
+function __ipv6(s: string): string? {
+  const halves = s.split("::")
+  if (halves.length > 2) return null
+  const parts: int[] = []
+  let gap = -1
+  for (let h = 0; h < halves.length; h++) {
+    if (h == 1) gap = parts.length
+    if (halves[h] == "") {
+      // (Empty only beside a `::`.)
+      if (halves.length == 1) return null
+      continue
+    }
+    const groups = halves[h].split(":")
+    for (let g = 0; g < groups.length; g++) {
+      const t = groups[g]
+      if (t.includes(".")) {
+        // An IPv4 address, as the last two.
+        const quad = t.split(".")
+        if (h != halves.length - 1 || g != groups.length - 1 || quad.length != 4) return null
+        const bytes: int[] = []
+        for (const q of quad) {
+          if (q.length == 0 || q.length > 3 || (q.length > 1 && q[0] == '0')) return null
+          let n = 0
+          for (const c of q) {
+            if (c < '0' || c > '9') return null
+            n = n * 10 + (c as u32 as int) - 48
+          }
+          if (n > 255) return null
+          bytes.push(n)
+        }
+        parts.push(bytes[0] * 256 + bytes[1])
+        parts.push(bytes[2] * 256 + bytes[3])
+        continue
+      }
+      if (t.length == 0 || t.length > 4) return null
+      let n = 0
+      for (const c of t) {
+        const d = __hexValue(c)
+        if (d < 0) return null
+        n = n * 16 + d
+      }
+      parts.push(n)
+    }
+  }
+  if (if (gap < 0) parts.length != 8 else parts.length > 7) return null
+  if (gap >= 0) {
+    const zeros = 8 - parts.length
+    for (let k = 0; k < zeros; k++) parts.splice(gap, 0, 0)
+  }
+  // The first longest run of two or more zeros.
+  let at = -1
+  let most = 1
+  let k = 0
+  while (k < 8) {
+    let n = 0
+    while (k + n < 8 && parts[k + n] == 0) n += 1
+    if (n > most) {
+      at = k
+      most = n
+    }
+    k += n + 1
+  }
+  const hex = (from: int, to: int): string => parts.slice(from, to).map(p => p.toString(16)).join(":")
+  if (at < 0) return hex(0, 8)
+  return `${hex(0, at)}::${hex(at + most, 8)}`
+}
+
 function __hexValue(c: char): int {
   if (c >= '0' && c <= '9') (c as u32 as int) - 48
   else if (c >= 'a' && c <= 'f') (c as u32 as int) - 87
@@ -580,6 +649,19 @@ class URL {
     }
     this.scheme = scheme
     let rest = s.slice(i)
+    if (scheme == "file") {
+      // Only `file://` has a host, often an empty one: `file:///etc/passwd` is `/etc/passwd`.
+      rest = rest.replaceAll("\\", "/")
+      if (base != null && base.scheme == "file") {
+        this.relative(rest, base, input)
+      } else if (rest.startsWith("//")) {
+        this.authorityAndRest(rest.slice(2), input)
+      } else {
+        this.hasHost = true
+        this.splitTail(rest, false)
+      }
+      return
+    }
     if (__isSpecial(scheme)) {
       const bb = base
       if (bb != null && bb.scheme == scheme && !rest.startsWith("/") && !rest.startsWith("\\")) {
@@ -632,7 +714,9 @@ class URL {
       if (close < 0) {
         this.fail(input)
       }
-      host = auth.slice(0, close + 1).toLowerCase()
+      const v6 = __ipv6(auth.slice(1, close))
+      if (v6 == null) this.fail(input)
+      host = `[${v6 ?? ""}]`
       const after = auth.slice(close + 1)
       if (after.startsWith(":")) {
         port = after.slice(1)
@@ -672,14 +756,16 @@ class URL {
       }
     }
     if (port.length > 0) {
+      let n = 0
       for (const c of port) {
-        if (!c.isDigit()) {
+        if (c < '0' || c > '9') {
           this.fail(input)
         }
-      }
-      const n = parseInt(port)
-      if (n > 65535) {
-        this.fail(input)
+        n = n * 10 + (c as u32 as int) - 48
+        // (Digit by digit: a long one would overflow.)
+        if (n > 65535) {
+          this.fail(input)
+        }
       }
       port = `${n}`
       if (port == __defaultPort(this.scheme)) {
@@ -688,6 +774,10 @@ class URL {
     }
     if (host.length == 0 && __isSpecial(this.scheme) && this.scheme != "file") {
       this.fail(input)
+    }
+    if (this.scheme == "file") {
+      if (at >= 0 || port.length > 0) this.fail(input)
+      if (host == "localhost") host = ""
     }
     this.hostname = host
     this.port = port
@@ -988,7 +1078,9 @@ class URL {
       const at = h.indexOf(stop)
       if (at >= 0) h = h.slice(0, at)
     }
-    if (h.length == 0) return
+    // (An `@` would make what's before it a user name, and `\` starts the path.)
+    if (__isSpecial(this.scheme) && h.includes("\\")) h = h.slice(0, h.indexOf("\\"))
+    if (h.length == 0 || h.includes("@")) return
     this.__reparse(`${this.scheme}://${this.__userinfo()}${h}${this.path}${this.search}${this.hash}`)
   }
 

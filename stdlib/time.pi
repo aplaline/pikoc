@@ -1183,8 +1183,14 @@ function __zoneById(id: string): __Zone? {
       if (mm == null) return null
       m = mm
     }
-    if (!p.done() || h > 23 || m > 59) return null
-    const off = (h * 3600 + m * 60) * (if (id.startsWith("-")) -1 else 1)
+    let sec = 0
+    if (p.eat(":")) {
+      const ss = __isoDigits(p, 2)
+      if (ss == null) return null
+      sec = ss
+    }
+    if (!p.done() || h > 23 || m > 59 || sec > 59) return null
+    const off = (h * 3600 + m * 60 + sec) * (if (id.startsWith("-")) -1 else 1)
     const t = __offsetText(off)
     return __Zone.fixed(t, off, t)
   }
@@ -1394,7 +1400,7 @@ export class DateTime implements Formattable {
   }
 
   /// Parses `2024-03-10T12:30:00+01:00[Europe/Berlin]` (the zone wins; the offset must agree
-  /// with it), `…+01:00` (a fixed-offset zone), `…Z` (UTC), or a date or date-time without
+  /// with it), `…Z[Europe/Berlin]` (that instant, in the zone), `…+01:00` (a fixed-offset zone), `…Z` (UTC), or a date or date-time without
   /// either (the local zone).
   ///
   /// @example
@@ -1415,14 +1421,15 @@ export class DateTime implements Formattable {
       if (named == null) throw new RangeError(`unknown time zone: ${f.zone}`)
       z = new TimeZone(named)
     } else if (f.hasOffset) {
-      z = if (s.endsWith("Z") || s.endsWith("z")) TimeZone.utc() else TimeZone.fixed(f.offset)
+      z = if (f.utc) TimeZone.utc() else TimeZone.fixed(f.offset)
     }
     const hour = if (f.hour == 24) 0 else f.hour
     const day = if (f.hour == 24) f.day + 1 else f.day
     if (f.hasOffset) {
       const w = __daysFromCivil(f.year, f.month, day) * 86400 + hour * 3600 + f.minute * 60 + f.second
       const i = new Instant(f.nano, w - f.offset)
-      if (z.offsetSecondsAt(i) != f.offset) {
+      // (`Z` only says which instant it is, as in Temporal.)
+      if (!f.utc && z.offsetSecondsAt(i) != f.offset) {
         throw new RangeError(`offset ${__offsetText(f.offset)} doesn't match ${z.id} in ${s}`)
       }
       return new DateTime(i, z)
@@ -1633,16 +1640,25 @@ export class DateTime implements Formattable {
   /// println(dt.with({ month: 7, hour: 9 }))    // 2024-07-10T09:30:00+02:00[Europe/Warsaw]
   /// ```
   public with(f: DateTimeFields): DateTime {
-    DateTime.of(
-      f.year ?? this.year,
-      f.month ?? this.month,
-      f.day ?? this.day,
+    const y = f.year ?? this.year
+    const m = f.month ?? this.month
+    const d = f.day ?? this.day
+    // (A day past the month's end is its last one, as `PlainDate.with`.)
+    const last = if (m >= 1 && m <= 12) __daysInMonth(y, m) else 31
+    const made = DateTime.of(
+      y,
+      m,
+      if (d > last) last else d,
       f.hour ?? this.hour,
       f.minute ?? this.minute,
       f.second ?? this.second,
       f.nanosecond ?? this.nanosecond,
       this.zone
     )
+    // Where the clock shows a time twice, it stays in the same offset.
+    const off = this.offsetSeconds
+    const moved = new Instant(made.nanosecond, made.instant.__s + made.offsetSeconds - off)
+    return if (made.offsetSeconds != off && this.zone.offsetSecondsAt(moved) == off) new DateTime(moved, this.zone) else made
   }
 
   /// The same instant in another zone.
@@ -1684,12 +1700,12 @@ export class DateTime implements Formattable {
   /// println(b.since(a))                           // PT23H
   /// println(b.since(a, { largestUnit: "day" }))   // P1D
   /// const c = DateTime.of(2025, 5, 2, 18, 30, 0, 0, "Europe/Warsaw")
-  /// println(c.since(a, { largestUnit: "year" }))  // P1Y1M2DT6H30M
+  /// println(c.since(a, { largestUnit: "year" }))  // P1Y1M3DT6H30M
   /// ```
   public since(
     o: DateTime,
     options: DifferenceOptions? = null
-  ): Duration { __zonedDiff(o, this, options) }
+  ): Duration { __zonedDiff(this, o, __mirrored(options)).negated() }
   /// The exact time from this date-time to `o`.
   ///
   /// @example
@@ -1925,7 +1941,8 @@ function __zonedDiff(a: DateTime, b: DateTime, options: DifferenceOptions?): Dur
 /// (`"year"`, `"month"`, `"week"`, `"day"`, `"hour"` … `"nanosecond"`; singular or plural;
 /// `largestUnit` defaults to `"day"` for dates and date-times, `"hour"` for times and
 /// `DateTime`s), and how the smallest is rounded (`roundingMode`, default `"trunc"`;
-/// `roundingIncrement`, default 1). Rounding to days or larger only truncates.
+/// `roundingIncrement`, default 1). Rounding to days or larger only truncates. `a.since(b)` counts
+/// from `a` back to `b`, so its months can differ from `b.until(a)`'s, as in Temporal.
 ///
 /// @example
 /// ```ts
@@ -1946,6 +1963,23 @@ export struct DifferenceOptions {
   roundingMode?: string
   /// Round to a multiple of this many `smallestUnit`s.
   roundingIncrement?: int
+}
+
+/// The options for a `since`, which is the `until` the other way round, negated (as in Temporal):
+/// rounding up is rounding down there.
+function __mirrored(o: DifferenceOptions?): DifferenceOptions? {
+  if (o == null) return null
+  const mode = o.roundingMode ?? "trunc"
+  return DifferenceOptions {
+    ...o,
+    roundingMode: match (mode) {
+      "ceil" => "floor",
+      "floor" => "ceil",
+      "halfCeil" => "halfFloor",
+      "halfFloor" => "halfCeil",
+      _ => mode,
+    },
+  }
 }
 
 /// Nanoseconds in each time unit by rank (0 nanosecond … 5 hour).
@@ -2484,7 +2518,7 @@ export class PlainTime implements Formattable {
   public since(
     o: PlainTime,
     options: DifferenceOptions? = null
-  ): Duration { o.__until(this, options) }
+  ): Duration { this.__until(o, __mirrored(options)).negated() }
 
   /// How long from this time to `o`.
   ///
@@ -2847,12 +2881,12 @@ export class PlainDate implements Formattable {
   /// import { PlainDate } from "std/time"
   ///
   /// const born = PlainDate.of(1990, 6, 15)
-  /// println(PlainDate.of(2024, 6, 14).since(born, { largestUnit: "year" }))   // P33Y11M30D
+  /// println(PlainDate.of(2024, 6, 14).since(born, { largestUnit: "year" }))   // P33Y11M29D
   /// ```
   public since(
     o: PlainDate,
     options: DifferenceOptions? = null
-  ): Duration { o.__until(this, options) }
+  ): Duration { this.__until(o, __mirrored(options)).negated() }
 
   /// How long from this date to `o`.
   ///
@@ -3287,7 +3321,7 @@ export class PlainDateTime implements Formattable {
   public since(
     o: PlainDateTime,
     options: DifferenceOptions? = null
-  ): Duration { o.__until(this, options) }
+  ): Duration { this.__until(o, __mirrored(options)).negated() }
 
   /// How long from this date-time to `o`.
   ///
@@ -3623,7 +3657,7 @@ export class PlainYearMonth implements Formattable {
   public since(
     o: PlainYearMonth,
     options: DifferenceOptions? = null
-  ): Duration { o.__until(this, options) }
+  ): Duration { this.__until(o, __mirrored(options)).negated() }
 
   /// How long from this month to `o`.
   ///

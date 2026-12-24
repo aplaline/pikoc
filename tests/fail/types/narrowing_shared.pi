@@ -1,0 +1,45 @@
+// error: E0308
+// error: E0308
+// error: E0309
+// error: E0308
+// error: E0309
+// A call ends what's known about a variable that other code assigns, and an assignment in a
+// condition or a branch ends it after them: the value read was another type's bits.
+let u: int | string = "hello"
+const f = () => { u = 12345 }
+if (typeof u == "string") {
+  f()
+  const s: string = u
+}
+function loops(p: string?): void {
+  let x = p
+  const drop = () => { x = null }
+  while (x != null) {
+    drop()
+    const s: string = x
+  }
+}
+function branch(x: string?): int {
+  if (x == null) { return 0 } else { x = null }
+  return x.length
+}
+function named(): void { u = 1 }
+if (typeof u == "string" && bool(named)) {
+  const s: string = u
+}
+function bool(g: () => void): bool {
+  g()
+  return true
+}
+class Node {
+  constructor(public next: Node? = null) {}
+}
+let node: Node? = new Node()
+function clear(): Node {
+  node = null
+  return new Node()
+}
+if (node != null) {
+  clear()
+  println(node.next == null)
+}

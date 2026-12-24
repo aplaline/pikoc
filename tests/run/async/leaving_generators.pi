@@ -1,0 +1,132 @@
+// Leaving a `for await` early finishes the async generator: its `finally` blocks run, also async
+// ones, before the program goes on.
+// expect: 1 fin after null
+// expect: 1 cleaning cleaned after
+// expect: 1 cleaned returned 7
+// expect: 1 cleaned caught stop
+// expect: 1 fin inner after
+// expect: 1 cleaned
+// expect: after 2 null
+// expect: 1 fin caught from finally
+// expect: top 1 fin
+import { delay } from "std/timers"
+const log: string[] = []
+function flush(): void {
+  println(log.join(" "))
+  log.splice(0, log.length)
+}
+async function* ag(): AsyncIterator<int> {
+  try {
+    yield 1
+    yield 2
+  } finally {
+    log.push("fin")
+  }
+}
+async function* slow(): AsyncIterator<int> throws AbortError {
+  try {
+    yield 1
+    await delay(5)
+    yield 2
+  } finally {
+    await delay(1)
+    log.push("cleaned")
+  }
+}
+async function* noisy(): AsyncIterator<int> throws AbortError {
+  try {
+    yield 1
+  } finally {
+    log.push("cleaning")
+    await delay(1)
+    log.push("cleaned")
+    yield 5
+  }
+}
+async function* nested(): AsyncIterator<int> {
+  try {
+    for await (const v of ag()) yield v
+  } finally {
+    log.push("inner")
+  }
+}
+async function* bad(): AsyncIterator<int> throws RangeError {
+  try {
+    yield 1
+  } finally {
+    log.push("fin")
+    throw new RangeError("from finally")
+  }
+}
+async function returns(): Promise<int> throws AbortError {
+  for await (const v of slow()) {
+    log.push(`${v}`)
+    return 7
+  }
+  0
+}
+async function throwing(): Promise<void> throws Error {
+  for await (const v of slow()) {
+    log.push(`${v}`)
+    throw new Error("stop")
+  }
+}
+async function main(): Promise<void> throws Error {
+  const it = ag()
+  for await (const v of it) {
+    log.push(`${v}`)
+    break
+  }
+  log.push(`after ${await it.next()}`)
+  flush()
+  for await (const v of noisy()) {
+    log.push(`${v}`)
+    break
+  }
+  log.push("after")
+  flush()
+  const r = await returns()
+  log.push(`returned ${r}`)
+  flush()
+  try {
+    await throwing()
+  } catch (e) {
+    log.push(`caught ${e.message}`)
+  }
+  flush()
+  for await (const v of nested()) {
+    log.push(`${v}`)
+    break
+  }
+  log.push("after")
+  flush()
+  // A `next()` still being worked on gets its value.
+  const s = slow()
+  let p: Promise<int?, AbortError>? = null
+  let q: Promise<int?, AbortError>? = null
+  for await (const v of s) {
+    log.push(`${v}`)
+    p = s.next()
+    s.next()
+    break
+  }
+  flush()
+  if (p != null) log.push(`after ${await p}`)
+  log.push(`${await s.next()}`)
+  flush()
+  try {
+    for await (const v of bad()) {
+      log.push(`${v}`)
+      break
+    }
+  } catch (e) {
+    log.push(`caught ${e.message}`)
+  }
+  flush()
+}
+await main()
+for await (const v of ag()) {
+  log.push(`top ${v}`)
+  break
+}
+flush()

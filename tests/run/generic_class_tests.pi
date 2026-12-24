@@ -1,0 +1,20 @@
+// Tests for a generic subclass whose type arguments follow from the base's.
+// expect: 7 8 7
+// expect: none none
+// expect: s!
+// expect: a,b 2
+class G<T> { public g: T; constructor(g: T) { this.g = g } }
+class H<T> extends G<T> { public h: T; constructor(h: T) { super(h); this.h = h } }
+class L<T> extends G<T[]> { public n: int = 2; constructor(xs: T[]) { super(xs) } }
+class S extends G<string> { public t: string = "!"; constructor() { super("s") } }
+const g: G<int> = new H(7)
+const plain: G<int> = new G(1)
+const a = match (g) { h: H<int> => h.h, _ => 0 }
+const b = match (g) { H { h } => h + 1, _ => 0 }
+const c = if (g instanceof H<int>) g.h else 0
+println(`${a} ${b} ${c}`)
+println(`${match (plain) { h: H<int> => "h", _ => "none" }} ${plain instanceof H<int> ? "h" : "none"}`)
+const s: G<string> = new S()
+println(match (s) { x: S => x.g + x.t, _ => "none" })
+const l: G<string[]> = new L(["a", "b"])
+println(match (l) { L { g, n } => `${g} ${n}`, _ => "none" })

@@ -5,3 +5,5 @@ run/fs/links    symlinks need Developer Mode or a privilege, readlink isn't impl
 run/net/unix_stale    the test makes its stale socket through POSIX libc
 run/ffi/fn_pointers_dlsym  no dlsym on Windows (GetProcAddress instead) (#112)
 run/ffi/posix         std/posix is for Linux and macOS (spec §13.3)
+run/process/path_directory  a shell script isn't a program there, and PATH is separated by semicolons
+run/process/no_inherited_files  descriptors aren't inherited by number

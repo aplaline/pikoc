@@ -1,0 +1,27 @@
+// Constructors that assign every field on every path.
+// expect: 1 2 3 4 5 6 7
+class N { public v: int; constructor(v: int) { this.v = v } }
+class Loops {
+  public n: N
+  constructor() {
+    let i = 0
+    while (true) {
+      if (i++ == 3) { n = new N(1); break }
+    }
+  }
+}
+class Both {
+  public n: N; constructor(k: int) { if (k > 1) n = new N(2) else panic("k") }
+}
+class Tries { public n: N; constructor() { try { n = new N(bad()) } catch (_) { n = new N(3) } } }
+class Reads { public n: N; public m: int; constructor() { n = new N(4); m = n.v; n.v = m } }
+class Other {
+  public n: N; constructor(n: N) { this.n = n } constructor() { this(new N(5)); n.v += 0 }
+}
+class Do {
+  public n: N; constructor(k: int) { do { n = new N(6); if (k == 1) continue } while (false) }
+}
+class Fin { public n: N; constructor() { try { println_(1) } finally { n = new N(7) } } }
+function bad(): int throws Error { throw new Error("x") }
+function println_(_n: int): void {}
+println(`${new Loops().n.v} ${new Both(2).n.v} ${new Tries().n.v} ${new Reads().m} ${new Other().n.v} ${new Do(1).n.v} ${new Fin().n.v}`)

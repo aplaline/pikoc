@@ -122,7 +122,8 @@ export class FormatSpec {
     const n = text.length
     if (this.width <= n) return text
     const gap = this.width - n
-    if (numeric && this.zero && this.align == "") {
+    // (Zeros win over an alignment, as in a template.)
+    if (numeric && this.zero) {
       return text.slice(0, prefixLen) + "0".repeat(gap) + text.slice(prefixLen)
     }
     const a = if (this.align != "") this.align else if (numeric) ">" else "<"
@@ -143,19 +144,6 @@ function __spec(spec: string): FormatSpec {
   return f
 }
 
-/// `n` (≥ 0) in `radix`.
-function __radix(n: int, radix: int, upper: bool): string {
-  if (n == 0) return "0"
-  const digits = if (upper) "0123456789ABCDEF" else "0123456789abcdef"
-  let s = ""
-  let v = n
-  while (v > 0) {
-    s = `${digits[v % radix]}` + s
-    v = v / radix
-  }
-  return s
-}
-
 /// An integer formatted with `spec` (`d x X o b`, or a float type: `e E f %`).
 ///
 /// @example
@@ -174,18 +162,10 @@ export function formatInt(n: int, spec: string = ""): string {
   if (f.kind == "?") return f.pad(`${n}`, true)
   if (f.precision >= 0) panic("a precision isn't allowed on integers (use `.Nf`)")
   const neg = n < 0
-  // |i64::MIN| doesn't fit an int: format it from its text.
-  const minText = "9223372036854775808"
   const radix = if (f.kind == "x" || f.kind == "X") 16 else if (f.kind == "o") 8 else if (f.kind == "b") 2 else 10
-  const body = if (n == -9223372036854775807 - 1 && radix == 10) minText else if (n == -9223372036854775807 - 1) __radix(
-    -(n + 1),
-    radix,
-    f.kind == "X"
-  ).slice(0, -1) + "0" else __radix(
-    if (neg) -n else n,
-    radix,
-    f.kind == "X"
-  )
+  // (From its text: |i64::MIN| doesn't fit an int.)
+  const digits = n.toString(radix).slice(if (neg) 1 else 0)
+  const body = if (f.kind == "X") digits.toUpperCase() else digits
   const prefix = if (!f.alternate || radix == 10) "" else if (radix == 16) "0x" else if (radix == 8) "0o" else "0b"
   const head = f.__sign(neg) + prefix
   f.pad(head + body, true, head.length)
@@ -284,7 +264,7 @@ export function formatNumber(x: number, spec: string = ""): string {
   if (f.kind == "d" || f.kind == "x" || f.kind == "X" || f.kind == "o" || f.kind == "b") {
     panic(`\`${f.kind}\` needs an integer`)
   }
-  const neg = x < 0.0 || (x == 0.0 && 1.0 / x < 0.0)
+  const neg = x < 0.0
   const a = if (neg) -x else x
   let body = ""
   if (f.kind == "f") {
@@ -363,6 +343,7 @@ export function pad(text: string, width: int, align: string = "<", fill: string 
 /// println(groupDigits("-9876543", " "))    // -9 876 543
 /// ```
 export function groupDigits(text: string, separator: string = ",", size: int = 3): string {
+  if (size < 1) panic("groupDigits: groups need at least 1 digit")
   let start = 0
   while (start < text.length && !(text[start] >= '0' && text[start] <= '9')) start += 1
   let end = start

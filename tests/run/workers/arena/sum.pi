@@ -1,0 +1,9 @@
+import { self } from "std/worker"
+import { Batch } from "./types"
+
+self.onmessage = (b: Batch) => {
+  let t = 0
+  for (const x of b.items) t += x
+  println(`${b.name} ${b.items.length} ${t}`)
+  self.postMessage(t)
+}

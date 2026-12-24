@@ -1,0 +1,13 @@
+// A nullable reactive value: checked as a copy, or used with `?.`, `??` and `!`.
+// expect: Ada Ada Ada
+// expect: none true
+class User { constructor(public name: string) {} }
+reactive user: User? = new User("Ada")
+function show(): string {
+  const u = user
+  if (u == null) return "none"
+  return `${u.name} ${user?.name ?? "?"} ${user!.name}`
+}
+println(show())
+user = null
+println(`${show()} ${user == null}`)

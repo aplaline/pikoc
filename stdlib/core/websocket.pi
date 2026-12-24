@@ -686,6 +686,12 @@ function __wsText(bytes: Uint8Array): string? {
   }
 }
 
+/// Whether a close frame may carry `code` (RFC 6455 §7.4, and the codes registered since).
+function __wsCloseCode(code: int): bool {
+  return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) ||
+    (code >= 3000 && code <= 4999)
+}
+
 /// A WebSocket connection. Assign `onopen`, `onmessage`, `onclose` and `onerror` right after
 /// creating it (they're called from the event loop); `send` text or bytes once it's open.
 ///
@@ -925,6 +931,9 @@ class WebSocket extends EventTarget {
       this.client = false
       return
     }
+    for (const p of protocols) {
+      if (!__isToken(p)) throw new TypeError(`WebSocket: bad protocol: ${p:?}`)
+    }
     const u = new URL(url)
     this.tls = u.protocol == "wss:" || u.protocol == "https:"
     if (u.protocol != "ws:" && u.protocol != "http:" && !this.tls) {
@@ -1061,6 +1070,8 @@ class WebSocket extends EventTarget {
     }
     let parts: Uint8Array[] = []
     let messageOp = 0
+    // (Whether a message has begun and not ended: its other frames are continuations.)
+    let within = false
     // (Whether the message is compressed: RSV1 on its first frame.)
     let compressed = false
     // (The message's size so far, for `maxMessageBytes`.)
@@ -1079,6 +1090,15 @@ class WebSocket extends EventTarget {
         }
         const masked = (h[1] & 0x80) != 0
         let len = h[1] & 127
+        // What RFC 6455 has us fail the connection for: a client's frame not masked or a server's
+        // masked (§5.1), an opcode without a meaning (§5.2), a control frame in pieces or over 125
+        // bytes (§5.5), and a message begun within another or continued before it began (§5.4).
+        if (masked == this.client || (op > 2 && op < 8) || op > 10 ||
+            (op >= 8 && (!fin || len > 125)) || (op == 0 && !within) ||
+            ((op == 1 || op == 2) && within)) {
+          await this.failWith(1002)
+          return
+        }
         if (len == 126) {
           const x = await r.exact(2)
           len = (x[0] << 8) | x[1]
@@ -1087,6 +1107,11 @@ class WebSocket extends EventTarget {
           len = 0
           for (let i = 0; i < 8; i++) {
             len = (len << 8) | x[i]
+          }
+          // (The top bit must be 0; and no message is that long, but adding it would overflow.)
+          if (len < 0 || len > 0xFFFFFFFFFFFF) {
+            await this.failWith(if (len < 0) 1002 else 1009)
+            return
           }
         }
         const key = if (masked) await r.exact(4) else new Uint8Array(0)
@@ -1109,8 +1134,16 @@ class WebSocket extends EventTarget {
           // Close: answer it (unless we started it) and end.
           let code = 1005
           let reason = ""
+          if (len == 1) {
+            await this.failWith(1002)
+            return
+          }
           if (len >= 2) {
             code = (payload[0] << 8) | payload[1]
+            if (!__wsCloseCode(code)) {
+              await this.failWith(1002)
+              return
+            }
             const text = __wsText(payload.subarray(2))
             if (text == null) {
               await this.failInvalidText()
@@ -1136,7 +1169,9 @@ class WebSocket extends EventTarget {
           messageOp = op
           compressed = rsv != 0
         }
-        parts.push(payload)
+        within = !fin
+        // (Empty ones would pile up without counting toward `maxMessageBytes`.)
+        if (len > 0) parts.push(payload)
         if (fin) {
           const joined = if (parts.length == 1) parts[0] else __concatBytes(parts)
           parts = []

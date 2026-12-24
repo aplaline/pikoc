@@ -86,7 +86,8 @@ struct Vec2 {
 ```
 Overloadable: arithmetic, bitwise, comparisons (through `compareTo`), `==` (through `equals`), `[]` and
 `[]=`, and unary `-` `!` `~`. `&&`, `||`, `??`, `=` and `.` can't be overloaded. Compound
-assignment (`+=`) is derived from the binary operator.
+assignment (`+=`) is derived from the binary operator. `x[i] += v` and `x[i]++` call `[]`, then `[]=`,
+with `x` and `i` evaluated once.
 
 ## 3.4 Equality
 `==` calls `equals` when one is defined. Without it, structs, enums and tuples compare field by

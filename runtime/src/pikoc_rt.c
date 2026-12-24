@@ -112,14 +112,19 @@ double pikoc_math(int64_t op, double x, double y) {
 }
 
 double pikoc_parse_f64(const PikocStr *s) {
-    char buf[128];
+    char small[128];
     int64_t n = s->byte_len;
-    if (n <= 0 || n >= (int64_t)sizeof buf) return NAN;
+    if (n <= 0) return NAN;
+    /* (Any length is a number: 400 digits, or that many after the point.) */
+    char *buf = n < (int64_t)sizeof small ? small : malloc((size_t)n + 1);
+    if (!buf) abort();
     memcpy(buf, s->data, (size_t)n);
     buf[n] = 0;
     char *end;
     double v = strtod(buf, &end);
-    return *end ? NAN : v;
+    bool whole = end == buf + n;
+    if (buf != small) free(buf);
+    return whole ? v : NAN;
 }
 
 /* Where the program's code last called into library code (decision 322): library code's panics
@@ -897,7 +902,8 @@ PikocStr *pikoc_fmt_f64(double v, int32_t is_f32, const PikocFmt *f) {
         buf_puts(&body, "NaN");
     } else {
         neg = v < 0;
-        if (isinf(v)) buf_puts(&body, "Infinity");
+        /* (9: a percentage, which can be infinite when the value isn't.) */
+        if (isinf(v) || (f->kind == 9 && isinf(v * 100))) buf_puts(&body, "Infinity");
         else put_float_body(&body, fabs(v), is_f32 != 0, f);
     }
     return pad(neg, "", &body, true, f);

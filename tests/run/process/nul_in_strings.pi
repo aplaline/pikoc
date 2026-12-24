@@ -1,0 +1,40 @@
+// A NUL character in a path, an argument or an environment variable is an error: the OS would
+// end the string there (opening another file, or passing another argument or variable).
+// expect: IoError Other
+// expect: IoError Other
+// expect: true
+// expect: cannot run sh: an argument contains a NUL character
+// expect: cannot run sh: the environment variable A contains a NUL character
+// expect: cannot run sh: "A=B" can't be an environment variable's name
+// expect: 1
+import { readText, writeText, remove, exists, copy } from "std/fs"
+import { tmpDir } from "std/os"
+import { Command, pid } from "std/process"
+
+const f = `${tmpDir()}/pikoc-nul-${pid}.txt`
+await writeText(f, "secret")
+try {
+  println(await readText(`${f}\u{0}.png`))
+} catch (e: IoError) {
+  println(`${e.name} ${e.kind}`)
+}
+try {
+  await copy(f, `${f}\u{0}.copy`)
+} catch (e: IoError) {
+  println(`${e.name} ${e.kind}`)
+}
+println(await exists(f))
+await remove(f)
+
+async function run(args: string[], env: Map<string, string>): Promise<void> {
+  try {
+    const out = await new Command("sh", args, env: env).output()
+    println(out.stdout.trim())
+  } catch (e) {
+    println(e.message)
+  }
+}
+await run(["-c", "echo x\u{0}--evil"], new Map<string, string>())
+await run(["-c", "echo $EVIL"], new Map([["A", "1\u{0}EVIL=2"]]))
+await run(["-c", "echo $A"], new Map([["A=B", "1"]]))
+await run(["-c", "echo $A"], new Map([["A", "1"]]))

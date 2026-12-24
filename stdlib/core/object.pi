@@ -157,3 +157,39 @@ function __assignFields<T, S>(target: T, source: S): T {
   }
   return target
 }
+
+/// Whether `a` and `b` are the same for a test (`toEqual`): the same fields, elements and entries,
+/// all the way down, and of the same classes. (The compiler writes it for each type.)
+function __same<T>(_a: T, _b: T): bool { panic("a comparison wasn't generated") }
+
+/// Equal numbers; `NaN` is itself.
+function __sameNumber(a: f64, b: f64): bool { return a == b || (a != a && b != b) }
+
+/// The objects being compared: pairs of their identities. (Made by the first comparison: only tests
+/// need it.)
+let __samePairs: int[]? = null
+
+/// Starts comparing object `a` with `b`: 0, or, when `a` or `b` already is being compared further up,
+/// 1 if it's with the other one and -1 if not.
+function __sameEnter(a: int, b: int): int {
+  const pairs = __samePairs ?? []
+  __samePairs = pairs
+  let i = 0
+  while (i < pairs.length) {
+    const x = pairs[i] == a
+    const y = pairs[i + 1] == b
+    if (x || y) return if (x && y) 1 else -1
+    i += 2
+  }
+  pairs.push(a)
+  pairs.push(b)
+  return 0
+}
+
+function __sameLeave(): void {
+  const pairs = __samePairs
+  if (pairs != null) {
+    pairs.pop()
+    pairs.pop()
+  }
+}

@@ -1,0 +1,7 @@
+// A relative Windows path stays relative when what `..` leaves starts with a drive.
+// expect: .\C:\evil .\C: C:\b a\C:\x
+// expect: false .\C:\evil
+import { win32 } from "std/path"
+println(`${win32.normalize("a\\..\\C:\\evil")} ${win32.normalize("./C:")} ${win32.normalize("C:\\a\\..\\b")} ${win32.normalize("a/C:/x")}`)
+const j = win32.join("a", "..", "C:\\evil")
+println(`${win32.isAbsolute(j)} ${j}`)

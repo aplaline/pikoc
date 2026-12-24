@@ -956,3 +956,113 @@ fn early_uses() {
     );
     assert!(!off.contains("W0066"), "{off}");
 }
+
+/// `text` after `lint --fix`, with `lib.pi` beside it.
+fn fixed(name: &str, text: &str) -> String {
+    let d = dir(name);
+    std::fs::write(d.join("project.json"), "{}").unwrap();
+    std::fs::write(
+        d.join("lib.pi"),
+        "export default function dflt(): int { return 1 }\nexport function y(): int { return 2 }\nexport function z(): int { return 3 }\n",
+    )
+    .unwrap();
+    let path = d.join("main.pi");
+    let (cfg, _) = Config::for_dir(&d);
+    let mut text = text.to_string();
+    for _ in 0..10 {
+        let (checked, warnings) = lint_file(&path, &text, &cfg);
+        match crate::apply_fixes(&text, crate::entry_file(&checked), &warnings) {
+            Some(next) => text = next,
+            None => break,
+        }
+    }
+    text
+}
+
+#[test]
+fn fixes_of_default_imports() {
+    for (names, uses, want) in [
+        ("d, { y }", "y()", "{ y }"),
+        ("d, { y }", "d()", "d"),
+        ("d, { y, z }", "d()", "d"),
+        ("d, { y, z }", "z()", "{ z }"),
+        ("d, { y, z }", "d() + y()", "d, { y }"),
+        ("d, { y, z }", "d() + z()", "d, { z }"),
+    ] {
+        assert_eq!(
+            fixed(
+                "default_imports",
+                &format!("import {names} from \"./lib\"\nprintln({uses})\n")
+            ),
+            format!("import {want} from \"./lib\"\nprintln({uses})\n")
+        );
+    }
+}
+
+#[test]
+fn bigint_literals_use_the_import() {
+    let text = "import { BigInt } from \"std/math\"\nprintln(10n * 3n)\n";
+    assert_eq!(fixed("bigint_import", text), text);
+}
+
+#[test]
+fn explicit_return_leaves_functions_without_a_value() {
+    let text = "type V = void\nlet count = 0\nasync function inc(): Promise<void> {\n  count++\n}\nfunction g(): V {\n  count + 1\n}\nclass A {\n  public static async m(): Promise<V> {\n    count + 1\n  }\n}\nawait inc()\nawait A.m()\ng()\nprintln(count)\n";
+    assert_eq!(fixed("void_results", text), text);
+}
+
+/// What `rule` alone reports.
+fn rule(rule: &str, text: &str) -> String {
+    let lint = format!(r#"{{ "naming": false, "unused": false, "{rule}": true }}"#);
+    run(rule, &lint, text, &[])
+}
+
+#[test]
+fn prefer_const_knows_destructuring_assignments() {
+    let swap = "let a = 1\nlet b = 2\nlet c = 0\n;[a, b] = [b, a]\nprintln(a + b + c)\n";
+    let out = rule("preferConst", swap);
+    assert!(out.starts_with("3:5 ") && out.lines().count() == 1, "{out}");
+}
+
+#[test]
+fn same_conditions_have_the_same_strings() {
+    let chain = |b: &str| {
+        let text = format!(
+            "function f(s: string) {{\n  if (s == \"a b\") println(1) else if ({b}) println(2)\n}}\nf(\"\")\n"
+        );
+        rule("dupeElseIf", &text).lines().count()
+    };
+    assert_eq!(chain("s == \"ab\""), 0);
+    assert_eq!(chain("s==\"a b\""), 1);
+}
+
+#[test]
+fn needed_parentheses_stay() {
+    let n = |text: &str| rule("extraParens", text).lines().count();
+    assert_eq!(n("const a = 1\nconst b = (a\n  + 2)\nprintln(b)\n"), 0);
+    assert_eq!(n("const a = 1\nconst b = (a +\n  2)\nprintln(b)\n"), 1);
+    assert_eq!(
+        n("const xs = [1]\nconst b = (xs.map((x) => {\n  println(x)\n  x\n}))\nprintln(b)\n"),
+        1
+    );
+}
+
+#[test]
+fn semicolons_in_brackets_are_not_extra() {
+    let text = "const xs: [int;\n  3] = [0;\n  3]\nprintln(xs.length);\n";
+    let out = rule("extraSemi", text);
+    assert!(
+        out.starts_with("4:19 ") && out.lines().count() == 1,
+        "{out}"
+    );
+}
+
+#[test]
+fn a_for_loops_start_awaits_once() {
+    let text = "async function get(): Promise<int> { return 0 }\nfor (let i = await get(); i < 2; i++) {\n  println(await get())\n}\n";
+    let out = rule("awaitInLoop", text);
+    assert!(
+        out.starts_with("3:11 ") && out.lines().count() == 1,
+        "{out}"
+    );
+}

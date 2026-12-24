@@ -1,0 +1,16 @@
+// Half a surrogate pair is U+FFFD, and the escape after it still counts.
+// expect: 2 true true
+// expect: 3 true
+// expect: 2 true
+// expect: SyntaxError
+const a = JSON.parse<string>("\"\\ud800\\ud83d\\ude00\"")
+println(`${a.length} ${a[0] == "\u{FFFD}"} ${a[1] == "\u{1F600}"}`)
+const b = JSON.parse<string>("\"\\ud800\\u0041x\"")
+println(`${b.length} ${b == "\u{FFFD}Ax"}`)
+const c = JSON.parse<string>("\"\\ud800\\ud800\"")
+println(`${c.length} ${c == "\u{FFFD}\u{FFFD}"}`)
+try {
+  println(JSON.parse<string>("\"\\ud800\\u00zz\""))
+} catch (e: JsonError) {
+  println("SyntaxError")
+}

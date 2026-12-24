@@ -40,8 +40,9 @@ pub fn check(program: &Program, types: &mut Types) -> Vec<Diagnostic> {
 }
 
 /// Marks the functions that may raise an unchecked error (#363): those with a
-/// `__throw_unchecked`, then, to a fixed point, those calling one of them. (A `try` around the
-/// call doesn't stop it: what it doesn't catch goes on.)
+/// `__throw_unchecked` or a call of a function value (which may be one of them), then, to a fixed
+/// point, those calling one of them, a method that one of them overrides included. (A `try` around
+/// the call doesn't stop it: what it doesn't catch goes on.)
 fn unwinding(program: &Program, types: &mut Types) {
     let n = program.fns.len();
     let mut calls: Vec<Vec<FnId>> = Vec::with_capacity(n);
@@ -59,6 +60,9 @@ fn unwinding(program: &Program, types: &mut Types) {
         *mark = direct;
         calls.push(out);
     }
+    for (decl, m) in implementations(program) {
+        calls[decl.0 as usize].push(m);
+    }
     loop {
         let mut changed = false;
         for i in 0..n {
@@ -72,6 +76,47 @@ fn unwinding(program: &Program, types: &mut Types) {
         }
     }
     types.unwinds = marks;
+}
+
+/// What a call of a class's or an interface's method may run instead of it: (method, override).
+fn implementations(p: &Program) -> Vec<(FnId, FnId)> {
+    let mut out = Vec::new();
+    for d in &p.structs {
+        if let Some(b) = d.base {
+            let base = &p.struct_def(b).vtable;
+            out.extend(base.iter().copied().zip(d.vtable.iter().copied()));
+        }
+    }
+    let structs = (p.structs.iter().filter(|d| !d.is_interface))
+        .map(|d| (&d.methods, d.implements.clone(), d.base));
+    let enums = (p.enums.iter()).map(|d| {
+        (
+            &d.methods,
+            d.implements.iter().map(|(i, _)| *i).collect(),
+            None,
+        )
+    });
+    for (methods, mut ifaces, mut base) in structs.chain(enums) {
+        while let Some(b) = base {
+            ifaces.extend(&p.struct_def(b).implements);
+            base = p.struct_def(b).base;
+        }
+        let mut k = 0;
+        while k < ifaces.len() {
+            let i = p.struct_def(ifaces[k]);
+            for x in &i.implements {
+                if !ifaces.contains(x) {
+                    ifaces.push(*x);
+                }
+            }
+            for (name, decl) in &i.methods {
+                out.extend((methods.iter().filter(|(n, _)| n == name)).map(|(_, m)| (*decl, *m)));
+            }
+            k += 1;
+        }
+    }
+    out.retain(|(a, b)| a != b);
+    out
 }
 
 /// The errors function `id` lets escape: what it should infer as its `throws`.
@@ -239,32 +284,26 @@ impl<'a, 'm> Walk<'a, 'm> {
                 self.expr(inner);
             }
             _ => {
-                if let Some(callee) = self.callee(e) {
-                    if let Mode::Unwinds(out, _) = &mut self.mode {
-                        if !out.contains(&callee) {
-                            out.push(callee);
+                for callee in self.element_ops(e) {
+                    self.calls(e, callee);
+                }
+                // A function value, a type parameter's method or an iterator's step may be any
+                // function (#363).
+                let callee = self.callee(e);
+                if let Mode::Unwinds(_, direct) = &mut self.mode {
+                    let any = match &e.kind {
+                        ExprKind::Call { callee: f, .. } => {
+                            callee.is_none()
+                                && !matches!(f.kind, ExprKind::Builtin(_))
+                                && matches!(self.types.exprs[f.id.0 as usize], Ty::Fn(..))
                         }
-                    } else if let Mode::Callees(out) = &mut self.mode {
-                        if self.p.func(callee).infer_throws && !out.contains(&callee) {
-                            out.push(callee);
-                        }
-                    } else {
-                        let mut ts = self.types.fn_throws[callee.0 as usize].clone();
-                        if let Some(args) = self.types.instances.get(&e.id) {
-                            ts = ts.iter().map(|t| t.subst(callee.0, args)).collect();
-                        }
-                        // A generic type's method throwing the type's parameter: seen
-                        // through the receiver's type arguments.
-                        if let (Some(recv), Some(owner)) =
-                            (self.types.recv_args.get(&e.id), self.p.func(callee).owner)
-                        {
-                            let o = Ty::type_owner(owner);
-                            ts = ts.iter().map(|t| t.subst(o, recv)).collect();
-                        }
-                        for t in &ts {
-                            self.raise(t, e.span, Some(callee));
-                        }
-                    }
+                        ExprKind::ForOf { iter, .. } => self.types.iterables.contains_key(&iter.id),
+                        _ => false,
+                    };
+                    **direct |= any || self.types.param_calls.contains_key(&e.id);
+                }
+                if let Some(callee) = callee {
+                    self.calls(e, callee);
                 } else if let ExprKind::Call { callee, .. } = &e.kind
                     && let Ty::Fn(_, _, ts) = &self.types.exprs[callee.id.0 as usize]
                 {
@@ -275,6 +314,60 @@ impl<'a, 'm> Walk<'a, 'm> {
                 }
                 e.for_each_child(&mut |c| self.expr(c));
             }
+        }
+    }
+
+    /// `e` calls `callee`: what it throws.
+    fn calls(&mut self, e: &Expr, callee: FnId) {
+        if let Mode::Unwinds(out, _) = &mut self.mode {
+            if !out.contains(&callee) {
+                out.push(callee);
+            }
+        } else if let Mode::Callees(out) = &mut self.mode {
+            if self.p.func(callee).infer_throws && !out.contains(&callee) {
+                out.push(callee);
+            }
+        } else {
+            let mut ts = self.types.fn_throws[callee.0 as usize].clone();
+            if let Some(args) = self.types.instances.get(&e.id) {
+                ts = ts.iter().map(|t| t.subst(callee.0, args)).collect();
+            }
+            // A generic type's method throwing the type's parameter: seen
+            // through the receiver's type arguments.
+            if let (Some(recv), Some(owner)) =
+                (self.types.recv_args.get(&e.id), self.p.func(callee).owner)
+            {
+                let o = Ty::type_owner(owner);
+                ts = ts.iter().map(|t| t.subst(o, recv)).collect();
+            }
+            for t in &ts {
+                self.raise(t, e.span, Some(callee));
+            }
+        }
+    }
+
+    /// The operators `obj[i] op= v` and `obj[i]++` call for the element, and the getter
+    /// `obj.name op= v` does.
+    fn element_ops(&self, e: &Expr) -> Vec<FnId> {
+        let (target, reads) = match &e.kind {
+            ExprKind::Assign { target, op, .. } => (target, op.is_some()),
+            ExprKind::IncDec { target, .. } => (target, true),
+            _ => return Vec::new(),
+        };
+        match target {
+            Target::Index { index, .. } => match self.types.element_ops.get(&index.id) {
+                Some((get, set)) => get.iter().copied().chain([*set]).collect(),
+                None => Vec::new(),
+            },
+            Target::Field {
+                id, object, name, ..
+            } if reads && self.types.setters.contains_key(id) => {
+                match self.types.exprs[object.id.0 as usize].strip_immutable() {
+                    Ty::Class(sid, ..) => self.p.struct_def(sid).getter(name).into_iter().collect(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -299,6 +392,10 @@ impl<'a, 'm> Walk<'a, 'm> {
             },
             ExprKind::SuperCall { method, .. } => Some(*method),
             ExprKind::Assign {
+                target: Target::Field { id, .. },
+                ..
+            }
+            | ExprKind::IncDec {
                 target: Target::Field { id, .. },
                 ..
             } => t.setters.get(id).copied(),

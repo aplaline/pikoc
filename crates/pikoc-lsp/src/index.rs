@@ -168,21 +168,27 @@ fn method_families(p: &Program) -> HashMap<Span, Vec<Span>> {
         }
         k
     }
+    // (A getter and its setter are one name.)
+    fn names(s: &hir::StructDef) -> impl Iterator<Item = &str> {
+        s.methods
+            .iter()
+            .chain(&s.getters)
+            .chain(&s.setters)
+            .map(|(m, _)| m.as_str())
+    }
     for (i, s) in p.structs.iter().enumerate() {
-        for (m, _) in &s.methods {
-            parent
-                .entry((i as u32, m.as_str()))
-                .or_insert((i as u32, m.as_str()));
+        for m in names(s) {
+            parent.entry((i as u32, m)).or_insert((i as u32, m));
         }
     }
     for (i, s) in p.structs.iter().enumerate() {
         let near = s.base.iter().chain(&s.implements);
         for n in near {
             let other = &p.structs[n.0 as usize];
-            for (m, _) in &s.methods {
-                if other.method(m).is_some() {
-                    let a = find(&mut parent, (i as u32, m.as_str()));
-                    let b = find(&mut parent, (n.0, m.as_str()));
+            for m in names(s) {
+                if names(other).any(|o| o == m) {
+                    let a = find(&mut parent, (i as u32, m));
+                    let b = find(&mut parent, (n.0, m));
                     if a != b {
                         parent.insert(a, b);
                     }
@@ -192,7 +198,7 @@ fn method_families(p: &Program) -> HashMap<Span, Vec<Span>> {
     }
     let mut groups: HashMap<(u32, &str), Vec<Span>> = HashMap::new();
     for (i, s) in p.structs.iter().enumerate() {
-        for (m, f) in &s.methods {
+        for (m, f) in s.methods.iter().chain(&s.getters).chain(&s.setters) {
             let span = p.fns[f.0 as usize].name_span;
             let root = find(&mut parent, (i as u32, m.as_str()));
             let g = groups.entry(root).or_default();

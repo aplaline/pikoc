@@ -20,7 +20,7 @@
 //! | — | prefix unary, `await`, `typeof` |
 //! | — | postfix: `.` `?.` `()` `[]` `!` `++` `--` |
 
-use super::Parser;
+use super::{Guess, Parser};
 use crate::ast::*;
 use crate::token::{Kw, Punct, TokenKind};
 use pikoc_diag::{Diagnostic, Span, codes};
@@ -127,6 +127,10 @@ impl Parser {
     }
 
     fn assign(&mut self) -> Expr {
+        self.nested(Parser::assign_inner)
+    }
+
+    fn assign_inner(&mut self) -> Expr {
         let lhs = self.ternary();
         if let Some(op) = assign_op(self.peek()) {
             self.bump();
@@ -174,11 +178,16 @@ impl Parser {
     }
 
     fn binary(&mut self, min: u8) -> Expr {
+        self.chain(|p| p.binary_inner(min))
+    }
+
+    fn binary_inner(&mut self, min: u8) -> Expr {
         let mut lhs = self.as_expr();
         while let Some((prec, kind)) = binary_op(self.peek()) {
             if prec < min {
                 break;
             }
+            self.deeper();
             let op_span = self.bump().span;
             // `a === b`: `==` (#390; pikoc's `==` never converts between types).
             if matches!(kind, BinKind::Op(BinOp::Eq | BinOp::Ne)) && self.at(Punct::Eq) {
@@ -342,6 +351,10 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Expr {
+        self.nested(Parser::unary_inner)
+    }
+
+    fn unary_inner(&mut self) -> Expr {
         let start = self.span();
         let op = match self.peek() {
             TokenKind::Punct(Punct::Minus) => Some(UnOp::Neg),
@@ -401,8 +414,16 @@ impl Parser {
         true
     }
 
-    fn postfix(&mut self, mut e: Expr) -> Expr {
+    fn postfix(&mut self, e: Expr) -> Expr {
+        self.chain(|p| p.postfix_inner(e))
+    }
+
+    fn postfix_inner(&mut self, mut e: Expr) -> Expr {
+        let mut first = true;
         loop {
+            if !std::mem::take(&mut first) {
+                self.deeper();
+            }
             match self.peek().clone() {
                 TokenKind::Punct(Punct::Dot) => {
                     let dot = self.bump().span;
@@ -521,7 +542,7 @@ impl Parser {
                 }
                 TokenKind::Punct(Punct::Lt) => {
                     // Generic call `f<T>(…)` or generic struct literal `Pair<A, B> { … }`.
-                    let Some(type_args) = self.speculate(|p| {
+                    let Some(type_args) = self.speculate(Guess::TypeArgs, |p| {
                         let args = p.type_args()?;
                         (p.at(Punct::LParen) || (p.at(Punct::LBrace) && is_path(&e)))
                             .then_some(args)
@@ -1124,20 +1145,9 @@ impl Parser {
     /// `(params): Ret => body`, or a parenthesized expression.
     fn paren_or_arrow(&mut self, flags: FnFlags) -> Expr {
         let start = self.span();
-        let head = self.speculate(|p| {
-            let params = p.params()?;
-            let ret = if p.eat(Punct::Colon) {
-                Some(p.ty_no_union())
-            } else {
-                None
-            };
-            let throws = if p.eat_kw(Kw::Throws) {
-                Some(p.ty())
-            } else {
-                None
-            };
-            p.at(Punct::FatArrow).then_some((params, ret, throws))
-        });
+        // In a match guard, `if (ready) => …` is the arm's arrow.
+        let guard = self.in_guard && !flags.is_async;
+        let head = if guard { None } else { self.arrow_head() };
         if let Some((params, ret, throws)) = head {
             self.bump(); // =>
             let body = self.arrow_body();
@@ -1160,9 +1170,29 @@ impl Parser {
             return mk(ExprKind::Error, start);
         }
         let open = self.bump().span;
+        let saved = std::mem::replace(&mut self.in_guard, false);
         let inner = self.expr();
+        self.in_guard = saved;
         self.expect_close(Punct::RParen, open);
         mk(ExprKind::Paren(Box::new(inner)), open.to(self.prev_span()))
+    }
+
+    /// `(params): Ret throws E`, if `=>` follows.
+    fn arrow_head(&mut self) -> Option<(Vec<Param>, Option<Type>, Option<Type>)> {
+        self.speculate(Guess::Arrow, |p| {
+            let params = p.params()?;
+            let ret = if p.eat(Punct::Colon) {
+                Some(p.ty_no_union())
+            } else {
+                None
+            };
+            let throws = if p.eat_kw(Kw::Throws) {
+                Some(p.ty())
+            } else {
+                None
+            };
+            p.at(Punct::FatArrow).then_some((params, ret, throws))
+        })
     }
 
     fn function_expr(&mut self, is_async: bool) -> Expr {
@@ -1449,7 +1479,8 @@ impl Parser {
             );
         }
         let type_args = if self.at(Punct::Lt) {
-            self.speculate(|p| p.type_args()).unwrap_or_default()
+            self.speculate(Guess::TypeArgs, |p| p.type_args())
+                .unwrap_or_default()
         } else {
             Vec::new()
         };

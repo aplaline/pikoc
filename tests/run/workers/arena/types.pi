@@ -1,0 +1,4 @@
+export struct Batch {
+  name: string
+  items: int[]
+}

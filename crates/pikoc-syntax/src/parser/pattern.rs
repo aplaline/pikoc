@@ -28,6 +28,10 @@ impl Parser {
 
     /// A pattern with or-alternatives (`a | b`), except in binding position.
     pub(crate) fn pattern(&mut self, ctx: PatCtx) -> Pattern {
+        self.nested(|p| p.pattern_inner(ctx))
+    }
+
+    fn pattern_inner(&mut self, ctx: PatCtx) -> Pattern {
         let start = self.span();
         if ctx == PatCtx::Binding {
             return self.single_pattern(ctx);

@@ -460,7 +460,8 @@ impl P {
             return out;
         }
         while !self.eat(')') {
-            if self.peek().is_none() {
+            // (An unclosed list ends where what it's in does.)
+            if matches!(self.peek(), None | Some(Tok::Punct('}'))) {
                 break;
             }
             let rest = self.peek() == Some(&Tok::Dots);
@@ -1136,12 +1137,26 @@ impl Gen<'_> {
         out
     }
 
-    /// The generated base class: the first base that's generated.
+    /// The generated base class: the first base that's generated, unless that extends `name`
+    /// itself.
     fn base(&self, name: &str) -> Option<String> {
+        let base = self.first_base(name)?;
+        let mut seen = BTreeSet::from([base.clone()]);
+        let mut cur = base.clone();
+        while let Some(next) = self.first_base(&cur) {
+            if !seen.insert(next.clone()) {
+                break;
+            }
+            cur = next;
+        }
+        (!seen.contains(name)).then_some(base)
+    }
+
+    fn first_base(&self, name: &str) -> Option<String> {
         self.d.ifaces[name]
             .bases
             .iter()
-            .find(|b| self.classes.contains(*b))
+            .find(|b| *b != name && self.classes.contains(*b))
             .cloned()
     }
 
@@ -1614,5 +1629,27 @@ declare namespace CSS { function escape(ident: string): string; }
             out.contains("public static create(): HTMLElement throws JsError"),
             "{out}"
         );
+    }
+
+    /// Files of packages may be anything: whatever is missing or cyclic, reading them ends.
+    #[test]
+    fn broken_declarations() {
+        let all = |src: &str| {
+            let d = parse(src);
+            let names = d.fns.keys().chain(d.vars.keys()).cloned().collect();
+            generate(&d, "x", &names)
+        };
+        all("export declare function f(a: number };");
+        let out = all(
+            "interface A extends B { a: string; b(): B; }\ninterface B extends A { c: C; }\ninterface C extends C, A {}\ndeclare function g(): C;",
+        );
+        assert!(out.contains("export class C extends A {"), "{out}");
+        for (i, c) in SAMPLE.char_indices() {
+            if !c.is_alphanumeric() {
+                all(&SAMPLE[..i]);
+                all(&format!("{}{}", &SAMPLE[..i], &SAMPLE[i + 1..]));
+                all(&format!("{}}}{}", &SAMPLE[..i], &SAMPLE[i..]));
+            }
+        }
     }
 }

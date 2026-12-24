@@ -72,6 +72,20 @@ fn what_rebuilds() {
     assert!(!fresh(), "comptime.readFile's file changed");
     build(&entry, &exe, &opts);
 
+    // A platform file that an import now finds first, and a lockfile.
+    let os = std::env::consts::OS;
+    let platform = dir.join(format!("p/util.{os}.pi"));
+    write(
+        platform.clone(),
+        "export function twice(n: i64): i64 { n * 2 }\n",
+    );
+    assert!(!fresh(), "a platform file took a module's place");
+    std::fs::remove_file(&platform).unwrap();
+    assert!(fresh());
+    write(dir.join("p/project.lock"), "{ \"packages\": [] }");
+    assert!(!fresh(), "project.lock changed");
+    build(&entry, &exe, &opts);
+
     // Other options, another output, a changed output.
     let release = BuildOptions {
         release: true,

@@ -3,8 +3,9 @@
 //!
 //! A fingerprint records the compiler's identity, the options, target and relevant environment,
 //! and a hash of every input: the source files the check read (the entry, imported modules,
-//! standard library modules), the files `comptime.readFile` read, and each `project.json` from
-//! the entry's directory up (or that there was none). It also records the output's size and
+//! standard library modules), the files `comptime.readFile` read, each `project.json` and
+//! `project.lock` from a source's directory up (or that there was none), and the files that
+//! would be imported instead of a source if they existed (`x.linux.pi` for `x.pi`). It also records the output's size and
 //! modification time, so a replaced or deleted output builds again. Fingerprints live in the
 //! user's cache directory, keyed by the output's path. Programs that import C headers or
 //! JavaScript modules (inputs outside the compiler's view: system headers, pkg-config) and
@@ -66,10 +67,20 @@ pub fn record(checked: &Checked, entry: &Path, exe: &Path, opts: &BuildOptions) 
         files.push((p, text_hash(file.text.as_bytes())));
     }
     let mut others: Vec<PathBuf> = checked.files_read.clone();
-    // Each `project.json` from the entry's directory up, and where there's none (creating one
-    // changes the configuration).
-    if let Some(dir) = canonical(entry).parent() {
-        others.extend(dir.ancestors().map(|d| d.join("project.json")));
+    // Each `project.json` and `project.lock` from the entry's directory up, and where there's
+    // none (creating one changes the configuration). The other sources' too: an imported
+    // package's manifest says what its imports are.
+    let std = canonical(&crate::modules::stdlib_dir());
+    let entry_dir = entry.parent().unwrap_or(Path::new("."));
+    let os = crate::comptime_config(entry_dir, opts).os;
+    let mut dirs = std::collections::BTreeSet::new();
+    for (p, _) in files.iter().filter(|(p, _)| !p.starts_with(&std)) {
+        dirs.extend(p.ancestors().skip(1).map(Path::to_path_buf));
+        others.extend(preferred(p, &os));
+    }
+    for d in dirs {
+        others.push(d.join("project.json"));
+        others.push(d.join("project.lock"));
     }
     files.extend(others.into_iter().map(|p| {
         let h = file_hash(&p);
@@ -95,6 +106,39 @@ pub fn record(checked: &Checked, entry: &Path, exe: &Path, opts: &BuildOptions) 
             let _ = std::fs::rename(&tmp, &path);
         }
     }
+}
+
+/// The files that an import of `p` would find before it (spec §15.4, `Loader::module`), none of
+/// which existed: a platform's (`x.linux.pi`, `x.wasm.pi`), or `x.pi` before `x/index.pi`.
+fn preferred(p: &Path, os: &str) -> Vec<PathBuf> {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    let wasm = os == "wasi" || os == "browser";
+    let platform = |stem: &str| {
+        let mut out = vec![p.with_file_name(format!("{stem}.{os}.pi"))];
+        if wasm {
+            out.push(p.with_file_name(format!("{stem}.wasm.pi")));
+        }
+        out
+    };
+    let mut out = if name.ends_with(&format!(".{os}.pi")) {
+        Vec::new()
+    } else if let Some(stem) = name.strip_suffix(".wasm.pi").filter(|_| wasm) {
+        platform(stem)
+    } else {
+        platform(name.strip_suffix(".pi").unwrap_or(&name))
+    };
+    if name.starts_with("index.")
+        && let Some(dir) = p.parent()
+        && let Some(d) = dir.file_name().map(|d| d.to_string_lossy())
+    {
+        out.push(dir.with_file_name(format!("{d}.{os}.pi")));
+        if wasm {
+            out.push(dir.with_file_name(format!("{d}.wasm.pi")));
+        }
+        out.push(dir.with_file_name(format!("{d}.pi")));
+    }
+    out.retain(|c| c != p);
+    out
 }
 
 /// Forgets `exe`'s fingerprint (its next build builds).
@@ -208,5 +252,5 @@ pub fn cache_dir() -> PathBuf {
     } else if let Some(h) = env("HOME") {
         return h.join(".cache");
     }
-    std::env::temp_dir()
+    pikoc_runtime::cache_dir()
 }

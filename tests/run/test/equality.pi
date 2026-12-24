@@ -1,0 +1,38 @@
+// `toEqual` sees all that tells two values apart, and nothing else; infinities are close to
+// themselves.
+// exit: 1
+// expect:   ✓ equal errors
+// expect:   ✓ equal deques
+// expect:   ✓ infinities
+// expect:   ✗ dates a millisecond apart
+// expect:       expected 1970-01-01T00:00:00.000Z to equal 1970-01-01T00:00:00.001Z
+// expect: pikoc-test: 3 passed, 1 failed, 0 skipped
+import { Deque } from "std/collections"
+import { env } from "std/process"
+import { test, expect } from "std/test"
+
+// (No durations in the report.)
+env.set("PIKOC_TEST_TIMES", "0")
+
+test("equal errors", () => {
+  expect(new Error("a")).toEqual(new Error("a"))
+  expect(new Error("a")).not.toEqual(new Error("b"))
+})
+
+test("equal deques", () => {
+  const d = new Deque<int>()
+  d.pushFront(2)
+  d.pushFront(1)
+  expect(d).toEqual(new Deque<int>([1, 2]))
+})
+
+test("infinities", () => {
+  const inf = 1.0 / 0.0
+  expect(inf).toBeCloseTo(inf)
+  expect(inf).not.toBeCloseTo(-inf)
+  expect(inf).not.toBeCloseTo(1.0)
+})
+
+test("dates a millisecond apart", () => {
+  expect(new Date(0)).toEqual(new Date(1))
+})

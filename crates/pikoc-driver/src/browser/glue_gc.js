@@ -263,7 +263,8 @@ export default async function init(options = {}) {
     fmt_spec_f64(v, isF32, ...a) {
       const f = spec(...a);
       if (Number.isNaN(v)) return mk(pad(false, "", "NaN", true, f));
-      const body = Number.isFinite(v) ? floatBody(Math.abs(v), isF32 !== 0, f) : "Infinity";
+      // (9: a percentage, which can be infinite when the value isn't.)
+      const body = Number.isFinite(f.kind === 9 ? v * 100 : v) ? floatBody(Math.abs(v), isF32 !== 0, f) : "Infinity";
       return mk(pad(v < 0, "", body, true, f));
     },
     fmt_spec_str(r, ...a) {
@@ -620,7 +621,7 @@ export default async function init(options = {}) {
     parse_f64(r) {
       // As C's `strtod` over the whole text (`pikoc_parse_f64`).
       const t = str(r);
-      if (t.length === 0 || t.length >= 128) return NaN;
+      if (t.length === 0) return NaN;
       const m = /^[\t\n\v\f\r ]*([+-]?)(?:(inf(?:inity)?)|(nan)|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?))$/i.exec(t);
       if (!m) return NaN;
       if (m[2]) return m[1] === "-" ? -Infinity : Infinity;
@@ -730,7 +731,9 @@ export default async function init(options = {}) {
     const wait = Number(ex.pending());
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    if (wait >= 0) {
+    if (wait !== -1) {
+      // (-2 - ms: a timer that doesn't keep the program running, `AbortSignal.timeout`'s.)
+      const weak = wait < -1;
       timer = setTimeout(() => {
         timer = null;
         try {
@@ -738,7 +741,11 @@ export default async function init(options = {}) {
         } catch {
           // (Reported through `done`.)
         }
-      }, wait);
+      }, weak ? -2 - wait : wait);
+      if (weak) {
+        timer.unref?.();
+        resolveDone(0);
+      }
     } else {
       // Nothing pending: the program has finished (its exports stay callable).
       resolveDone(0);

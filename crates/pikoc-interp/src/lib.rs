@@ -951,7 +951,18 @@ impl Interp<'_, '_> {
             )),
             Rvalue::Ref(place) => {
                 let (c, path) = self.locate(frame, place);
-                Ok(Value::Ref(c, path.into()))
+                // (Into an object or an array on the heap: from there, so it stays the same place
+                // when a variable or field on the way to it changes, as an address does.)
+                let heap = path
+                    .iter()
+                    .rposition(|s| matches!(s, Step::ObjField(_) | Step::Elem(_)));
+                Ok(match heap {
+                    Some(k) => {
+                        let holder = read_path(&c.borrow(), &path[..k]);
+                        Value::Ref(cell(holder), path[k..].into())
+                    }
+                    None => Value::Ref(c, path.into()),
+                })
             }
             // A pointer is a place: moving it moves the last index (array elements, or the
             // elements of a fixed array).
@@ -1203,6 +1214,13 @@ impl Interp<'_, '_> {
                 };
                 Ok(Value::Enum(*tag, vec![v]))
             }
+            Rvalue::IfaceToUnknown(o) => match self.operand(frame, o) {
+                Value::Iface(iv) => {
+                    let tag = self.p.itable_tags[iv.1 as usize];
+                    Ok(Value::Enum(tag, vec![iv.0.clone()]))
+                }
+                v => unreachable!("an interface value: {v:?}"),
+            },
             Rvalue::FromUnknown(o, _) => match self.operand(frame, o) {
                 Value::Enum(_, mut fields) => Ok(fields.pop().unwrap_or(Value::Null)),
                 v => unreachable!("payload of {v:?}"),
@@ -1399,8 +1417,12 @@ fn write_path(v: &mut Value, path: &[Step], new: Value) {
 fn hash_value(v: &Value, t: &Ty) -> u64 {
     match (v, t.erase()) {
         (Value::Int(x), _) => splitmix64(*x as i64 as u64),
-        (Value::Float(x), Ty::Float(FloatTy::F32)) => splitmix64((*x as f32 as f64).to_bits()),
-        (Value::Float(x), _) => splitmix64(x.to_bits()),
+        (Value::Float(x), _) if x.is_nan() => splitmix64(f64::NAN.to_bits()),
+        // (`-0.0 == 0.0`: adding 0.0 makes them one.)
+        (Value::Float(x), Ty::Float(FloatTy::F32)) => {
+            splitmix64((*x as f32 as f64 + 0.0).to_bits())
+        }
+        (Value::Float(x), _) => splitmix64((x + 0.0).to_bits()),
         (Value::Bool(b), _) => splitmix64(u64::from(*b)),
         (Value::Char(c), _) => splitmix64(u64::from(*c as u32)),
         (Value::Str(s), _) => {
@@ -1465,7 +1487,17 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         }
         (Value::Float(x), Value::Float(y)) => x == y,
         // Pointers: the same place.
-        (Value::Ref(c, p), Value::Ref(d, q)) => Rc::ptr_eq(c, d) && p == q,
+        (Value::Ref(c, p), Value::Ref(d, q)) => {
+            p == q
+                && (Rc::ptr_eq(c, d)
+                    || match (p.first(), &*c.borrow(), &*d.borrow()) {
+                        (Some(Step::ObjField(_)), Value::Object(x), Value::Object(y)) => {
+                            Rc::ptr_eq(x, y)
+                        }
+                        (Some(Step::Elem(_)), Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
+                        _ => false,
+                    })
+        }
         _ => a == b,
     }
 }
@@ -1695,7 +1727,7 @@ fn float_body(x: f64, is_f32: bool, spec: &FormatSpec) -> (bool, String) {
     }
     let neg = x < 0.0;
     let a = x.abs();
-    if a.is_infinite() {
+    if a.is_infinite() || (spec.kind == Kind::Percent && (a * 100.0).is_infinite()) {
         return (neg, "Infinity".into());
     }
     let p = spec.precision.map(|p| p as usize);

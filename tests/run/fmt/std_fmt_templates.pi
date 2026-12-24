@@ -1,0 +1,22 @@
+// `formatInt` and `formatNumber` agree with a template's format specs.
+// expect: -8000000000000000 -8000000000000000
+// expect: -1000000000000000000000 -1000000000000000000000
+// expect: -0X8000000000000000 -9223372036854775808 9223372036854775807
+// expect: -1000000000000000000000000000000000000000000000000000000000000000
+// expect: 000005 000005 -00005 -00005
+// expect: 0e0 0e0 0 0 +0.0 +0.0 -0.0 -0.0
+// expect: 0xff 0xff 1A 1A 1,2,3
+import { formatInt, formatNumber, groupDigits } from "std/fmt"
+const min = -9223372036854775807 - 1
+println(`${formatInt(min, "x")} ${min:x}`)
+println(`${formatInt(min, "o")} ${min:o}`)
+println(`${formatInt(min, "#X").replace("0x", "0X")} ${formatInt(min)} ${formatInt(9223372036854775807)}`)
+println(formatInt(min, "b"))
+const n = 5
+const f = -5.0
+println(`${formatInt(n, "<06")} ${n:<06} ${formatNumber(f, "*^06")} ${f:*^06}`)
+const z = -0.0
+const s = -0.04
+println(`${formatNumber(z, "e")} ${z:e} ${formatNumber(z)} ${z} ${formatNumber(z, "+.1f")} ${z:+.1f} ${formatNumber(s, ".1f")} ${s:.1f}`)
+const h = 26
+println(`${formatInt(255, "#x")} ${255:#x} ${formatInt(h, "X")} ${h:X} ${groupDigits("123", ",", 1)}`)

@@ -136,7 +136,7 @@ fn musl_static() {
             let ty = u32::from_le_bytes(bytes[phoff + i * 56..][..4].try_into().unwrap());
             assert_ne!(ty, 3, "{target}: has PT_INTERP");
         }
-        let native = (machine == 62) == cfg!(target_arch = "x86_64");
+        let native = cfg!(target_os = "linux") && (machine == 62) == cfg!(target_arch = "x86_64");
         if !native && !Path::new("/proc/sys/fs/binfmt_misc/qemu-x86_64").exists() {
             continue;
         }

@@ -143,17 +143,31 @@ class __NumberFormat {
     this.signDisplay = o.signDisplay ?? "auto"
   }
 
-  /// `x` as parts.
-  public parts(x: f64): NumberFormatPart[] {
+  /// Whether `x` shows as zero.
+  roundsToZero(x: f64): bool {
+    if (x == 0.0) return true
+    // (Compact notation keeps two digits of a small number.)
+    if (x - x != 0.0 || (this.compact && !this.fixedFrac)) return false
+    let [ip, fp] = __numDigits(Math.abs(x))
+    if (this.style == "percent") {
+      [ip, fp] = __numShift(ip, fp, 2)
+    }
+    [ip, fp] = __numRound(ip, fp, this.maxFrac)
+    return ip == "0" && __numLeadingZeros(fp) == fp.length
+  }
+
+  /// `x` as parts; `whole` has its digits when it's an integer that a `number` may not hold
+  /// exactly.
+  public parts(x: f64, whole: string? = null): NumberFormatPart[] {
     const out: NumberFormatPart[] = []
     const d = this.data
     const negative = x < 0.0 || (x == 0.0 && 1.0 / x < 0.0)
-    const isZero = x == 0.0
-    // The sign.
-    const showMinus = negative && this.signDisplay != "never" &&
-      !(this.signDisplay == "exceptZero" && isZero)
-    const showPlus = !negative && x == x
-      && (this.signDisplay == "always" || (this.signDisplay == "exceptZero" && !isZero))
+    // The sign (these two go by the rounded number, as ICU: -0.4 without decimals is `0`).
+    const byZero = this.signDisplay == "exceptZero" || this.signDisplay == "negative"
+    const isZero = byZero && this.roundsToZero(x)
+    const showMinus = negative && this.signDisplay != "never" && !isZero
+    const showPlus = !negative
+      && (this.signDisplay == "always" || (this.signDisplay == "exceptZero" && x == x && !isZero))
     // The pattern's text around the number.
     const pattern = if (this.style == "percent") d.percentPattern else if (this.style == "currency") d.currencyPattern else d.decimalPattern
     // (A negative subpattern, `¤ #,##0.00;¤ -#,##0.00`, places the minus itself.)
@@ -183,7 +197,7 @@ class __NumberFormat {
     } else if (x - x != 0.0) {
       numParts.push(NumberFormatPart { type: "infinity", value: "∞" })
     } else {
-      let [ip, fp] = __numDigits(Math.abs(x))
+      let [ip, fp] = if (whole != null) __numShift(whole, "", 0) else __numDigits(Math.abs(x))
       if (this.style == "percent") {
         [ip, fp] = __numShift(ip, fp, 2)
       }
@@ -329,8 +343,13 @@ class __NumberFormat {
     return d.symbols.get(c) ?? c
   }
 
-  public format(x: f64): string {
-    const ps = this.parts(x)
+  /// `n` formatted, with all its digits.
+  public formatInt(n: int): string {
+    return this.format(n as f64, `${n}`.replace("-", ""))
+  }
+
+  public format(x: f64, whole: string? = null): string {
+    const ps = this.parts(x, whole)
     const out: string[] = []
     for (const p of ps) out.push(p.value)
     return out.join("")
@@ -467,7 +486,7 @@ function __Float_toLocaleString(
 /// println((1234567).toLocaleString("en-US"))   // 1,234,567
 /// ```
 function __Int_toLocaleString(n: i64): string {
-  return __numFormatter(null, null).format(n as f64)
+  return __numFormatter(null, null).formatInt(n)
 }
 
 /// `n` formatted for `locales`.
@@ -477,7 +496,7 @@ function __Int_toLocaleString(n: i64): string {
 /// println((1234567).toLocaleString("fr-FR"))   // 1 234 567
 /// ```
 function __Int_toLocaleString(n: i64, locales: string | string[] | null): string {
-  return __numFormatter(locales, null).format(n as f64)
+  return __numFormatter(locales, null).formatInt(n)
 }
 
 /// `n` formatted for `locales` with `options`.
@@ -491,5 +510,5 @@ function __Int_toLocaleString(
   locales: string | string[] | null,
   options: NumberFormatOptions
 ): string {
-  return __numFormatter(locales, options).format(n as f64)
+  return __numFormatter(locales, options).formatInt(n)
 }

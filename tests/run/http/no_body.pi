@@ -1,0 +1,36 @@
+// A 204 or 304 has no body, whatever the handler gave it (the client would take one for the next
+// response), and an HTTP/1.0 client, which doesn't know chunks, gets a stream as it is.
+// expect: 204: 204 No Content | connection: keep-alive |
+// expect: 304: 304 Not Modified | connection: keep-alive |
+// expect: next: 200 OK | connection: close | content-length: 2 | ok
+// expect: 1.0 stream: 200 OK | connection: close | streamed
+// expect: 1.1 stream: 200 OK | connection: close | transfer-encoding: chunked | 8 streamed 0
+import { serve } from "std/http"
+import { connect } from "std/net"
+
+const server = await serve({ port: 0 }, async (req) => {
+  const path = new URL(req.url).pathname
+  if (path == "/204") return new Response("xyz", { status: 204 })
+  if (path == "/304") return new Response("xyz", { status: 304 })
+  if (path == "/stream") return new Response(
+    ReadableStream.from([new TextEncoder().encode("streamed")])
+  )
+  return new Response("ok")
+})
+async function ask(names: string[], request: string): Promise<void> throws Error {
+  const c = await connect(server.addr.port)
+  await c.writeText(request)
+  const parts = (await c.text()).split("HTTP/1.1 ").slice(1)
+  c.close()
+  for (const [i, part] of parts.entries()) {
+    const [head, body] = [part.split("\r\n\r\n")[0], part.slice(part.indexOf("\r\n\r\n") + 4)]
+    const lines = body.split("\r\n").filter((s) => s.length > 0)
+    const shown = head.split("\r\n").filter((s) => !s.startsWith("content-type"))
+    println(`${names[i]}: ${shown.join(" | ")} | ${lines.join(" ")}`.trimEnd())
+  }
+}
+const host = "Host: x\r\n"
+await ask(["204", "304", "next"], `GET /204 HTTP/1.1\r\n${host}\r\nGET /304 HTTP/1.1\r\n${host}\r\nGET / HTTP/1.1\r\n${host}Connection: close\r\n\r\n`)
+await ask(["1.0 stream"], `GET /stream HTTP/1.0\r\n${host}\r\n`)
+await ask(["1.1 stream"], `GET /stream HTTP/1.1\r\n${host}Connection: close\r\n\r\n`)
+await server.shutdown()

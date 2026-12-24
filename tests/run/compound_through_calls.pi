@@ -1,0 +1,112 @@
+// `op=`, `&&=`, `||=`, `??=`, `++` and `--` on what isn't a plain place: a property with
+// accessors, a record's entry, a field of a reactive struct. The object is evaluated once.
+// expect: x x true false
+// expect: st st5 6 6.5 13
+// expect: get object
+// expect: 6 6 8
+// expect: V { x: 11 } 4
+// expect: 6 3 6 8 5
+// expect: q5 true 6
+// expect: 3 x true 5 5.5 s1 4
+// expect: skipped
+// panic: non-null assertion on a null value
+struct V {
+  x: int
+  operator +(o: V): V { return V { x: this.x + o.x } }
+}
+class G {
+  a: string? = null
+  b: bool = false
+  c: string = "s"
+  d: int = 1
+  e: f64 = 1.5
+  v: V = V { x: 1 }
+  public get pa(): string? { return this.a }
+  public set pa(x: string?) { this.a = x }
+  public get pb(): bool { return this.b }
+  public set pb(x: bool) { this.b = x }
+  public get pc(): string { return this.c }
+  public set pc(x: string) { this.c = x }
+  public get pd(): int { return this.d }
+  public set pd(x: int) { this.d = x }
+  public get pe(): f64 { return this.e }
+  public set pe(x: f64) { this.e = x }
+  public get pv(): V { return this.v }
+  public set pv(x: V) { this.v = x }
+}
+const g = new G()
+g.pa ??= "x"
+const first = g.pa
+g.pa ??= "y"
+g.pb ||= true
+const on = g.pb
+g.pb &&= false
+println(`${first} ${g.pa} ${on} ${g.pb}`)
+g.pc += "t"
+const c = g.pc
+g.pc += 5
+const k: i32 = 5
+g.pd += k
+g.pe += k
+const e = g.pe
+g.pe *= 2
+println(`${c} ${g.pc} ${g.pd} ${e} ${g.pe}`)
+function object(): G {
+  println("get object")
+  return g
+}
+const old = object().pd++
+g.pd++
+println(`${old} ${--g.pd - 1} ${++g.pd}`)
+g.pv += V { x: 10 }
+class Cell<T> {
+  inner: T
+  constructor(x: T) { this.inner = x }
+  public get value(): T { return this.inner }
+  public set value(x: T) { this.inner = x }
+}
+const cell = new Cell<int>(3)
+cell.value++
+println(`${g.pv:?} ${cell.value}`)
+
+const m: Map<string, int> = { a: 1 }
+m.a += 5
+const a = m.a!
+m.b = 3
+m.a++
+m.b ??= 9
+m.c ??= 5
+println(`${a} ${m.b} ${m.a++ - 1} ${m.a} ${m.c}`)
+const words: Map<string, string> = { a: "q" }
+words.a += 5
+const flags: Map<string, bool> = { a: false }
+flags.a ||= true
+const n: Map<string, int> = { a: 1 }
+n.a += k
+println(`${words.a} ${flags.a} ${n.a}`)
+
+struct P {
+  a: string?
+  b: int
+  c: bool
+  s: string
+  f: f64
+}
+reactive p = P { a: null, b: 1, c: false, s: "s", f: 1.5 }
+p.b += 2
+const b = p.b
+p.a ??= "x"
+p.c ||= true
+const j: i32 = 4
+p.b -= 2
+p.b += j
+p.f += j
+p.s += 1
+println(`${b} ${p.a} ${p.c} ${p.b} ${p.f} ${p.s} ${--p.b}`)
+function never(): bool {
+  println("evaluated")
+  return true
+}
+g.pb &&= never()
+println("skipped")
+m.zz += 1

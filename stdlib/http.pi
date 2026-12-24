@@ -182,36 +182,38 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
       let res: Response = __plain(400)
       let keepAlive = false
       let head = false
+      let old = false
       try {
         const h = __parseHead(text)
         const method = h.first.toUpperCase()
         head = method == "HEAD"
         const version = h.third
+        if (!__isToken(h.first) || (version != "HTTP/1.1" && version != "HTTP/1.0")) {
+          throw new TypeError("bad request line")
+        }
+        old = version == "HTTP/1.0"
         const connection = h.headers.get("connection")
         keepAlive = version == "HTTP/1.1" &&
           (connection == null || connection.toLowerCase() != "close")
         const host = h.headers.get("host")
         const authority = if (host != null) host else `${server.addr.hostname}:${server.addr.port}`
         // The body streams to the handler as it arrives (#66).
-        const te = h.headers.get("transfer-encoding")
-        const cl = (h.headers.get("content-length") ?? "").trim()
-        const framed = (te != null && te.toLowerCase().includes("chunked")) ||
-          (cl.length > 0 && cl != "0")
+        const length = h.headers.get("content-length")
+        const framed = __isChunked(h.headers, true) ||
+          (length != null && __contentLength(length) > 0)
         let bodyDone = true
         let bodyClean = true
         let stream: ReadableStream<Uint8Array>? = null
-        if (framed && method != "GET" && method != "HEAD") {
+        if (framed) {
           bodyDone = false
           stream = r.bodyStream(h.headers, false, null, (clean: bool) => {
             bodyDone = true
             bodyClean = clean
           })
-        } else if (framed) {
-          // (A body a GET or HEAD can't have: read past it.)
-          await r.body(h.headers, false);
         }
-        const url = `http://${authority}${h.second}`
-        const given = stream
+        const url = __requestUrl(h.second, authority)
+        // (A body a GET or HEAD can't have isn't shown to the handler, only read past below.)
+        const given = if (method != "GET" && method != "HEAD") stream else null
         const req = if (given != null) {
           new Request(url, { method, headers: h.headers, body: given })
         } else {
@@ -246,6 +248,12 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
         res = __plain(400)
         keepAlive = false
       }
+      try {
+        __checkHead(res.statusText, res.headers)
+      } catch (e) {
+        // (The handler's mistake, not the client's.)
+        res = __plain(500)
+      }
       const ws = res.__upgrade
       if (ws != null) {
         // The connection is the WebSocket's from here on.
@@ -262,8 +270,10 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
       if (server.__closing) {
         keepAlive = false
       }
+      const empty = res.status == 204 || res.status == 304
       await __writeMessage(conn, `HTTP/1.1 ${res.status} ${res.statusText}`,
-        [["connection", if (keepAlive) "keep-alive" else "close"]], res, head)
+        [["connection", if (keepAlive) "keep-alive" else "close"]], res, head || empty,
+        empty || (old && res.__length() == null))
       if (!keepAlive) {
         break
       }
@@ -275,11 +285,20 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
 }
 
 async function __acceptAll(server: HttpServer): Promise<void> {
-  try {
-    for await (const conn of server.__listener) {
+  while (true) {
+    try {
+      const conn = await server.__listener.accept()
+      if (conn == null) break
       __serveConn(server, conn);
+    } catch (e) {
+      // (No descriptor left, or a client that went away at once: the next one may do. The
+      // pause keeps a lasting failure from spinning.)
+      if (server.__closing) break
+      const pause = new Promise<void>()
+      setTimeout(() => pause.__resolve(), 50)
+      await pause
     }
-  } catch (e) {}
+  }
   server.__accepting = false
   server.__ended()
 }

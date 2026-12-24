@@ -1,0 +1,21 @@
+// Accessors inherited from a generic base class: with the type arguments it was given.
+// expect: 6
+// expect: 6 a
+class Cell<T> {
+  protected inner: T
+  constructor(x: T) { this.inner = x }
+  public get value(): T { return this.inner }
+  public set value(x: T) { this.inner = x }
+}
+class IntCell extends Cell<int> { constructor() { super(1) } }
+class Two<A, B> extends Cell<B> { public a: A
+  constructor(a: A, b: B) { super(b)
+    this.a = a } }
+const c = new IntCell()
+c.value = 4
+c.value += 2
+println(c.value)
+const t = new Two<string, int>("a", 2)
+t.value = 5
+t.value++
+println(`${t.value} ${t.a}`)

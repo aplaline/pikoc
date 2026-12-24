@@ -1092,6 +1092,99 @@ fn refuses_what_cant_be_renamed() {
 }
 
 #[test]
+fn renames_imported_names_but_not_their_aliases() {
+    let lib = "export function foo(a: int): int { return a }\nexport default function dflt(): int { return 1 }\n";
+    let main = "import { foo as q } from \"./lib\"\nimport d from \"./lib\"\nprintln(q(5) + d())\n";
+    let files = [("lib.pi", lib), ("project.json", "{}")];
+    let r = rename_at("rename_alias", main, &files, ("foo", 0, 0), "bar").unwrap();
+    assert_eq!(r["lib.pi"], lib.replace("foo", "bar"));
+    assert_eq!(r["main.pi"], main.replace("foo", "bar"));
+}
+
+#[test]
+fn renames_a_getter_with_its_setter() {
+    let main = "class A {\n  private v: int = 1\n  public get p(): int { return v }\n  public set p(x: int) { v = x }\n}\nconst a = new A()\na.p = 4\na.p += 1\nprintln(a.p)\n";
+    let r = rename_at("rename_getter", main, &[], ("p()", 0, 0), "size").unwrap();
+    assert_eq!(
+        r["main.pi"],
+        main.replace(" p(", " size(").replace("a.p", "a.size")
+    );
+}
+
+/// Uses the index doesn't have, and names that are taken: refused, not half renamed.
+#[test]
+fn refuses_renames_that_break_the_project() {
+    let main = "function f(a: int, b: int): int { return a - b }\nenum E { Aa(r: int), Bb }\nconst e = E.Aa(r: 1)\nprintln(match (e) { Aa { r } => r, Bb => 0 } + f(5, b: 1))\n";
+    let err = |needle, new| rename_at("rename_breaks", main, &[], needle, new).unwrap_err();
+    assert!(err(("b: int", 0, 0), "c").contains("would break main.pi"));
+    assert!(err(("Aa(r: int", 0, 0), "Cc").contains("would break main.pi"));
+    assert!(err(("f(a", 0, 0), "e").contains("would break main.pi"));
+}
+
+/// A module's own diagnostics stay when a document that imports it is checked after it.
+#[test]
+fn importers_leave_a_modules_warnings() {
+    let dir = tmp("importer_warnings");
+    let lib = "const unused = 1\nexport function f(): int { return 1 }\n";
+    let main = "import { f } from \"./lib\"\nprintln(f())\n";
+    std::fs::write(dir.join("lib.pi"), lib).unwrap();
+    let (l, m) = (
+        path_to_uri(&dir.join("lib.pi")),
+        path_to_uri(&dir.join("main.pi")),
+    );
+    let change = |text: &str| {
+        json!({ "jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": { "uri": l, "version": 2 }, "contentChanges": [{ "text": text }] } })
+    };
+    let hover = |id: i32| {
+        json!({ "jsonrpc": "2.0", "id": id, "method": "textDocument/hover", "params": {
+            "textDocument": { "uri": m }, "position": { "line": 1, "character": 8 } } })
+    };
+    let out = session(vec![
+        init(),
+        open(&l, lib),
+        open(&m, main),
+        hover(2),
+        change(&lib.replace("return 1", "return \"\"")),
+        hover(3),
+        change(lib),
+        hover(4),
+    ]);
+    let last = |uri: &str| {
+        out.iter()
+            .rfind(|m| m["params"]["uri"] == uri)
+            .map(|m| m["params"]["diagnostics"].clone())
+            .unwrap()
+    };
+    let lib = last(&l);
+    assert_eq!(lib.as_array().unwrap().len(), 1, "{lib}");
+    assert!(lib[0]["message"].as_str().unwrap().contains("never used"));
+    assert_eq!(last(&m), json!([]));
+}
+
+#[test]
+fn formats_as_pikoc_fmt_does() {
+    let dir = tmp("format_blank");
+    std::fs::write(
+        dir.join("project.json"),
+        r#"{ "lint": { "blankLines": true } }"#,
+    )
+    .unwrap();
+    let text = "function f(x: int): int {\n  const y = x\n  if (y > 2) {\n    return 1\n  }\n  return y\n}\n";
+    let uri = path_to_uri(&dir.join("main.pi"));
+    let out = session(vec![
+        init(),
+        open(&uri, text),
+        json!({ "jsonrpc": "2.0", "id": 2, "method": "textDocument/formatting", "params": {
+            "textDocument": { "uri": uri } } }),
+    ]);
+    assert_eq!(
+        response(&out, 2)[0]["newText"],
+        "function f(x: int): int {\n  const y = x\n\n  if (y > 2) {\n    return 1\n  }\n\n  return y\n}\n"
+    );
+}
+
+#[test]
 fn document_symbols() {
     let text = "struct Point {\n  x: i32\n  y: i32\n}\nclass Counter {\n  count = 0\n  constructor() {}\n  public get double(): i64 { count * 2 }\n  public bump() { count++ }\n}\nenum Color { Red, Green }\ntype Meters = f64\nfunction f(): i32 { 1 }\nconst [a, b] = [1, 2]\nlet broken = \n";
     let dir = tmp("symbols");

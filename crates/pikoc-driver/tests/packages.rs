@@ -345,3 +345,35 @@ fn parallel_workers_fetch_a_git_dependency_once() {
         assert_eq!(errors(&app.join("src/main.pi")), Vec::<String>::new());
     });
 }
+
+#[test]
+fn a_lockfile_commit_must_be_a_commit() {
+    if !have_git() {
+        return;
+    }
+    let (base, ws) = git_workspace("bad-commit", "v1.2.0", None);
+    let app = ws.join("packages/app");
+    with_cache(&base, || {
+        pikoc_driver::packages::prepare_with(&app, true).unwrap();
+        // A path as the commit would remove `victim.tmp` and check out there.
+        let precious = base.join("victim.tmp/precious");
+        write(precious.clone(), "x");
+        let path = ws.join("project.lock");
+        let lock = std::fs::read_to_string(&path).unwrap();
+        let at = lock.find("\"commit\": \"").unwrap() + "\"commit\": \"".len();
+        for bad in [
+            base.join("victim").display().to_string(),
+            "../../victim".into(),
+            "--force".into(),
+            "aaaaaaaaaaaé".into(),
+        ] {
+            let text = format!("{}{bad}{}", &lock[..at], &lock[at + 40..]);
+            std::fs::write(&path, text).unwrap();
+            for fetch in [true, false] {
+                let e = pikoc_driver::packages::prepare_with(&app, fetch).unwrap_err();
+                assert!(e.contains("isn't a commit ID"), "{e}");
+            }
+        }
+        assert!(precious.exists());
+    });
+}

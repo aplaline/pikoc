@@ -1,0 +1,12 @@
+// Structs of the same name in two modules are copied, compared and shown as their own type.
+// expect: false S { n: 1 } 3 true
+// expect: false S { a: "p", b: "q" } q z 3
+import { results } from "./other"
+struct S { a: string; b: string }
+const x = S { a: "p", b: "q" }
+let y = x
+y.b = "z"
+const xs = [x, y]
+xs.push(x)
+println(results())
+println(`${x == y} ${x:?} ${x.b} ${y.b} ${xs.length}`)

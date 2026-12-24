@@ -1,0 +1,49 @@
+// expect: 42
+// expect: 42
+// expect: 7
+// expect: 42
+// expect: 42,84
+// expect: 4
+// expect: 4,6
+// expect: 4
+// expect: 6
+// expect: 3
+// Functions using a struct's `this` that only run during the method, and copies of the struct for the
+// ones that run later.
+function twice(f: () => int): int { f() + once(f) }
+function once(f: () => int): int { [1].map(_ => f())[0] }
+struct P { x: int; y: int
+  okCall(): int { twice(() => this.x) }
+  okMap(xs: int[]): int[] { xs.map(v => v * this.x).filter(v => v > this.y) }
+  okLocal(): int { const f = () => this.x; f() + f() }
+  okEach(xs: int[]): void { xs.forEach(v => { this.y += v }) }
+  okSort(xs: int[]): void { xs.sort((a, b) => (a - b) * this.x) }
+  okCopy(): () => int { const self = this; () => self.x }
+  okNested(xs: int[]): int { xs.map(a => xs.map(b => a * b * this.x).length)[0] }
+  async later(): Promise<int> { await tick(); this.x }
+    * items(): Iterator<int> { yield this.x; yield this.y }
+  asyncUses(): Promise<int[]> { this.mapped([1, 2]) }
+  async mapped(xs: int[]): Promise<int[]> { await tick(); xs.map(v => v * this.x) }
+}
+function tick(): Promise<void> {
+  new Promise<void>((resolve) => { setTimeout(() => resolve(), 1) })
+}
+// The struct is in this function's frame, which is gone when the results are used.
+function made(): [Promise<int>, Iterator<int>, () => int, Promise<int[]>] {
+  const p = P { x: 42, y: 7 }
+  [p.later(), p.items(), p.okCopy(), p.asyncUses()]
+}
+function smash(n: int): int { const a = [n, n, n, n, n, n]; a.map(v => v + n).length }
+const [later, items, copy, mapped] = made()
+smash(999)
+println(copy())
+for (const v of items) println(v)
+println(await later)
+println(await mapped)
+const p = P { x: 2, y: 3 }
+println(p.okCall())
+println(p.okMap([1, 2, 3]))
+println(p.okLocal())
+p.okEach([1, 2])
+println(p.y)
+println(p.okNested([1, 2, 3]))

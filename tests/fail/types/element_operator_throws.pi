@@ -1,0 +1,20 @@
+// error: E0336
+// error: E0336
+// error: E0336
+// `t[0] += 1` calls `operator []`, which throws; `t.x += 1` and `t.x++` the getter.
+class E1 extends Error {}
+class T {
+  public operator [](i: int): int throws E1 { return if (i > 5) throw new E1("x") else i }
+  public operator []=(_i: int, _v: int): void {}
+  public get x(): int throws E1 { throw new E1("x") }
+  public set x(_v: int) {}
+}
+class User {
+  public a(t: T): void { t[0] += 1 }
+  public b(t: T): void { t.x += 1 }
+  public c(t: T): void { t.x++ }
+}
+const u = new User()
+u.a(new T())
+u.b(new T())
+u.c(new T())

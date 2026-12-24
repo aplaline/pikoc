@@ -145,6 +145,7 @@ codes! {
     INVALID_MODIFIER = 105: "modifier not allowed here",
     MIXED_NULLISH = 106: "`??` mixed with `&&` or `||` without parentheses",
     UNARY_POW = 107: "unary operator right before `**` without parentheses",
+    TOO_DEEP = 108: "source nested too deeply",
     // Names
     UNKNOWN_NAME = 201: "cannot find a name in this scope",
     USE_BEFORE_DECL = 202: "name used before its declaration",
@@ -214,6 +215,9 @@ codes! {
     UNAVAILABLE = 356: "a module or feature that isn't available on the target",
     REACTIVE = 357: "reactive state used where it isn't allowed",
     GENERIC_VIRTUAL = 358: "a generic method that's virtual, abstract, an override or an interface method",
+    UNASSIGNED_VARIABLE = 359: "variable used before it's assigned",
+    ENDLESS_GENERIC = 360: "generic type or function that needs endlessly many versions",
+    THIS_ESCAPES = 361: "function using a struct's `this` that can outlive the struct",
     // Internal
     NOT_IMPLEMENTED = 900: "feature not implemented yet",
 }

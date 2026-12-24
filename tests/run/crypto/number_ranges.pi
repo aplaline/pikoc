@@ -1,0 +1,36 @@
+// Counts and lengths outside 32 bits are errors, not cut to them.
+// expect: InvalidArgument: 4294967297 is out of range (0 to 2147483647)
+// expect: InvalidArgument: -1 is out of range (0 to 2147483647)
+// expect: InvalidArgument: 4294967312 is out of range (0 to 2147483647)
+// expect: InvalidArgument: 4294967297 is out of range (0 to 2147483647)
+// expect: an HMAC key of 0 bits isn't supported (whole bytes, at least one)
+// expect: an HMAC key of 12 bits isn't supported (whole bytes, at least one)
+// expect: 16
+import { hkdf, pbkdf2 } from "std/crypto"
+const b = new Uint8Array(8)
+function report(f: () => Uint8Array throws CryptoError): void {
+  try {
+    println(f().length)
+  } catch (e: CryptoError) {
+    println(`${e.kind}: ${e.message}`)
+  }
+}
+report(() => pbkdf2("SHA-256", "p", b, 4294967297, 16))
+report(() => pbkdf2("SHA-256", "p", b, 1, -1))
+report(() => hkdf("SHA-256", b, b, b, 4294967312))
+try {
+  const base = await crypto.subtle.importKey("raw", b, "PBKDF2", false, ["deriveBits"])
+  const params: Algorithm = { name: "PBKDF2", hash: "SHA-256", salt: b, iterations: 4294967297 }
+  await crypto.subtle.deriveBits(params, base, 128)
+} catch (e: CryptoError) {
+  println(`${e.kind}: ${e.message}`)
+}
+for (const bits of [0, 12]) {
+  try {
+    await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256", length: bits }, true, ["sign"])
+    println("made")
+  } catch (e) {
+    println(e.message)
+  }
+}
+report(() => pbkdf2("SHA-256", "p", b, 1, 16))

@@ -493,7 +493,7 @@ struct Gen<'ctx, 'p> {
     /// LLVM types of instantiated generic structs and classes.
     generic_structs: std::cell::RefCell<HashMap<Ty, inkwell::types::StructType<'ctx>>>,
     /// Interface method tables, by itable index.
-    itables: Vec<GlobalValue<'ctx>>,
+    itables: Vec<PointerValue<'ctx>>,
     /// `PikocLayout` constants by type (`true`: a class's objects).
     layouts: std::cell::RefCell<HashMap<(Ty, bool), PointerValue<'ctx>>>,
     /// Debug info, in debug builds.
@@ -517,6 +517,19 @@ struct FnCx<'ctx, 'p> {
     /// The type of the place the statement being compiled assigns (a generic enum's
     /// `Rvalue::Variant` takes its layout from it, #51).
     dest: Option<Ty>,
+    /// Where a tail call leaves its callee and arguments, in a body that can't make it itself
+    /// (see [`Gen::tail_calls_outside`]).
+    tails: Option<Tails<'ctx>>,
+}
+
+/// The tail calls of a function whose body is a function of its own: `{ which, args… }`, `which`
+/// being the callee's index in `callees` plus 1 (0: the body returned), and each callee with the
+/// field its arguments start at.
+#[derive(Clone)]
+struct Tails<'ctx> {
+    out: PointerValue<'ctx>,
+    ty: inkwell::types::StructType<'ctx>,
+    callees: Vec<(u32, u32)>,
 }
 
 impl<'ctx> Gen<'ctx, '_> {
@@ -963,14 +976,27 @@ impl<'ctx> Gen<'ctx, '_> {
                 .iter()
                 .map(|f| self.fns[f.0 as usize].as_global_value().as_pointer_value())
                 .collect();
-            let arr = ptr.const_array(&slots);
+            // The implementing type's `unknown` tag, then the methods, which the pointer in an
+            // interface value points at (`Rvalue::IfaceToUnknown` looks before them).
+            let word = if self.ptr == 4 {
+                self.i32()
+            } else {
+                self.i64()
+            };
+            let tag = word.const_int(u64::from(self.p.itable_tags[i]), false);
+            let table = self
+                .cx
+                .const_struct(&[tag.into(), ptr.const_array(&slots).into()], false);
             let g = self
                 .m
-                .add_global(arr.get_type(), None, &format!("pikoc.itable.{i}"));
+                .add_global(table.get_type(), None, &format!("pikoc.itable.{i}"));
             g.set_linkage(Linkage::Internal);
             g.set_constant(true);
-            g.set_initializer(&arr);
-            self.itables.push(g);
+            g.set_initializer(&table);
+            let one = self.i32().const_int(1, false);
+            // (In bounds: the word after the tag, or the end of a table without methods.)
+            let methods = unsafe { g.as_pointer_value().const_gep(word, &[one]) };
+            self.itables.push(methods);
         }
     }
 
@@ -1451,7 +1477,10 @@ impl<'ctx> Gen<'ctx, '_> {
     fn function(&mut self, index: usize) {
         let func = &self.p.fns[index];
         self.track = func.track_caller;
-        let llfn = self.fns[index];
+        let (llfn, tails) = match self.tail_calls_outside(index) {
+            Some((body, tails)) => (body, Some(tails)),
+            None => (self.fns[index], None),
+        };
         let blocks: Vec<BasicBlock> = (0..func.blocks.len())
             .map(|i| self.cx.append_basic_block(llfn, &format!("bb{i}")))
             .collect();
@@ -1522,6 +1551,7 @@ impl<'ctx> Gen<'ctx, '_> {
             blocks,
             frame,
             dest: None,
+            tails,
         };
         let headers = gc::loop_headers(func);
         for (i, bb) in func.blocks.iter().enumerate() {
@@ -1547,6 +1577,110 @@ impl<'ctx> Gen<'ctx, '_> {
             self.terminator(&mut fx, &bb.term);
         }
         self.end_debug();
+    }
+
+    /// On wasm, LLVM turns every call of a function with a `setjmp` (a panic guard) into one that
+    /// catches a `longjmp`, also a `musttail` one, whose stack then grows. So the body of a
+    /// function with both becomes a function of its own, which leaves the callee and the arguments
+    /// of a tail call in its caller's frame; the function itself, without a `setjmp`, makes the
+    /// call. Returns the body to fill in.
+    fn tail_calls_outside(&mut self, index: usize) -> Option<(FunctionValue<'ctx>, Tails<'ctx>)> {
+        let func = &self.p.fns[index];
+        // (wasm32 is the only target with 4-byte pointers.)
+        if self.ptr != 4
+            || !func
+                .blocks
+                .iter()
+                .any(|b| matches!(b.term, Terminator::Guard { .. }))
+        {
+            return None;
+        }
+        let i32t = self.i32();
+        let mut fields: Vec<BasicTypeEnum> = vec![i32t.into()];
+        let mut callees: Vec<(u32, u32)> = Vec::new();
+        for b in &func.blocks {
+            if let Terminator::TailCall { callee, .. } = &b.term
+                && !callees.iter().any(|(c, _)| *c == callee.0)
+            {
+                callees.push((callee.0, fields.len() as u32));
+                let params = self.fns[callee.0 as usize].get_params();
+                fields.extend(params.iter().map(|p| p.get_type()));
+            }
+        }
+        if callees.is_empty() {
+            return None;
+        }
+        let ty = self.cx.struct_type(&fields, false);
+        let outer = self.fns[index];
+        let args = outer.get_params();
+        let mut params: Vec<inkwell::types::BasicMetadataTypeEnum> =
+            args.iter().map(|p| p.get_type().into()).collect();
+        params.push(self.ptr().into());
+        let body_ty = match outer.get_type().get_return_type() {
+            Some(t) => t.fn_type(&params, false),
+            None => self.cx.void_type().fn_type(&params, false),
+        };
+        let name = format!("{}.body", outer.get_name().to_string_lossy());
+        let body = self.m.add_function(&name, body_ty, Some(Linkage::Internal));
+        for a in outer.attributes(inkwell::attributes::AttributeLoc::Function) {
+            // (The features; an export's name stays with the function itself.)
+            if !a.is_string() || a.get_string_kind_id().to_bytes() != b"wasm-export-name" {
+                body.add_attribute(inkwell::attributes::AttributeLoc::Function, a);
+            }
+        }
+        // The function itself.
+        self.b.unset_current_debug_location();
+        self.b
+            .position_at_end(self.cx.append_basic_block(outer, "start"));
+        let out = self.b.build_alloca(ty, "tail").unwrap();
+        self.b.build_store(out, i32t.const_zero()).unwrap();
+        let mut vals: Vec<BasicMetadataValueEnum> = args.iter().map(|a| (*a).into()).collect();
+        vals.push(out.into());
+        let result = self.b.build_call(body, &vals, "").unwrap();
+        let which = self.b.build_load(i32t, out, "").unwrap().into_int_value();
+        let returned = self.cx.append_basic_block(outer, "returned");
+        let cases: Vec<_> = (0..callees.len())
+            .map(|k| {
+                (
+                    i32t.const_int(k as u64 + 1, false),
+                    self.cx.append_basic_block(outer, "tailcall"),
+                )
+            })
+            .collect();
+        self.b.build_switch(which, returned, &cases).unwrap();
+        self.b.position_at_end(returned);
+        self.return_call(result);
+        for ((callee, first), (_, block)) in callees.iter().zip(&cases) {
+            self.b.position_at_end(*block);
+            let target = self.fns[*callee as usize];
+            let vals: Vec<BasicMetadataValueEnum> = target
+                .get_params()
+                .iter()
+                .enumerate()
+                .map(|(k, p)| {
+                    let at = self
+                        .b
+                        .build_struct_gep(ty, out, first + k as u32, "")
+                        .unwrap();
+                    self.b.build_load(p.get_type(), at, "").unwrap().into()
+                })
+                .collect();
+            let call = self.b.build_call(target, &vals, "").unwrap();
+            call.set_tail_call_kind(inkwell::values::LLVMTailCallKind::LLVMTailCallKindMustTail);
+            self.return_call(call);
+        }
+        let out = body.get_last_param().expect("added").into_pointer_value();
+        Some((body, Tails { out, ty, callees }))
+    }
+
+    /// Returns what `call` returned.
+    fn return_call(&self, call: inkwell::values::CallSiteValue<'ctx>) {
+        match call.try_as_basic_value() {
+            inkwell::values::ValueKind::Basic(v) => {
+                self.b.build_return(Some(&v as &dyn BasicValue)).unwrap()
+            }
+            _ => self.b.build_return(None).unwrap(),
+        };
     }
 
     /// Starts `func`'s debug info: a subprogram at its first source location (functions with
@@ -2741,7 +2875,7 @@ impl<'ctx> Gen<'ctx, '_> {
                 };
                 let fat = self.iface_ty().get_undef();
                 let fat = self.b.build_insert_value(fat, data, 0, "").unwrap();
-                let table = self.itables[*it as usize].as_pointer_value();
+                let table = self.itables[*it as usize];
                 Some(
                     self.b
                         .build_insert_value(fat, table, 1, "")
@@ -2832,7 +2966,24 @@ impl<'ctx> Gen<'ctx, '_> {
                                         )
                                         .unwrap(),
                                 };
-                                self.b.build_bit_cast(d, i64t, "").unwrap().into_int_value()
+                                // (`-0.0 == 0.0`: adding 0.0 makes them one. So are all NaNs.)
+                                let zero = self.cx.f64_type().const_zero();
+                                let d = self.b.build_float_add(d, zero, "").unwrap();
+                                let bits =
+                                    self.b.build_bit_cast(d, i64t, "").unwrap().into_int_value();
+                                let nan = self
+                                    .b
+                                    .build_float_compare(FloatPredicate::UNO, d, d, "")
+                                    .unwrap();
+                                self.b
+                                    .build_select(
+                                        nan,
+                                        i64t.const_int(f64::NAN.to_bits(), false),
+                                        bits,
+                                        "",
+                                    )
+                                    .unwrap()
+                                    .into_int_value()
                             }
                             _ => self
                                 .b
@@ -2968,6 +3119,34 @@ impl<'ctx> Gen<'ctx, '_> {
                     )
                     .unwrap();
                 let v = self.b.build_insert_value(v, payload, 1, "").unwrap();
+                Some(v.into_struct_value().into())
+            }
+            Rvalue::IfaceToUnknown(o) => {
+                let fat = self.operand(fx, o)?.into_struct_value();
+                let data = self.b.build_extract_value(fat, 0, "data").unwrap();
+                let table = self
+                    .b
+                    .build_extract_value(fat, 1, "itable")
+                    .unwrap()
+                    .into_pointer_value();
+                let word = if self.ptr == 4 {
+                    self.i32()
+                } else {
+                    self.i64()
+                };
+                let back = word.const_int(u64::MAX, true);
+                let at = unsafe { self.b.build_gep(word, table, &[back], "tag").unwrap() };
+                let tag = self.b.build_load(word, at, "tag").unwrap().into_int_value();
+                let tag = self
+                    .b
+                    .build_int_truncate_or_bit_cast(tag, self.i32(), "tag")
+                    .unwrap();
+                let t = self.ty(&Ty::Unknown).expect("a type").into_struct_type();
+                let v = self
+                    .b
+                    .build_insert_value(t.get_undef(), tag, 0, "")
+                    .unwrap();
+                let v = self.b.build_insert_value(v, data, 1, "").unwrap();
                 Some(v.into_struct_value().into())
             }
             Rvalue::FromUnknown(o, _) => {
@@ -4791,6 +4970,23 @@ impl<'ctx> Gen<'ctx, '_> {
                     .collect();
                 // The callee gets the arguments in registers and roots them itself.
                 self.gc_pop(fx);
+                if let Some(t) = &fx.tails {
+                    let k = t.callees.iter().position(|(c, _)| *c == callee.0);
+                    let k = k.expect("a tail callee");
+                    for (i, v) in vals.iter().enumerate() {
+                        let v = BasicValueEnum::try_from(*v).expect("a value");
+                        let field = t.callees[k].1 + i as u32;
+                        let at = self.b.build_struct_gep(t.ty, t.out, field, "").unwrap();
+                        self.b.build_store(at, v).unwrap();
+                    }
+                    let which = self.i32().const_int(k as u64 + 1, false);
+                    self.b.build_store(t.out, which).unwrap();
+                    match fx.llfn.get_type().get_return_type() {
+                        Some(r) => self.b.build_return(Some(&r.const_zero())).unwrap(),
+                        None => self.b.build_return(None).unwrap(),
+                    };
+                    return;
+                }
                 let call = self
                     .b
                     .build_call(self.fns[callee.0 as usize], &vals, "")
@@ -4799,12 +4995,7 @@ impl<'ctx> Gen<'ctx, '_> {
                 call.set_tail_call_kind(
                     inkwell::values::LLVMTailCallKind::LLVMTailCallKindMustTail,
                 );
-                match call.try_as_basic_value() {
-                    inkwell::values::ValueKind::Basic(v) => {
-                        self.b.build_return(Some(&v as &dyn BasicValue)).unwrap()
-                    }
-                    _ => self.b.build_return(None).unwrap(),
-                };
+                self.return_call(call);
             }
         }
     }

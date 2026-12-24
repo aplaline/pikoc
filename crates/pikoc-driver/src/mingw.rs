@@ -234,8 +234,7 @@ fn import_libs(t: Target, cc: &Clang, names: &[&str]) -> Result<Vec<PathBuf>, St
         }
         h.finish()
     };
-    let out = std::env::temp_dir()
-        .join("pikoc-cache")
+    let out = pikoc_runtime::cache_dir()
         .join("mingw")
         .join(format!("{arch}-imports-{key:016x}"));
     let libs: Vec<PathBuf> = defs

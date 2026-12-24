@@ -1,0 +1,16 @@
+// A generic class with fields of another instance of itself.
+// expect: 1 two three
+// expect: 2 four
+class Linked<T> {
+  public other: Linked<string>? = null
+  public all: Linked<string>[] = []
+  public make: (() => Linked<bool>)? = null
+  constructor(public v: T) {}
+}
+const l = new Linked(1)
+l.other = new Linked("two")
+l.other!.other = new Linked("three")
+println(`${l.v} ${l.other!.v} ${l.other!.other!.v}`)
+l.all.push(new Linked("four"))
+l.all.push(l.other!)
+println(`${l.all.length} ${l.all[0].v}`)

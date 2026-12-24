@@ -1,0 +1,5 @@
+// `replaceAll("", …)` puts the replacement around every character, as JavaScript's.
+// expect: -a-b-c- - -é-😀-
+// expect: [a][b] aabb abc
+println(`${"abc".replaceAll("", "-")} ${"".replaceAll("", "-")} ${"é😀".replaceAll("", "-")}`)
+println(`${"ab".replaceAll("a", "[a]").replaceAll("b", "[b]")} ${"ab".replaceAll("a", "aa").replaceAll("b", "bb")} ${"abc".replaceAll("", "")}`)

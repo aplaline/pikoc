@@ -81,7 +81,10 @@ reads the entry for `"name"` (`V?`: `null` when it's missing, as JavaScript's `u
 
 Narrowing is flow-sensitive and applies to variables: after `if (x == null) return`, or inside
 `if (x != null && …)`, `x` has type `T`. Assigning the variable ends the narrowing, and so does a
-loop that assigns it. `a?.b.c()` is `null` as a whole when `a` is null. A null prints as `null`
+loop that assigns it. When a closure assigns the variable, or any function does for a top-level
+`let`, a call ends it too, since the call may run that code (so does an `await`, and a loop);
+built-in functions and methods on plain values don't. Copy the variable to a `const` to keep what's
+known. `a?.b.c()` is `null` as a whole when `a` is null. A null prints as `null`
 (decision 184).
 
 ## 2.5 Unions and literal types
@@ -92,6 +95,15 @@ function show(id: Id): string {
   if (typeof id == "string") id else id.toString()
 }
 ```
+A value of a literal type is one of its base type in arithmetic, `+` and `<`: with `n: 1 | 2`, `n + 3`
+is an `int`, and `n += 1` and `n++` are errors (the result needn't be `1` or `2`). `k as N` with a
+literal type `N` panics when `k` isn't one of its values. `xs as N[]` looks at every element (tuples
+and nullables too), and gives the same array, not a copy.
+
+An object doesn't know its type arguments, so a test for a generic class (`instanceof Box<int>`, a
+pattern) is an error unless they follow from the type tested: with `class Leaf<T> extends Tree<T>`, a
+`Tree<int>` can be a `Leaf<int>`.
+
 Narrowing works with `typeof`, `instanceof`, `==` against literals, discriminant fields and
 `match`. A value of a member type goes where its union is expected, and so does a union all of
 whose members are members of the wider one (`string | i64` where `string | i64 | bool` is
@@ -104,7 +116,8 @@ a `_` arm is required, since there are infinitely many types), `is` (`if (u is i
 variable is a `T` where `u is T` is true, as for a union member), or a checked `as` that
 panics when the value has another type. A class object is kept as itself, so `x: Animal` also
 matches a `Dog`, and a test for an interface matches the classes, structs and enums that
-implement it (`x: Named` matches a `User` that `implements Named`). `typeof u` names the type of the value it holds (`"i64[]"`, `"Dog"`, `"null"`; #367), as for a union, so `Array.isArray(u)` sees an array in it. Nothing else applies to an `unknown` (no members, operators or string form).
+implement it (`x: Named` matches a `User` that `implements Named`). An interface value keeps the type
+of what implements it: a `Shape` holding a `Circle` is a `Circle` as an `unknown` (decision 415). `typeof u` names the type of the value it holds (`"i64[]"`, `"Dog"`, `"null"`; #367), as for a union, so `Array.isArray(u)` sees an array in it. Nothing else applies to an `unknown` (no members, operators or string form).
 ```ts
 function describe(u: unknown): string {
   match (u) {

@@ -1,0 +1,67 @@
+// Numbers from the other side that don't fit an int are refused: they used to end the program.
+// expect: chunk size: HTTP/1.1 400 Bad Request
+// expect: content-length: HTTP/1.1 400 Bad Request
+// expect: port: HTTP/1.1 400 Bad Request
+// expect: still there: 200
+// expect: chunk size: TypeError
+// expect: content-length: TypeError
+// expect: status: TypeError
+// expect: redirect: TypeError
+import { serve } from "std/http"
+import { connect, listen } from "std/net"
+
+const server = await serve({ port: 0 }, async (req) => {
+  // (A body that ends badly makes `text()` throw: say so with a 400.)
+  try {
+    return new Response(`got ${(await req.text()).length}`)
+  } catch (e) {
+    return new Response("bad", { status: 400 })
+  }
+})
+const port = server.addr.port
+
+async function ask(name: string, request: string): Promise<void> throws Error {
+  const c = await connect(port)
+  await c.writeText(request)
+  const answer = await c.read()
+  const text = if (answer != null) new TextDecoder().decode(answer) else "nothing"
+  println(`${name}: ${text.split("\r\n")[0]}`)
+  c.close()
+}
+const digits = "9".repeat(20)
+await ask(
+  "chunk size",
+  "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFFF\r\n"
+)
+await ask("content-length", `POST / HTTP/1.1\r\nHost: x\r\nContent-Length: ${digits}\r\n\r\n`)
+await ask("port", `GET / HTTP/1.1\r\nHost: x:${digits}\r\n\r\n`)
+println(`still there: ${(await fetch(`http://127.0.0.1:${port}/`)).status}`)
+await server.shutdown()
+
+async function outcome(url: string): Promise<string> {
+  try {
+    return await (await fetch(url)).text()
+  } catch (e) {
+    return e.name
+  }
+}
+async function answer(name: string, response: string): Promise<void> throws Error {
+  const l = await listen(0)
+  // (Waiting for it from the start: it can fail before the server is done writing.)
+  const got = outcome(`http://127.0.0.1:${l.addr.port}/`)
+  const c = await l.accept()
+  if (c != null) {
+    await c.read()
+    await c.writeText(response)
+  }
+  println(`${name}: ${await got}`)
+  c?.close()
+  l.close()
+}
+await answer(
+  "chunk size",
+  "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nFFFFFFFFFFFFFFFFF\r\n"
+)
+await answer("content-length", `HTTP/1.1 200 OK\r\nContent-Length: ${digits}\r\n\r\n`)
+await answer("status", "HTTP/1.1 abc OK\r\nContent-Length: 0\r\n\r\n")
+await answer("redirect", `HTTP/1.1 302 Found\r\nLocation: http://h:${digits}/\r\nContent-Length: 0\r\n\r\n`)

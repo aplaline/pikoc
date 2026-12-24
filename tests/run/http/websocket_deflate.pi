@@ -1,10 +1,13 @@
 // permessage-deflate (RFC 7692, #67): a client offers it and takes a server's answer; frames
 // with RSV1 are decompressed (RFC 7692 §7.2.3's own examples, whole and fragmented); what
-// the client sends is compressed; a corrupt message fails with 1007; a pikoc server and client agree on it, and a message
+// the client sends is compressed; messages of a final block (BFINAL, §7.2.3.4) are taken too; a corrupt message fails with 1007; a pikoc server and client agree on it, and a message
 // decompressing past `maxMessageBytes` fails with 1009.
 // expect: offered true
 // expect: raw extensions: permessage-deflate
 // expect: raw message: Hello
+// expect: raw message: Hello
+// expect: raw message: Hello
+// expect: raw message: hi
 // expect: raw message: Hello
 // expect: raw close 1007
 // expect: client frame compressed: true
@@ -44,6 +47,10 @@ async function rawServer(conn: Conn): Promise<void> throws Error {
   await conn.write(Uint8Array.from([0xC1, 7, 0xF2, 0x48, 0xCD, 0xC9, 0xC9, 0x07, 0x00]))
   await conn.write(Uint8Array.from([0x41, 3, 0xF2, 0x48, 0xCD]))
   await conn.write(Uint8Array.from([0x80, 4, 0xC9, 0xC9, 0x07, 0x00]))
+  // Final blocks: RFC 7692 §7.2.3.4's, and a stored one that ends with the message.
+  await conn.write(Uint8Array.from([0xC1, 8, 0xF3, 0x48, 0xCD, 0xC9, 0xC9, 0x07, 0x00, 0x00]))
+  await conn.write(Uint8Array.from([0xC1, 7, 0x01, 0x02, 0x00, 0xFD, 0xFF, 0x68, 0x69]))
+  await conn.write(Uint8Array.from([0xC1, 7, 0xF2, 0x48, 0xCD, 0xC9, 0xC9, 0x07, 0x00]))
   // (Not DEFLATE: block type 3 is reserved. The client fails the connection with 1007.)
   await conn.write(Uint8Array.from([0xC1, 2, 0xFF, 0xFF]))
   // (The client's first frame; then the connection ends from this side.)

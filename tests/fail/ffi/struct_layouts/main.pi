@@ -1,0 +1,12 @@
+// error: E0340
+// error: E0340
+// error: E0340
+// error: E0340
+// Packed and over-aligned C structs are left out (spec §12.2): pikoc would read their fields at other
+// offsets than C.
+import { Packed } from "c:./layouts.h"
+import { Aligned } from "c:./layouts.h"
+import { Unnamed } from "c:./layouts.h"
+import { Holder } from "c:./layouts.h"
+import { Plain } from "c:./layouts.h"
+println(Plain { a: 1, b: 2 }.b)

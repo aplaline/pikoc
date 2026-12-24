@@ -1,0 +1,59 @@
+// A big chunk streams as it arrives, a body a GET can't have is skipped, and a chunk's line and a
+// trailer have a limit (the peer could make them fill the memory).
+// expect: big chunk: 200000 bytes, in several pieces: true
+// expect: next request: ok
+// expect: after a GET's body: ok
+// expect: endless chunk line: failed
+// expect: endless trailer: failed
+import { serve } from "std/http"
+import { connect, Conn } from "std/net"
+
+const server = await serve({ port: 0 }, async (req) => {
+  if (req.method == "GET") return new Response("ok")
+  let n = 0
+  let pieces = 0
+  const body = req.body
+  try {
+    if (body != null) {
+      for await (const piece of body) {
+        n += piece.length
+        pieces += 1
+      }
+    }
+  } catch (e) {
+    return new Response("failed")
+  }
+  return new Response(`${n} bytes, in several pieces: ${pieces > 1}`)
+})
+const chunked = "POST / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n"
+const get = "GET / HTTP/1.1\r\nHost: x\r\n"
+
+async function answer(c: Conn, name: string): Promise<void> throws Error {
+  // (The head and the body, which is never empty here, may come apart.)
+  let text = ""
+  loop {
+    const a = await c.read()
+    if (a == null) break
+    text += new TextDecoder().decode(a)
+    if (text.includes("\r\n\r\n") && !text.endsWith("\r\n\r\n")) break
+  }
+  println(`${name}: ${text.split("\r\n\r\n").at(1) ?? "closed"}`)
+}
+
+const c = await connect(server.addr.port)
+await c.writeText(`${chunked}${200000:x}\r\n${"y".repeat(200000)}\r\n0\r\n\r\n`)
+await answer(c, "big chunk")
+await c.writeText(`${get}\r\n`)
+await answer(c, "next request")
+await c.writeText(`${get}Content-Length: 100000\r\n\r\n${"z".repeat(100000)}`)
+await answer(c, "after a GET's body")
+c.close()
+const d = await connect(server.addr.port)
+await d.writeText(`${chunked}1;${"a".repeat(20000)}`)
+await answer(d, "endless chunk line")
+d.close()
+const e = await connect(server.addr.port)
+await e.writeText(`${chunked}0\r\n${`a: ${"b".repeat(2000)}\r\n`.repeat(60)}`)
+await answer(e, "endless trailer")
+e.close()
+await server.shutdown()

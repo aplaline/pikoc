@@ -1,0 +1,59 @@
+// expect: Square 3, Square, true, true, true
+// expect: Big 9, Big, true, true, true
+// expect: Dot 7, Dot, true, false, true
+// expect: Kind 5, Kind, true, false, false
+// expect: Box s, Box<string>, true, false, false
+// expect: Shape 6, Box<i64>, true, false, false
+// expect: Shape 8, Pet, true, false, false
+// expect: null Square 4
+// expect: Dot 1 Square 2
+// expect: true pet 3
+// An interface value in an `unknown` is what implements the interface, not the interface.
+interface Shape { area(): int }
+interface Tag {}
+class Square implements Shape, Tag {
+  constructor(public side: int) {} public area(): int { this.side * this.side }
+}
+class Big extends Square { constructor() { super(9) } }
+struct Dot implements Shape, Tag { x: int
+  area(): int { this.x } }
+enum Kind implements Shape { A, B(n: int)
+  area(): int { 5 } }
+class Box<T> implements Shape { constructor(public v: T) {} public area(): int { 6 } }
+interface Named extends Shape { name(): string }
+class Pet implements Named { public area(): int { 8 }
+  public name(): string { "pet" } }
+function what(u: unknown): string {
+  match (u) {
+    b: Big => `Big ${b.side}`,
+    q: Square => `Square ${q.side}`,
+    d: Dot => `Dot ${d.x}`,
+    k: Kind => `Kind ${k.area()}`,
+    b: Box<string> => `Box ${b.v}`,
+    s: Shape => `Shape ${s.area()}`,
+    null => "null",
+    _ => "other"
+  }
+}
+const shapes: Shape[] = [
+  new Square(3),
+  new Big(),
+  Dot { x: 7 },
+  Kind.B(1),
+  new Box("s"),
+  new Box(1),
+  new Pet()
+]
+for (const s of shapes) {
+  const u: unknown = s
+  println(`${what(u)}, ${typeof u}, ${u is Shape}, ${u is Square}, ${u is Tag}`)
+}
+const none: Shape? = null
+const some: Shape? = new Square(4)
+println(`${what(none)} ${what(some)}`)
+const tag: Tag = Dot { x: 1 }
+const other: Tag = new Square(2)
+println(`${what(tag)} ${what(other)}`)
+const named: Named = new Pet()
+const up: Shape = named
+println(`${(up as unknown) is Pet} ${((up as unknown) as Named).name()} ${((shapes[0] as unknown) as Square).side}`)

@@ -165,11 +165,7 @@ impl Simplify<'_, '_, '_> {
     }
 
     fn src(&self, e: &Expr) -> String {
-        self.cx
-            .src(strip_parens(e).span)
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect()
+        self.cx.code(strip_parens(e).span)
     }
 
     fn lone_blocks(&mut self, stmts: &[Stmt]) {

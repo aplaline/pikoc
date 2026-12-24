@@ -72,6 +72,10 @@ impl Parser {
     }
 
     pub(super) fn stmt(&mut self) -> Stmt {
+        self.nested(Parser::stmt_inner)
+    }
+
+    fn stmt_inner(&mut self) -> Stmt {
         let start = self.span();
         let kind = match self.peek().clone() {
             TokenKind::Kw(Kw::Const | Kw::Let) => self.let_stmt(false),
@@ -185,6 +189,10 @@ impl Parser {
 
     /// The body of `if`, `while`, `for`: a block, an expression, or a loop statement.
     pub(super) fn branch(&mut self) -> Expr {
+        self.nested(Parser::branch_inner)
+    }
+
+    fn branch_inner(&mut self) -> Expr {
         self.skip_newlines();
         if self.at(Punct::LBrace) {
             let b = self.block();

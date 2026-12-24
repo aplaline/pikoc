@@ -1,0 +1,27 @@
+// A struct's method keeps working on its struct when a callback changes the variable or the field
+// that led to it.
+// expect: a1 null
+// expect: 2 9
+struct In {
+  v: string
+  n: int
+  after(g: () => void): string {
+    g()
+    n += 1
+    return v
+  }
+}
+class C { public i: In = In { v: "a1", n: 1 } }
+let c: C? = new C()
+const kept = c!
+const r = c!.i.after(() => { c = null })
+println(`${r} ${c?.i.v ?? "null"}`)
+class Holder { public c: C = new C() }
+const h = new Holder()
+const first = h.c
+h.c.i.after(() => {
+  h.c = new C()
+  h.c.i.n = 9
+})
+println(`${first.i.n} ${h.c.i.n}`)
+if (kept.i.n != 2) panic("lost")

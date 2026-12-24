@@ -61,6 +61,9 @@ int ioctl(int fd, unsigned long request, ...);
 
 void *pikoc_loop_waker(void);
 void pikoc_loop_wake(void *waker);
+void *pikoc_loop_waker_retain(void *waker);
+void pikoc_loop_waker_release(void *waker);
+void pikoc_loop_at_thread_end(void (*f)(void));
 
 enum {
     K_NOT_FOUND = 1,
@@ -106,32 +109,52 @@ typedef struct Queue {
     int64_t pending; /* submitted, not yet polled (only the owner changes it) */
     Job *taken;      /* polled, not yet freed */
     int64_t next_id;
+    int orphan; /* its thread ended (under `lock`; then `finish` counts `pending`) */
 } Queue;
 
 static _Thread_local Queue *my_queue;
+static void io_thread_end(void);
 
 static Queue *queue(void) {
     if (!my_queue) {
         my_queue = calloc(1, sizeof *my_queue);
         if (!my_queue) abort();
         pthread_mutex_init(&my_queue->lock, NULL);
-        my_queue->waker = pikoc_loop_waker();
+        my_queue->waker = pikoc_loop_waker_retain(pikoc_loop_waker());
         my_queue->next_id = 1;
+        pikoc_loop_at_thread_end(io_thread_end);
     }
     return my_queue;
 }
+
+static void job_free(Job *j) {
+    free(j->s);
+    free(j->t);
+    free(j->text);
+    free(j);
+}
+
+static void queue_free(Queue *q);
 
 /* Hands a finished job to the thread that submitted it (and wakes its loop). */
 static void finish(Job *j) {
     j->next = NULL;
     Queue *q = j->owner;
     pthread_mutex_lock(&q->lock);
+    if (q->orphan) {
+        /* (A worker that ended meanwhile: nobody takes the result.) */
+        int last = --q->pending == 0;
+        pthread_mutex_unlock(&q->lock);
+        job_free(j);
+        if (last) queue_free(q);
+        return;
+    }
     if (q->tail) q->tail->next = j;
     else q->head = j;
     q->tail = j;
-    void *w = q->waker;
+    /* (Under the lock: the thread may end, and its queue go, as soon as it's released.) */
+    pikoc_loop_wake(q->waker);
     pthread_mutex_unlock(&q->lock);
-    pikoc_loop_wake(w);
 }
 
 /* A control operation's result, polled already (read with 102/103/`__io_text`, freed with
@@ -280,6 +303,22 @@ typedef struct Cancel {
 
 static pthread_mutex_t cancel_lock = PTHREAD_MUTEX_INITIALIZER;
 static Cancel *cancels;
+
+/* Queue `q` goes: so do the cancels waiting for reads of it that never registered (another queue
+ * may get its address). */
+static void cancel_forget(Queue *q) {
+    pthread_mutex_lock(&cancel_lock);
+    for (Cancel **at = &cancels; *at;) {
+        Cancel *c = *at;
+        if (c->q == q) {
+            *at = c->next;
+            free(c);
+        } else {
+            at = &c->next;
+        }
+    }
+    pthread_mutex_unlock(&cancel_lock);
+}
 
 /* The entry for job `id` of queue `q` (under `cancel_lock`), or NULL. */
 static Cancel **cancel_find(Queue *q, int64_t id) {
@@ -1006,7 +1045,7 @@ static void watch_close(int64_t id) {
 
 /* The whole file at `path` (malloc'd), or NULL with errno set. */
 static char *read_all(const char *path, size_t *len) {
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return NULL;
     struct stat st;
     if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
@@ -1072,6 +1111,10 @@ static char kind_char(mode_t m) {
 }
 
 static int mkdir_all(char *path) {
+    if (!*path) {
+        errno = ENOENT;
+        return -1;
+    }
     for (char *p = path + 1; *p; p++) {
         if (*p != '/') continue;
         *p = 0;
@@ -1087,23 +1130,23 @@ static int mkdir_all(char *path) {
     return 0;
 }
 
-static int remove_all(const char *path) {
+/* (From the directory each entry is in, not by path: a directory that someone swaps for a link
+   between the check and the listing isn't followed out of the tree.) */
+static int remove_at(int dir, const char *name) {
     struct stat st;
-    if (lstat(path, &st) < 0) return -1;
-    if (!S_ISDIR(st.st_mode)) return unlink(path);
-    DIR *d = opendir(path);
-    if (!d) return -1;
+    if (fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) < 0) return -1;
+    if (!S_ISDIR(st.st_mode)) return unlinkat(dir, name, 0);
+    int fd = openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    DIR *d = fdopendir(fd);
+    if (!d) {
+        close(fd);
+        return -1;
+    }
     struct dirent *e;
-    size_t plen = strlen(path);
     while ((e = readdir(d))) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        size_t n = plen + strlen(e->d_name) + 2;
-        char *child = malloc(n);
-        if (!child) abort();
-        snprintf(child, n, "%s/%s", path, e->d_name);
-        int r = remove_all(child);
-        free(child);
-        if (r < 0) {
+        if (remove_at(fd, e->d_name) < 0) {
             int er = errno;
             closedir(d);
             errno = er;
@@ -1111,7 +1154,22 @@ static int remove_all(const char *path) {
         }
     }
     closedir(d);
-    return rmdir(path);
+    return unlinkat(dir, name, AT_REMOVEDIR);
+}
+static int remove_all(char *path) {
+#if defined(__wasi__)
+    /* (WASI doesn't open `dir/` without following links.) */
+    for (size_t n = strlen(path); n > 1 && path[n - 1] == '/'; n--) path[n - 1] = 0;
+#endif
+    return remove_at(AT_FDCWD, path);
+}
+/* (WASI's libc takes an empty path for the current directory.) */
+static int make_one_dir(const char *path) {
+    if (!*path) {
+        errno = ENOENT;
+        return -1;
+    }
+    return mkdir(path, 0777);
 }
 
 static void watch_open(Job *j);
@@ -1152,7 +1210,7 @@ static void run(Job *j) {
     }
     case 3:   /* writeText (t), a: append */
     case 4: { /* writeBytes (t holds the bytes) */
-        int fd = open(j->s, O_WRONLY | O_CREAT | (j->a ? O_APPEND : O_TRUNC), 0666);
+        int fd = open(j->s, O_WRONLY | O_CREAT | O_CLOEXEC | (j->a ? O_APPEND : O_TRUNC), 0666);
         if (fd < 0) {
             fail(j);
             return;
@@ -1178,7 +1236,7 @@ static void run(Job *j) {
         return;
     }
     case 6: /* mkdir, a: recursive */
-        if ((j->a ? mkdir_all(j->s) : mkdir(j->s, 0777)) < 0) fail(j);
+        if ((j->a ? mkdir_all(j->s) : make_one_dir(j->s)) < 0) fail(j);
         return;
     case 7: { /* remove, a: recursive */
         struct stat st;
@@ -1206,10 +1264,29 @@ static void run(Job *j) {
             close(in);
             return;
         }
-        int out = open(j->t, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, st.st_mode & 07777);
-        if (out < 0) {
+        /* (Truncated only once it's known not to be `s` itself, by another name or a link.) */
+        int out = open(j->t, O_WRONLY | O_CREAT | O_CLOEXEC, st.st_mode & 07777);
+        struct stat to;
+        if (out < 0 || fstat(out, &to) < 0) {
             fail(j);
             close(in);
+            if (out >= 0) close(out);
+            return;
+        }
+        if (to.st_dev == st.st_dev && to.st_ino == st.st_ino) {
+            close(in);
+            close(out);
+            return;
+        }
+        int bad = S_ISREG(to.st_mode) && ftruncate(out, 0) < 0;
+#if !defined(__wasi__)
+        /* (A file that was there keeps its mode when opened.) */
+        if (!bad && S_ISREG(to.st_mode)) bad = fchmod(out, st.st_mode & 07777) < 0;
+#endif
+        if (bad) {
+            fail(j);
+            close(in);
+            close(out);
             return;
         }
         char buf[65536];
@@ -1300,7 +1377,7 @@ static void run(Job *j) {
     }
     case 10: { /* open: a = flags (1 read, 2 write, 4 append, 8 create, 16 truncate, 32 new) */
         int f = j->a;
-        int mode = (f & 1) && (f & 6) ? O_RDWR : (f & 6) ? O_WRONLY : O_RDONLY;
+        int mode = O_CLOEXEC | ((f & 1) && (f & 6) ? O_RDWR : (f & 6) ? O_WRONLY : O_RDONLY);
         if (f & 4) mode |= O_APPEND;
         if (f & 8) mode |= O_CREAT;
         if (f & 16) mode |= O_TRUNC;
@@ -1513,6 +1590,8 @@ static const char *watch_name_os(Watcher *w) { (void)w; return "polling"; }
 static void wake_open(Watcher *w) {
     int p[2];
     if (pipe(p) < 0) abort();
+    fcntl(p[0], F_SETFD, FD_CLOEXEC);
+    fcntl(p[1], F_SETFD, FD_CLOEXEC);
     w->wake[0] = p[0];
     w->wake[1] = p[1];
 }
@@ -1680,6 +1759,8 @@ static void watch_init_os(Watcher *w) {
         free(f);
         return;
     }
+    fcntl(f->pipe[0], F_SETFD, FD_CLOEXEC);
+    fcntl(f->pipe[1], F_SETFD, FD_CLOEXEC);
     f->nreal = strlen(f->real);
     fcntl(f->pipe[0], F_SETFL, O_NONBLOCK);
     fcntl(f->pipe[1], F_SETFL, O_NONBLOCK);
@@ -1984,6 +2065,10 @@ static void child_wait(Job *j) {
  * stream (stdin, stdout, stderr: 0 inherit, 1 pipe, 2 null) and 64 for a cleared
  * environment. r = pid (or -kind, r2 = errno); text = "<stdin fd> <stdout fd> <stderr fd>"
  * (-1 where not piped). */
+/* Workers share the environment, which the C library doesn't protect: held while it's read
+ * (as long as its strings are in use) or changed. */
+static pthread_mutex_t env_lock = PTHREAD_MUTEX_INITIALIZER;
+
 static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const char *prog,
                         const char *t, size_t tlen) {
     /* What the program printed comes before the child's output (#14). */
@@ -2012,6 +2097,7 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
     for (int64_t i = 0; i < argc; i++) argv[i + 1] = (char *)fields[1 + i];
     /* The environment: ours (unless cleared) with the overrides replacing or adding. */
     size_t nenv = 0;
+    pthread_mutex_lock(&env_lock);
     if (!(modes & 64))
         while (environ[nenv]) nenv++;
     char **envp = calloc(nenv + (size_t)envc + 1, sizeof *envp);
@@ -2084,7 +2170,8 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
                 cand[dlen] = '/';
                 memcpy(cand + dlen + 1, prog, plen + 1);
             }
-            if (access(cand, X_OK) == 0) {
+            struct stat st; /* (a directory can be "executable" too) */
+            if (stat(cand, &st) == 0 && S_ISREG(st.st_mode) && access(cand, X_OK) == 0) {
                 found = cand;
                 break;
             }
@@ -2101,6 +2188,7 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
         err = posix_spawnp(&pid, prog, &fa, &attr, argv, envp);
         if (!err) live_add(pid);
     }
+    pthread_mutex_unlock(&env_lock);
     posix_spawnattr_destroy(&attr);
     posix_spawn_file_actions_destroy(&fa);
     for (int i = 0; i < 3; i++) {
@@ -2154,29 +2242,37 @@ static int64_t process_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c,
     case 114: { /* getenv(s): r = 1 when set, text = its value */
         Job *j = result_job(q);
         char *name = cstr(s, NULL);
+        pthread_mutex_lock(&env_lock);
         const char *v = getenv(name);
-        free(name);
         j->r = v != NULL;
         if (v) text_add(j, v, strlen(v));
+        pthread_mutex_unlock(&env_lock);
+        free(name);
         return j->id;
     }
     case 115: { /* setenv(s, t) */
         char *name = cstr(s, NULL), *value = cstr(t, NULL);
+        pthread_mutex_lock(&env_lock);
         int r = setenv(name, value, 1);
+        pthread_mutex_unlock(&env_lock);
         free(name);
         free(value);
         return r;
     }
     case 116: { /* unsetenv(s) */
         char *name = cstr(s, NULL);
+        pthread_mutex_lock(&env_lock);
         int r = unsetenv(name);
+        pthread_mutex_unlock(&env_lock);
         free(name);
         return r;
     }
     case 117: { /* every variable: "NAME=value\0" each */
         Job *j = result_job(q);
         text_add(j, "", 0);
+        pthread_mutex_lock(&env_lock);
         for (char **e = environ; *e; e++) text_add(j, *e, strlen(*e) + 1);
+        pthread_mutex_unlock(&env_lock);
         return j->id;
     }
     case 118: /* exit(a) */
@@ -2269,6 +2365,7 @@ typedef struct Sock {
     wasi_sockets_udp_own_outgoing_datagram_stream_t dout;
     int shut_rd;
     int eof; /* the peer closed its side */
+    int aborted; /* closed while a write waited (see `sock_park`) */
     /* Writes happen in the order they're made (a TLS record can't be interleaved): the one
      * in progress, and the ones queued behind it. */
     Job *writer;
@@ -2667,6 +2764,39 @@ static void sock_close(Sock *k) {
     if (k->udp) wasi_sockets_udp_udp_socket_drop_own(k->usock);
     else wasi_sockets_tcp_tcp_socket_drop_own(k->tcp);
     free(k);
+}
+
+/* Aborted sockets whose write the host is still doing. Dropping the output stream then waits for
+ * it, and with it the whole program, for as long as the peer doesn't read. So they're kept until
+ * it's over (the peer reads, or closes its side), or the program ends. */
+typedef struct {
+    Sock *k;
+    wasi_io_poll_own_pollable_t written;
+} Parked;
+static Parked *parked;
+static size_t nparked, capparked;
+
+static void sock_park(Sock *k) {
+    if (nparked == capparked) {
+        capparked = capparked ? capparked * 2 : 8;
+        parked = realloc(parked, capparked * sizeof *parked);
+        if (!parked) abort();
+    }
+    parked[nparked++] = (Parked){
+        k, wasi_io_streams_method_output_stream_subscribe(wasi_io_streams_borrow_output_stream(k->out))};
+}
+
+/* Closes the parked sockets whose write is over. */
+static void sock_unpark(void) {
+    for (size_t i = 0; i < nparked;) {
+        if (!wasi_io_poll_method_pollable_ready(wasi_io_poll_borrow_pollable(parked[i].written))) {
+            i++;
+            continue;
+        }
+        wasi_io_poll_pollable_drop_own(parked[i].written);
+        sock_close(parked[i].k);
+        parked[i] = parked[--nparked];
+    }
 }
 
 static int net_step(Job *j);
@@ -3111,6 +3241,7 @@ static int net_step(Job *j) {
 
 /* Starts socket job `j`. */
 static void net_submit(Job *j) {
+    sock_unpark();
     j->wasi_pollable = -1;
     if (net_step(j)) {
         state_free(j);
@@ -3201,13 +3332,41 @@ void pikoc_wasi_poll(int64_t ms) {
     free(todo);
 }
 
-/* Shutdown (op 120) and close (121) of socket `a`. */
+/* Fails the writes to socket `id`: the one waiting for the peer, and those queued behind it. */
+static void net_fail_writes(int64_t id, Sock *k) {
+    for (size_t i = 0; i < nwaiting;) {
+        Job *j = waiting[i];
+        if (j->a != id || j->op != 21) {
+            i++;
+            continue;
+        }
+        waiting[i] = waiting[--nwaiting];
+        wasi_io_poll_pollable_drop_own((wasi_io_poll_own_pollable_t){j->wasi_pollable});
+        j->wasi_pollable = -1;
+        errno = EPIPE;
+        fail(j);
+        state_free(j);
+        finish(j);
+    }
+    for (size_t i = 0; i < k->nqueued; i++) {
+        errno = EPIPE;
+        fail(k->queued[i]);
+        state_free(k->queued[i]);
+        finish(k->queued[i]);
+    }
+    k->nqueued = 0;
+    k->writer = NULL;
+}
+
+/* Shutdown (op 120; b = 3: both at once, also while a write waits) and close (121) of socket
+ * `a`. */
 static int64_t net_control(int64_t op, int64_t a, int64_t b) {
     Sock *k = sock_of(a);
     if (!k) return -1;
     if (op == 120) {
-        if (b != 0) pikoc_tls_close_notify((int)a);
-        if (!k->udp) {
+        if (b == 3) net_fail_writes(a, k);
+        else if (b != 0 && !k->aborted) pikoc_tls_close_notify((int)a);
+        if (!k->udp && !k->aborted) {
             wasi_sockets_network_error_code_t e;
             wasi_sockets_tcp_method_tcp_socket_shutdown(
                 wasi_sockets_tcp_borrow_tcp_socket(k->tcp),
@@ -3216,6 +3375,7 @@ static int64_t net_control(int64_t op, int64_t a, int64_t b) {
                          : WASI_SOCKETS_TCP_SHUTDOWN_TYPE_BOTH,
                 &e);
         }
+        if (b == 3) k->aborted = 1;
         if (b != 1) {
             k->shut_rd = 1;
             net_release(a, 0);
@@ -3231,8 +3391,10 @@ static int64_t net_control(int64_t op, int64_t a, int64_t b) {
         finish(k->queued[i]);
     }
     free(k->queued);
-    sock_close(k);
     socks[a - SOCK_BASE] = NULL;
+    if (k->aborted && k->streams) sock_park(k);
+    else sock_close(k);
+    sock_unpark();
     return 0;
 }
 
@@ -3443,8 +3605,9 @@ static int64_t os_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c, cons
         return net_control(op, a, b);
 #endif
 #if PIKOC_IO_POSIX
-    case 120: /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first) */
-        if (b != 0) pikoc_tls_close_notify((int)a);
+    case 120: /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first), 3
+               * both at once (while a write waits, a close_notify would too) */
+        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
         return shutdown((int)a, b == 0 ? SHUT_RD : b == 1 ? SHUT_WR : SHUT_RDWR) < 0 ? -1 : 0;
     case 121: /* close socket a (and its TLS session) */
         unix_forget(a);
@@ -4094,6 +4257,27 @@ static void quote_arg(Str *s, const char *arg) {
     str_add(s, "\"", 1);
 }
 
+/* Whether `prog` is a batch file, which Windows runs with `cmd.exe` (trailing dots and spaces
+ * aren't part of a file's name). */
+static int is_batch(const char *prog) {
+    size_t n = strlen(prog);
+    while (n > 0 && (prog[n - 1] == '.' || prog[n - 1] == ' ')) n--;
+    return n >= 4 && (_strnicmp(prog + n - 4, ".bat", 4) == 0 || _strnicmp(prog + n - 4, ".cmd", 4) == 0);
+}
+
+/* `arg` for a batch file: `cmd.exe` reads the command line too, and takes `&`, `|`, `<`, … outside
+ * of quotes as its own. 0 for one that no quotes protect (a quote, a variable, a line end). */
+static int quote_batch_arg(Str *s, const char *arg) {
+    if (strpbrk(arg, "\"%\r\n")) return 0;
+    size_t slashes = 0;
+    for (size_t n = strlen(arg); slashes < n && arg[n - 1 - slashes] == '\\';) slashes++;
+    str_add(s, "\"", 1);
+    str_add(s, arg, strlen(arg));
+    for (size_t i = 0; i < slashes; i++) str_add(s, "\\", 1);
+    str_add(s, "\"", 1);
+    return 1;
+}
+
 /* Whether environment entry `e` ("NAME=value") is for `name` (`nlen` bytes, up to '='),
  * ignoring case as Windows does. */
 static int same_var(const wchar_t *e, const wchar_t *name, size_t nlen) {
@@ -4156,11 +4340,21 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
     while (k < nf) fields[k++] = "";
     Str cl = {0};
     quote_arg(&cl, prog);
+    int batch = is_batch(prog);
     for (int64_t i = 0; i < argc; i++) {
         str_add(&cl, " ", 1);
         const char *a = fields[1 + i];
-        if (modes & 128) str_add(&cl, a, strlen(a));
-        else quote_arg(&cl, a);
+        if (modes & 128) {
+            str_add(&cl, a, strlen(a));
+        } else if (!batch) {
+            quote_arg(&cl, a);
+        } else if (!quote_batch_arg(&cl, a)) {
+            free(cl.p);
+            free(fields);
+            errno = EINVAL;
+            fail(j);
+            return;
+        }
     }
     wchar_t *cmdline = wide(cl.p);
     free(cl.p);
@@ -4845,9 +5039,9 @@ static int64_t os_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c, cons
     }
     case 135: /* readlink(s): no links yet ("") */
         return result_job(q)->id;
-    case 120: { /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first).
-                 * A blocked read doesn't notice a shutdown on Windows: it's cancelled too. */
-        if (b != 0) pikoc_tls_close_notify((int)a);
+    case 120: { /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first), 3
+                 * both at once (while a write waits, a close_notify would too). A blocked read doesn't notice a shutdown on Windows: it's cancelled too. */
+        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
         int r = shutdown((SOCKET)a, b == 0 ? SD_RECEIVE : b == 1 ? SD_SEND : SD_BOTH);
         if (b != 1) CancelIoEx((HANDLE)(intptr_t)a, NULL);
         return r == 0 ? 0 : -1;
@@ -5517,7 +5711,8 @@ int64_t pikoc_io(int64_t op, int64_t a, int64_t b, int64_t c, const PikocStr *s,
         return j->id;
     }
     case 138: /* the event loop is about to wait a ms: 1 = the host waits instead (the browser:
-               * the program returns to JavaScript, which resumes the loop when it's due) */
+               * the program returns to JavaScript, which resumes the loop when it's due; below -1,
+               * the program has finished but is woken after -2 - a ms) */
 #if defined(PIKOC_BROWSER)
         pikoc_browser_wait = a;
         return 1;
@@ -5623,10 +5818,7 @@ int64_t pikoc_io(int64_t op, int64_t a, int64_t b, int64_t c, const PikocStr *s,
         Job *j = *p;
         if (!j) return 0;
         *p = j->next;
-        free(j->s);
-        free(j->t);
-        free(j->text);
-        free(j);
+        job_free(j);
         return 0;
     }
     default: return os_op(q, op, a, b, c, s, t);
@@ -5650,5 +5842,52 @@ static int64_t js_text_job(Queue *q, int32_t h) {
 PikocStr *pikoc_io_text(int64_t id) {
     Job *j = taken(id);
     if (!j || !j->text) return pikoc_str_new("", 0);
+    if (!valid_utf8((const unsigned char *)j->text, j->text_len)) {
+        /* What the OS gives (arguments, variables, file names) can be any bytes, but a string
+         * is always UTF-8: walking one that isn't reads past its end. */
+        Queue *q = queue();
+        int64_t clean = decode_utf8(q, (const unsigned char *)j->text, j->text_len, 0);
+        Job *k = taken(clean);
+        PikocStr *r = pikoc_str_new(k->text, (int64_t)k->text_len);
+        pikoc_io(104, clean, 0, 0, NULL, NULL);
+        return r;
+    }
     return pikoc_str_new(j->text, (int64_t)j->text_len);
+}
+
+/* ---------------------------------------------------------------- the end of a thread */
+
+/* A queue whose thread ended and whose jobs are all done. */
+static void queue_free(Queue *q) {
+#if !defined(__wasi__)
+    cancel_forget(q);
+#endif
+    for (Job *j = q->taken; j;) {
+        Job *next = j->next;
+        job_free(j);
+        j = next;
+    }
+    pikoc_loop_waker_release(q->waker);
+    pthread_mutex_destroy(&q->lock);
+    free(q);
+}
+
+/* A worker's thread ends: the results waiting for it go, and its queue with them, or with the
+ * last job still running. */
+static void io_thread_end(void) {
+    Queue *q = my_queue;
+    if (!q) return;
+    my_queue = NULL;
+    pthread_mutex_lock(&q->lock);
+    for (Job *j = q->head; j;) {
+        Job *next = j->next;
+        job_free(j);
+        q->pending--;
+        j = next;
+    }
+    q->head = q->tail = NULL;
+    q->orphan = 1;
+    int done = q->pending == 0;
+    pthread_mutex_unlock(&q->lock);
+    if (done) queue_free(q);
 }

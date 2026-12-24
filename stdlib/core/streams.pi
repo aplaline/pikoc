@@ -1332,9 +1332,10 @@ class ReadableStream<T> implements AsyncIterable<T, Error> {
     const w = dest.getWriter()
     const signal = options.signal
     let piping = true
+    let listener = 0
     if (signal != null && options.preventCancel != true) {
       // (Cancelling the source ends a read that's waiting for a chunk.)
-      signal.__onAbort(() => {
+      listener = signal.__onAbort(() => {
         if (piping && this.state == 0) this.cancel(signal.reason)
       })
     }
@@ -1361,11 +1362,13 @@ class ReadableStream<T> implements AsyncIterable<T, Error> {
         this.cancel(e)
       }
       piping = false
+      if (signal != null) signal.__offAbort(listener)
       this.__locked = false
       w.releaseLock()
       throw e
     }
     piping = false
+    if (signal != null) signal.__offAbort(listener)
     this.__locked = false
     w.releaseLock()
   }

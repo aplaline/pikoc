@@ -1,0 +1,21 @@
+// `as`, `is` and patterns with a literal type look at the value.
+// expect: 2 b null 1
+// expect: false true false
+// expect: other w
+type N = 1 | 2
+type W = "a" | "b"
+function text(s: string): string { return s }
+const k = 2i32
+const none: string? = null
+println(`${k as N} ${text("b") as W} ${(none as W?) ?? "null"} ${1.0 as N}`)
+const u: unknown = text("zz")
+const v: unknown = text("a")
+const n: unknown = 3
+println(`${u is W} ${v is W} ${n is N}`)
+function kind(x: unknown): string {
+  return match (x) {
+    _w: W => "w"
+    _ => "other"
+  }
+}
+println(`${kind(u)} ${kind(v)}`)

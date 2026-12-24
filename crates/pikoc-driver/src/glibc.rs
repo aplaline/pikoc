@@ -264,10 +264,11 @@ pub(crate) fn stubs(t: Target, clang: &crate::link::Clang) -> Result<Vec<PathBuf
         for s in &stubs {
             s.asm.hash(&mut h);
         }
-        std::env::temp_dir()
-            .join("pikoc-cache")
-            .join("glibc")
-            .join(format!("{}-{:016x}", t.multiarch(), h.finish()))
+        pikoc_runtime::cache_dir().join("glibc").join(format!(
+            "{}-{:016x}",
+            t.multiarch(),
+            h.finish()
+        ))
     };
     let files: Vec<PathBuf> = stubs.iter().map(|s| dir.join(&s.file)).collect();
     if dir.is_dir() {

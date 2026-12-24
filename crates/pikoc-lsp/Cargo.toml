@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 pikoc-diag.workspace = true
 pikoc-driver.workspace = true
+pikoc-runtime.workspace = true
 pikoc-lint.workspace = true
 pikoc-sema.workspace = true
 pikoc-syntax.workspace = true

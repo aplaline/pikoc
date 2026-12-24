@@ -1,0 +1,14 @@
+// `AbortSignal.timeout` doesn't keep the program running (as in Node): this one ends long before the hour. It still
+// aborts what is waiting.
+// expect: aborted: The operation timed out
+// expect: done
+import { delay } from "std/timers"
+
+const hour = AbortSignal.timeout(3600000)
+hour.addEventListener("abort", () => println("never"))
+try {
+  await delay(5000, AbortSignal.timeout(20))
+} catch (e: AbortError) {
+  println(`aborted: ${e.cause?.message ?? e.message}`)
+}
+println("done")

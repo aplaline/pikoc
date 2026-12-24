@@ -1,0 +1,127 @@
+// What's sent or thrown to an iterator stays with it, and leaving an adapter early runs the
+// `finally` of the generator it walks.
+// expect: a=null b=null
+// expect: caught boom, then null
+// expect: 1 2 end
+// expect: caught escaped, then null
+// expect: caught inside, then 9 null
+// expect: map 1 fin
+// expect: take 1 fin
+// expect: filter 2 fin
+// expect: skip 2 fin
+// expect: enumerate 1 fin
+// expect: zip 1 fin fin
+// expect: zip end 1 fin
+// expect: chain 2 fin
+// expect: never started end
+// expect: 1 2 3
+function* g(): Iterator<int> {
+  const a = yield 1
+  const b = yield 2
+  log.push(`a=${if (a is null) "null" else "sent"} b=${if (b is null) "null" else "sent"}`)
+}
+function* h(): Iterator<int> {
+  try {
+    yield 1
+    yield 2
+  } finally {
+    log.push("fin")
+  }
+}
+const log: string[] = []
+function flush(): void {
+  println(log.join(" "))
+  log.splice(0, log.length)
+}
+const first = g()
+first.next(99)
+const plain = [1].iterator()
+plain.next()
+plain.next(42)
+plain.next(42)
+first.next()
+first.next()
+flush()
+
+const p = [1, 2, 3].iterator()
+p.next()
+try {
+  p.throw(new Error("boom"))
+} catch (e) {
+  println(`caught ${e.message}, then ${p.next()}`)
+}
+for (const v of g().take(2)) log.push(`${v}`)
+log.push("end")
+flush()
+
+const thrown = g()
+thrown.next()
+try {
+  thrown.throw(new Error("escaped"))
+} catch (e) {
+  println(`caught ${e.message}, then ${thrown.next()}`)
+}
+function* catching(): Iterator<int> {
+  try {
+    yield 1
+  } catch (e) {
+    log.push(`caught ${e.message}, then`)
+    yield 9
+  }
+}
+const c = catching()
+c.next()
+log.push(`${c.throw(new Error("inside"))}`)
+log.push(`${c.next()}`)
+flush()
+
+log.push("map")
+for (const v of h().map((x) => x)) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("take")
+for (const v of h().take(1)) log.push(`${v}`)
+flush()
+log.push("filter")
+for (const v of h().filter((x) => x > 1)) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("skip")
+for (const v of h().skip(1)) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("enumerate")
+for (const [_, v] of h().enumerate()) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("zip")
+for (const [v, _] of h().zip(h())) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("zip end")
+for (const [v, _] of h().zip([1].iterator())) log.push(`${v}`)
+flush()
+log.push("chain")
+for (const v of h().map((x) => x * 2).filter((x) => x > 0).take(5)) {
+  log.push(`${v}`)
+  break
+}
+flush()
+log.push("never started")
+h().map((x) => x).return()
+log.push("end")
+flush()
+// (An array's iterator goes on after `take`.)
+const xs = [1, 2, 3].iterator()
+const two = xs.take(2).toArray()
+println(`${two.join(" ")} ${xs.next()}`)

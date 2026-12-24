@@ -1,0 +1,14 @@
+// A spread followed by every field, and a small struct with more entries than fields.
+// expect: 7
+// expect: P { x: 3 } P { x: 1 }
+// expect: 1 b
+struct P { x: int }
+const p = P { x: 1 }
+const q = P { ...p, x: 7 }
+println(q.x)
+const r: P = { ...p, ...q, x: 3 }
+println(`${r:?} ${{ const s: P = { x: 9, ...p }; s }:?}`)
+struct Q { a: int; b: string }
+const o = Q { a: 1, b: "a" }
+const u = Q { ...o, ...o, b: "b" }
+println(`${u.a} ${u.b}`)

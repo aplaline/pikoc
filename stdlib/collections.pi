@@ -47,6 +47,9 @@ export class Deque<T> implements Iterable<T> {
   /// println(d.length)   // 3
   /// ```
   public get length(): int { return this.front.length + this.back.length }
+
+  /// The debug form: the items in order, however they're split.
+  public __debug(): string { return `Deque ${this.toArray():?}` }
   /// Whether there are no elements.
   ///
   /// @example
@@ -279,6 +282,8 @@ export class Deque<T> implements Iterable<T> {
   /// // y
   /// ```
   public iterator(): Iterator<T> { this.toArray().iterator() }
+
+  __sameAs(o: Deque<T>): bool { __same(this.toArray(), o.toArray()) }
 }
 
 /// A priority queue: `pop` gives the smallest element by `compare` (negative when `a` comes
@@ -472,6 +477,8 @@ export class PriorityQueue<T> implements Iterable<T> {
   /// // 1
   /// ```
   public iterator(): Iterator<T> { this.toSortedArray().iterator() }
+
+  __sameAs(o: PriorityQueue<T>): bool { __same(this.toSortedArray(), o.toSortedArray()) }
 }
 
 /// Inserts `x` at `i`, moving later elements up.
@@ -940,6 +947,8 @@ export class SortedMap<K extends Comparable<K>, V> implements Iterable<[K, V]> {
   /// // 2 two
   /// ```
   public iterator(): Iterator<[K, V]> { this.entries().iterator() }
+
+  __sameAs(o: SortedMap<K, V>): bool { __same(this.entries(), o.entries()) }
 }
 
 /// A set whose values stay sorted (by `compareTo`): adds, deletes and lookups in O(log n), and
@@ -1124,6 +1133,8 @@ export class SortedSet<T extends Comparable<T>> implements Iterable<T> {
   /// // 2
   /// ```
   public iterator(): Iterator<T> { this.map.keys().iterator() }
+
+  __sameAs(o: SortedSet<T>): bool { __same(this.map.entries(), o.map.entries()) }
 }
 
 /// A map from each key to a list of values, in the order they were added (#59).
@@ -1295,6 +1306,8 @@ export class MultiMap<K extends Hashable<K>, V> implements Iterable<[K, V]> {
   /// // a=2
   /// ```
   public iterator(): Iterator<[K, V]> { this.entries().iterator() }
+
+  __sameAs(o: MultiMap<K, V>): bool { __same(this.map, o.map) }
 }
 
 /// A node of `LinkedList` (and `LruCache`'s order).
@@ -1529,6 +1542,8 @@ export class LinkedList<T> implements Iterable<T> {
   /// // b
   /// ```
   public iterator(): Iterator<T> { this.toArray().iterator() }
+
+  __sameAs(o: LinkedList<T>): bool { __same(this.toArray(), o.toArray()) }
 }
 
 /// A map that holds at most `capacity` entries, dropping the least recently used one (by `get`
@@ -2036,4 +2051,6 @@ export class BitSet implements Iterable<int> {
   /// println(bits.toString())   // {1, 5, 64}
   /// ```
   public toString(): string { return "{" + this.toArray().join(", ") + "}" }
+
+  __sameAs(o: BitSet): bool { __same(this.toArray(), o.toArray()) }
 }

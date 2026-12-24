@@ -1,0 +1,18 @@
+// error: E0308
+// error: E0308
+// error: E0308
+// error: E0308
+// A `Map<string, Dog>` isn't a `Map<string, Animal>`: a cat put in through one came out as a `Dog`
+// through the other, with a cat's fields read as a dog's.
+class Animal {}
+class Dog extends Animal { public name: string = "Rex" }
+class Cat extends Animal {}
+const dogs = new Map<string, Dog>()
+const animals: Map<string, Animal> = dogs
+class Cell<T> { public v: T? = null }
+function put(c: Cell<Animal>): void { c.v = new Cat() }
+put(new Cell<Dog>())
+// (Nor are unrelated classes each other.)
+const cats: Map<string, Cat> = dogs
+const failing: Promise<int, Error> = Promise.reject<int>(new Error("no"))
+const calm: Promise<int> = failing

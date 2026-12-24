@@ -538,14 +538,14 @@ int pikoc_tls_step(int fd, char *err, size_t errcap) {
 
 int pikoc_tls_start(int fd, int mode, const char *host, const char *pem1, size_t n1,
                   const char *pem2, size_t n2, char *err, size_t errcap) {
-    if (pikoc_tls_begin(fd, mode, host, pem1, n1, pem2, n2, err, errcap) < 0) return -1;
+    /* (Registered before the session is: a close in between would free the session in use.) */
     Handshake h = {fd, 0, NULL};
     pthread_mutex_lock(&table_lock);
     h.next = handshakes;
     handshakes = &h;
     pthread_mutex_unlock(&table_lock);
-    int r;
-    for (;;) {
+    int r = pikoc_tls_begin(fd, mode, host, pem1, n1, pem2, n2, err, errcap);
+    while (r >= 0) {
         r = pikoc_tls_step(fd, err, errcap);
         if (r <= 0) break;
         wait_for(fd, r == 1 ? MBEDTLS_ERR_SSL_WANT_READ : MBEDTLS_ERR_SSL_WANT_WRITE);

@@ -370,6 +370,12 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
     let mut line_start = true;
     let mut prev_line_last: Option<usize> = None; // last token of the previous code line
     let mut pos = 0;
+    if src.starts_with("#!") {
+        // The interpreter line stays the first.
+        pos = src.find('\n').unwrap_or(src.len());
+        out.push_str(src[..pos].trim_end());
+        line_start = false;
+    }
     for i in 0..=toks.len() {
         let next_start = toks.get(i).map_or(src.len(), |t| t.1);
         let mut gap = &src[pos..next_start];
@@ -435,7 +441,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         let closer = tok.is_some_and(|t| closes(&t.0));
         // Comments first.
         for (nl, c) in &pieces {
-            if prev.is_none() && out.is_empty() {
+            if out.is_empty() {
                 // At the start of the file.
             } else if *nl == 0 && !line_start {
                 // A comment after code on the same line: its spacing is kept.
@@ -490,7 +496,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             continue;
         }
         // Line breaks before the token.
-        if prev.is_some() && newlines > 0 && !line_start {
+        if newlines > 0 && !line_start {
             out.push('\n');
             line_start = true;
         }
@@ -985,6 +991,18 @@ mod tests {
     fn semicolon_before_a_regex_stays() {
         let src = "n = 2;\n/b/.test(s)\n";
         assert_eq!(f(src), src);
+    }
+
+    #[test]
+    fn interpreter_line() {
+        for src in [
+            "#!/usr/bin/env pikoc\n// comment\nf()\n",
+            "#!/usr/bin/env pikoc\n\n// comment\n\nf()\n",
+            "#!/usr/bin/env pikoc\nf()\n",
+            "#!/usr/bin/env pikoc\n",
+        ] {
+            assert_eq!(f(src), src);
+        }
     }
 
     #[test]

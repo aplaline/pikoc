@@ -905,6 +905,7 @@ class __HttpReader {
         i = b.indexOf(13, i + 1)
       }
       const seen = this.buf.length - this.pos
+      if (seen > 8192) throw new TypeError("a line of a chunked body is too long")
       if (!(await this.more())) {
         throw new TypeError("the connection closed in the middle of a chunked body")
       }
@@ -923,28 +924,28 @@ class __HttpReader {
 
   /// The next `n` bytes.
   public async exact(n: int): Promise<Uint8Array> throws Error {
-    while (this.buf.length - this.pos < n) {
-      if (!(await this.more())) {
-        throw new TypeError("the connection closed before the end of the body")
+    let have = this.buf.length - this.pos
+    if (have < n) {
+      // (The pieces are joined once, at the end: joining each to the ones before copies a big
+      // body over and over. And nothing is reserved for an `n` the peer only claims.)
+      const parts: Uint8Array[] = [this.buf.slice(this.pos)]
+      while (have < n) {
+        const c = if (this.eof) null else await this.conn.read()
+        if (c == null) {
+          this.eof = true
+          throw new TypeError("the connection closed before the end of the body")
+        }
+        parts.push(c)
+        have += c.length
       }
+      this.buf = __concatBytes(parts)
+      this.pos = 0
     }
     const out = this.buf.slice(this.pos, this.pos + n)
     this.pos += n
     return out
   }
 
-  /// Everything until the connection ends (at most `max` bytes).
-  public async rest(max: int? = null): Promise<Uint8Array> throws Error {
-    while (await this.more()) {
-      if (max != null && this.buf.length - this.pos > max) __tooLarge(max)
-    }
-    const out = this.buf.slice(this.pos)
-    this.pos = this.buf.length
-    return out
-  }
-
-  /// A body as `headers` describe it (`untilEnd`: without a length, it lasts until the
-  /// connection ends, as a response's does; a request's is empty), of at most `max` bytes.
   /// The body framed by `headers` as a stream that reads the connection as it's read (#66):
   /// chunk by chunk, up to the `content-length`, or (with `untilEnd`) up to the connection's end.
   /// `onEnd` learns when it's over and whether the connection can be reused.
@@ -981,11 +982,17 @@ class __HttpReader {
     c: ReadableStreamDefaultController<Uint8Array>
   ): Promise<void> throws Error {
     try {
-      if (st.chunked) {
+      if (st.chunked && st.remaining <= 0) {
         const size = __chunkSize(await this.line())
         if (size == 0) {
           // Trailer fields, then the blank line.
-          while ((await this.line()).length > 0) {}
+          let trailer = 0
+          loop {
+            const field = await this.line()
+            if (field.length == 0) break
+            trailer += field.length
+            if (trailer > 65536) throw new TypeError("the trailer of a chunked body is too large")
+          }
           c.close()
           st.finish(true)
           return
@@ -993,6 +1000,12 @@ class __HttpReader {
         st.total += size
         const max = st.max
         if (max != null && st.total > max) __tooLarge(max)
+        if (size > 65536) {
+          // (A big chunk goes on as it arrives, below: the peer chooses its size.)
+          st.remaining = size
+          await this.pullPiece(st, c)
+          return
+        }
         const piece = await this.exact(size)
         await this.chunkEnd()
         // (Cancelled while reading: the stream is gone.)
@@ -1020,12 +1033,14 @@ class __HttpReader {
       if (st.remaining > 0 && n > st.remaining) n = st.remaining
       const piece = this.buf.slice(this.pos, this.pos + n)
       this.pos += n
-      st.total += n
+      if (!st.chunked) st.total += n
       const max = st.max
       if (max != null && st.total > max) __tooLarge(max)
       if (st.remaining > 0) st.remaining -= n
+      if (st.chunked && st.remaining == 0) await this.chunkEnd()
+      if (st.finished) return
       c.enqueue(piece)
-      if (st.remaining == 0) {
+      if (st.remaining == 0 && !st.chunked) {
         c.close()
         st.finish(true)
       }
@@ -1034,44 +1049,13 @@ class __HttpReader {
       throw e
     }
   }
-
-  public async body(
-    headers: Headers,
-    untilEnd: bool,
-    max: int? = null
-  ): Promise<Uint8Array> throws Error {
-    if (__isChunked(headers, !untilEnd)) {
-      const parts: Uint8Array[] = []
-      let total = 0
-      while (true) {
-        const size = __chunkSize(await this.line())
-        if (size == 0) {
-          // Trailer fields, then the blank line.
-          while ((await this.line()).length > 0) {}
-          break
-        }
-        total += size
-        if (max != null && total > max) __tooLarge(max)
-        parts.push(await this.exact(size))
-        await this.chunkEnd()
-      }
-      return __concatBytes(parts)
-    }
-    const cl = headers.get("content-length")
-    if (cl != null) {
-      const n = __contentLength(cl)
-      if (max != null && n > max) __tooLarge(max)
-      return await this.exact(n)
-    }
-    if (untilEnd) await this.rest(max) else new Uint8Array(0)
-  }
 }
 
 /// A body over `RequestInit.maxBodyBytes`.
 /// Where a streamed body is (#66): its framing and what's left of it.
 class __BodyState {
   public chunked: bool = false
-  /// Bytes left of a `content-length` body (-1: not one).
+  /// Bytes left of a `content-length` body or of a chunk (-1: neither).
   public remaining: int = -1
   public max: int? = null
   public total: int = 0

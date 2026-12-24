@@ -202,18 +202,16 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
         let bodyDone = true
         let bodyClean = true
         let stream: ReadableStream<Uint8Array>? = null
-        if (framed && method != "GET" && method != "HEAD") {
+        if (framed) {
           bodyDone = false
           stream = r.bodyStream(h.headers, false, null, (clean: bool) => {
             bodyDone = true
             bodyClean = clean
           })
-        } else if (framed) {
-          // (A body a GET or HEAD can't have: read past it.)
-          await r.body(h.headers, false);
         }
         const url = __requestUrl(h.second, authority)
-        const given = stream
+        // (A body a GET or HEAD can't have isn't shown to the handler, only read past below.)
+        const given = if (method != "GET" && method != "HEAD") stream else null
         const req = if (given != null) {
           new Request(url, { method, headers: h.headers, body: given })
         } else {

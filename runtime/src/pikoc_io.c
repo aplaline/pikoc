@@ -3485,8 +3485,9 @@ static int64_t os_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c, cons
         return net_control(op, a, b);
 #endif
 #if PIKOC_IO_POSIX
-    case 120: /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first) */
-        if (b != 0) pikoc_tls_close_notify((int)a);
+    case 120: /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first), 3
+               * both at once (while a write waits, a close_notify would too) */
+        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
         return shutdown((int)a, b == 0 ? SHUT_RD : b == 1 ? SHUT_WR : SHUT_RDWR) < 0 ? -1 : 0;
     case 121: /* close socket a (and its TLS session) */
         unix_forget(a);
@@ -4887,9 +4888,9 @@ static int64_t os_op(Queue *q, int64_t op, int64_t a, int64_t b, int64_t c, cons
     }
     case 135: /* readlink(s): no links yet ("") */
         return result_job(q)->id;
-    case 120: { /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first).
-                 * A blocked read doesn't notice a shutdown on Windows: it's cancelled too. */
-        if (b != 0) pikoc_tls_close_notify((int)a);
+    case 120: { /* shutdown socket a: b = 0 reading, 1 writing, 2 both (TLS: close_notify first), 3
+                 * both at once (while a write waits, a close_notify would too). A blocked read doesn't notice a shutdown on Windows: it's cancelled too. */
+        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
         int r = shutdown((SOCKET)a, b == 0 ? SD_RECEIVE : b == 1 ? SD_SEND : SD_BOTH);
         if (b != 1) CancelIoEx((HANDLE)(intptr_t)a, NULL);
         return r == 0 ? 0 : -1;

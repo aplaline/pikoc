@@ -1196,7 +1196,7 @@
               "code": "import { bind } from \"std/net\"\n\n// mDNS listens on port 5353, which the system's responder may already have.\nconst options: BindOptions = { reuseAddress: true }\nconst socket = await bind(0, \"0.0.0.0\", options)\nsocket.close()"
             }
           ],
-          "source": "core/net.pi:1283",
+          "source": "core/net.pi:1300",
           "members": [
             {
               "name": "reuseAddress",
@@ -1204,7 +1204,7 @@
               "signature": "reuseAddress?: bool",
               "doc": "<p>Lets other sockets bind the same address and port (<code>SO_REUSEADDR</code>, and <code>SO_REUSEPORT</code>\nwhere there is one), so several programs can receive one multicast group's datagrams.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1286",
+              "source": "core/net.pi:1303",
               "members": []
             }
           ]
@@ -1220,7 +1220,7 @@
               "code": "const b = new Blob([\"hello, \", Uint8Array.from([119, 111, 114, 108, 100])], type: \"text/plain\")\nprintln(b.size)           // 12\nprintln(b.type)           // text/plain\nprintln(await b.text())   // hello, world"
             }
           ],
-          "source": "core/fetch.pi:1805",
+          "source": "core/fetch.pi:1842",
           "members": [
             {
               "name": "type",
@@ -1228,7 +1228,7 @@
               "signature": "public readonly type: string",
               "doc": "<p>The media type it was given (<code>\"\"</code> for none), lower-cased.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1808",
+              "source": "core/fetch.pi:1845",
               "members": []
             },
             {
@@ -1242,7 +1242,7 @@
                   "code": "const b = new Blob([\"ab\", new Blob([\"c\"])])\nprintln(b.size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1817",
+              "source": "core/fetch.pi:1854",
               "members": []
             },
             {
@@ -1256,7 +1256,7 @@
                   "code": "println(new Blob([\"héllo\"]).size)   // 6"
                 }
               ],
-              "source": "core/fetch.pi:1829",
+              "source": "core/fetch.pi:1866",
               "members": []
             },
             {
@@ -1270,7 +1270,7 @@
                   "code": "println(await new Blob([\"hi\"]).text())   // hi"
                 }
               ],
-              "source": "core/fetch.pi:1839",
+              "source": "core/fetch.pi:1876",
               "members": []
             },
             {
@@ -1284,7 +1284,7 @@
                   "code": "const bytes = await new Blob([\"ab\"]).bytes()\nprintln(bytes.get(0))   // 97"
                 }
               ],
-              "source": "core/fetch.pi:1850",
+              "source": "core/fetch.pi:1887",
               "members": []
             },
             {
@@ -1298,7 +1298,7 @@
                   "code": "const buf = await new Blob([\"abc\"]).arrayBuffer()\nprintln(buf.byteLength)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1861",
+              "source": "core/fetch.pi:1898",
               "members": []
             },
             {
@@ -1312,7 +1312,7 @@
                   "code": "const b = new Blob([\"hello\"])\nprintln(await b.slice(1, 3).text())   // el\nprintln(await b.slice(-2).text())     // lo"
                 }
               ],
-              "source": "core/fetch.pi:1874",
+              "source": "core/fetch.pi:1911",
               "members": []
             },
             {
@@ -1326,7 +1326,7 @@
                   "code": "for await (const chunk of new Blob([\"abc\"]).stream()) {\n  println(chunk.length)   // 3\n}"
                 }
               ],
-              "source": "core/fetch.pi:1888",
+              "source": "core/fetch.pi:1925",
               "members": []
             }
           ]
@@ -1337,7 +1337,7 @@
           "signature": "type BlobPart = string | BufferSource | Blob",
           "doc": "<p>What a <code>Blob</code> is made of, as in browsers: text (UTF-8), binary data, or another blob.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1769",
+          "source": "core/fetch.pi:1806",
           "members": []
         },
         {
@@ -1369,7 +1369,7 @@
           "signature": "type BufferSource = ArrayBuffer | Uint8Array | Int32Array | Uint32Array | Float32Array | Float64Array | DataView",
           "doc": "<p>Binary data as Web APIs take it: an <code>ArrayBuffer</code>, or a view of one (a typed array or a\n<code>DataView</code>).</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1765",
+          "source": "core/fetch.pi:1802",
           "members": []
         },
         {
@@ -2404,7 +2404,7 @@
               "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nawait a.sendText(\"hi\", b.addr.port)\nconst d: Datagram? = await b.receive()\nif (d != null) {\n  println(new TextDecoder().decode(d.data))   // hi\n  println(d.addr.port == a.addr.port)         // true\n}\na.close()\nb.close()"
             }
           ],
-          "source": "core/net.pi:996",
+          "source": "core/net.pi:1013",
           "members": [
             {
               "name": "data",
@@ -2412,7 +2412,7 @@
               "signature": "data: Uint8Array",
               "doc": "<p>The datagram's bytes (cut to the size <code>receive</code> asked for).</p>\n",
               "examples": [],
-              "source": "core/net.pi:998",
+              "source": "core/net.pi:1015",
               "members": []
             },
             {
@@ -2421,7 +2421,7 @@
               "signature": "addr: Addr",
               "doc": "<p>The address it came from.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1000",
+              "source": "core/net.pi:1017",
               "members": []
             }
           ]
@@ -3824,7 +3824,7 @@
               "code": "const f = new File([\"hello\"], \"hello.txt\", { type: \"text/plain\" })\nprintln(`${f.name} ${f.size} ${f.type}`)   // hello.txt 5 text/plain"
             }
           ],
-          "source": "core/fetch.pi:1915",
+          "source": "core/fetch.pi:1952",
           "members": [
             {
               "name": "name",
@@ -3832,7 +3832,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The file's name.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1917",
+              "source": "core/fetch.pi:1954",
               "members": []
             },
             {
@@ -3841,7 +3841,7 @@
               "signature": "public readonly lastModified: int",
               "doc": "<p>When it was last modified, in milliseconds since the epoch.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1919",
+              "source": "core/fetch.pi:1956",
               "members": []
             },
             {
@@ -3855,7 +3855,7 @@
                   "code": "println(new File([new Uint8Array(3)], \"data.bin\").size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1927",
+              "source": "core/fetch.pi:1964",
               "members": []
             }
           ]
@@ -3871,7 +3871,7 @@
               "code": "const opts: FilePropertyBag = { type: \"text/plain\", lastModified: 0 }\nprintln(new File([\"hi\"], \"a.txt\", opts).lastModified)   // 0"
             }
           ],
-          "source": "core/fetch.pi:1900",
+          "source": "core/fetch.pi:1937",
           "members": [
             {
               "name": "type",
@@ -3879,7 +3879,7 @@
               "signature": "type?: string",
               "doc": "<p>The media type (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1902",
+              "source": "core/fetch.pi:1939",
               "members": []
             },
             {
@@ -3888,7 +3888,7 @@
               "signature": "lastModified?: int",
               "doc": "<p>When it was last modified (now unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1904",
+              "source": "core/fetch.pi:1941",
               "members": []
             }
           ]
@@ -4255,7 +4255,7 @@
               "code": "const form = new FormData()\nform.append(\"tag\", \"a\")\nform.append(\"tag\", \"b\")\nform.set(\"name\", \"ann\")\nprintln(form.getAll(\"tag\").length)   // 2\nprintln(form.get(\"name\"))            // ann"
             }
           ],
-          "source": "core/fetch.pi:1949",
+          "source": "core/fetch.pi:1986",
           "members": [
             {
               "name": "constructor",
@@ -4268,7 +4268,7 @@
                   "code": "println(new FormData().has(\"x\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:1959",
+              "source": "core/fetch.pi:1996",
               "members": []
             },
             {
@@ -4282,7 +4282,7 @@
                   "code": "const form = new FormData()\nform.append(\"q\", \"pikoc\")\nmatch (form.get(\"q\")) {\n  s: string => println(s)   // pikoc\n  _ => println(\"no q\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1972",
+              "source": "core/fetch.pi:2009",
               "members": []
             },
             {
@@ -4296,7 +4296,7 @@
                   "code": "const form = new FormData()\nform.append(\"doc\", new Blob([\"x\"]), \"x.txt\")\nmatch (form.get(\"doc\")) {\n  f: File => println(f.name)   // x.txt\n  _ => println(\"not a file\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1987",
+              "source": "core/fetch.pi:2024",
               "members": []
             },
             {
@@ -4310,7 +4310,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"a\", \"2\")\nform.set(\"a\", \"3\")\nprintln(form.getAll(\"a\").length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2001",
+              "source": "core/fetch.pi:2038",
               "members": []
             },
             {
@@ -4324,7 +4324,7 @@
                   "code": "const form = new FormData()\nform.set(\"f\", new Blob([\"y\"]), \"y.txt\")\nprintln(form.has(\"f\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:2013",
+              "source": "core/fetch.pi:2050",
               "members": []
             },
             {
@@ -4338,7 +4338,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.delete(\"a\")\nprintln(form.has(\"a\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:2044",
+              "source": "core/fetch.pi:2081",
               "members": []
             },
             {
@@ -4352,7 +4352,7 @@
                   "code": "const form = new FormData()\nprintln(form.get(\"missing\"))   // null"
                 }
               ],
-              "source": "core/fetch.pi:2055",
+              "source": "core/fetch.pi:2092",
               "members": []
             },
             {
@@ -4366,7 +4366,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nform.append(\"x\", \"2\")\nprintln(form.getAll(\"x\").length)   // 2"
                 }
               ],
-              "source": "core/fetch.pi:2071",
+              "source": "core/fetch.pi:2108",
               "members": []
             },
             {
@@ -4380,7 +4380,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nprintln(form.has(\"x\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:2085",
+              "source": "core/fetch.pi:2122",
               "members": []
             },
             {
@@ -4394,7 +4394,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"b\", \"2\")\nprintln(form.keys().toArray().join(\",\"))   // a,b"
                 }
               ],
-              "source": "core/fetch.pi:2098",
+              "source": "core/fetch.pi:2135",
               "members": []
             },
             {
@@ -4408,7 +4408,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.values().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2110",
+              "source": "core/fetch.pi:2147",
               "members": []
             },
             {
@@ -4422,7 +4422,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.entries().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2122",
+              "source": "core/fetch.pi:2159",
               "members": []
             },
             {
@@ -4436,7 +4436,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nfor (const [name, value] of form) println(name)   // a"
                 }
               ],
-              "source": "core/fetch.pi:2134",
+              "source": "core/fetch.pi:2171",
               "members": []
             }
           ]
@@ -4447,7 +4447,7 @@
           "signature": "type FormDataEntryValue = string | File",
           "doc": "<p>A form field's value: text, or a file.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1935",
+          "source": "core/fetch.pi:1972",
           "members": []
         },
         {
@@ -5645,7 +5645,7 @@
               "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.accept()\nconst client = await connect(listener.addr.port)\nconst server = await accepting\nprintln(server != null)   // true\nserver?.close()\nclient.close()\nlistener.close()"
             }
           ],
-          "source": "core/net.pi:726",
+          "source": "core/net.pi:743",
           "members": [
             {
               "name": "addr",
@@ -5653,7 +5653,7 @@
               "signature": "public readonly addr: Addr",
               "doc": "<p>The address it listens on (with the port chosen when <code>listen</code> was given 0).</p>\n",
               "examples": [],
-              "source": "core/net.pi:729",
+              "source": "core/net.pi:746",
               "members": []
             },
             {
@@ -5667,7 +5667,7 @@
                   "code": "import { listen } from \"std/net\"\n\n// Listeners come from `listen` (and `listenUnix`).\nconst listener: Listener = await listen(0)\nprintln(listener.addr.hostname)   // 127.0.0.1\nlistener.close()"
                 }
               ],
-              "source": "core/net.pi:747",
+              "source": "core/net.pi:764",
               "members": []
             },
             {
@@ -5681,7 +5681,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.accept()\nconst client = await connect(listener.addr.port)\nconst conn = await accepting\nprintln(conn?.remoteAddr.port == client.localAddr.port)   // true\nconn?.close()\nclient.close()\nlistener.close()\nprintln(await listener.accept())   // null (closed)"
                 }
               ],
-              "source": "core/net.pi:780",
+              "source": "core/net.pi:797",
               "members": []
             },
             {
@@ -5695,7 +5695,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.next()\nconst client = await connect(listener.addr.port)\nconst conn = await accepting\nprintln(conn != null)   // true\nconn?.close()\nclient.close()\nlistener.close()"
                 }
               ],
-              "source": "core/net.pi:827",
+              "source": "core/net.pi:844",
               "members": []
             },
             {
@@ -5709,7 +5709,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst client = await connect(listener.addr.port)\nawait client.writeText(\"hello\")\nclient.close()\nfor await (const conn of listener) {\n  println(await conn.text())   // hello\n  conn.close()\n  listener.close()             // ends the loop\n}"
                 }
               ],
-              "source": "core/net.pi:848",
+              "source": "core/net.pi:865",
               "members": []
             },
             {
@@ -5723,7 +5723,7 @@
                   "code": "import { listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst waiting = listener.accept()\nlistener.close()\nprintln(await waiting)   // null"
                 }
               ],
-              "source": "core/net.pi:864",
+              "source": "core/net.pi:881",
               "members": []
             }
           ]
@@ -6773,7 +6773,7 @@
               "code": "import { networkInterfaces } from \"std/net\"\n\nfor (const i of networkInterfaces()) {\n  if (i.loopback && i.family == 4) println(i.address)   // 127.0.0.1\n}"
             }
           ],
-          "source": "core/net.pi:1299",
+          "source": "core/net.pi:1316",
           "members": [
             {
               "name": "name",
@@ -6781,7 +6781,7 @@
               "signature": "name: string",
               "doc": "<p>The interface's name (<code>lo</code>, <code>eth0</code>, <code>en0</code>, <code>Ethernet</code>, …).</p>\n",
               "examples": [],
-              "source": "core/net.pi:1301",
+              "source": "core/net.pi:1318",
               "members": []
             },
             {
@@ -6790,7 +6790,7 @@
               "signature": "family: int",
               "doc": "<p>4 or 6.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1303",
+              "source": "core/net.pi:1320",
               "members": []
             },
             {
@@ -6799,7 +6799,7 @@
               "signature": "address: string",
               "doc": "<p>The address, as text.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1305",
+              "source": "core/net.pi:1322",
               "members": []
             },
             {
@@ -6808,7 +6808,7 @@
               "signature": "up: bool",
               "doc": "<p>Whether it's up.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1307",
+              "source": "core/net.pi:1324",
               "members": []
             },
             {
@@ -6817,7 +6817,7 @@
               "signature": "loopback: bool",
               "doc": "<p>Whether it's the loopback interface.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1309",
+              "source": "core/net.pi:1326",
               "members": []
             },
             {
@@ -6826,7 +6826,7 @@
               "signature": "multicast: bool",
               "doc": "<p>Whether it can send and receive multicast.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1311",
+              "source": "core/net.pi:1328",
               "members": []
             }
           ]
@@ -11241,7 +11241,7 @@
               "code": "import { bind } from \"std/net\"\n\nconst server = await bind(0)\nconst client = await bind(0)\nawait client.sendText(\"ping\", server.addr.port)\nconst d = await server.receive()\nif (d != null) {\n  await server.sendText(\"pong\", d.addr.port, d.addr.hostname)\n}\nconst reply = await client.receive()\nif (reply != null) {\n  println(new TextDecoder().decode(reply.data))   // pong\n}\nserver.close()\nclient.close()"
             }
           ],
-          "source": "core/net.pi:1023",
+          "source": "core/net.pi:1040",
           "members": [
             {
               "name": "addr",
@@ -11249,7 +11249,7 @@
               "signature": "public readonly addr: Addr",
               "doc": "<p>The address it's bound to (with the port chosen when <code>bind</code> was given 0).</p>\n",
               "examples": [],
-              "source": "core/net.pi:1026",
+              "source": "core/net.pi:1043",
               "members": []
             },
             {
@@ -11263,7 +11263,7 @@
                   "code": "import { bind } from \"std/net\"\n\n// UDP sockets come from `bind`.\nconst socket: UdpSocket = await bind(0, \"127.0.0.1\")\nprintln(socket.addr.hostname)   // 127.0.0.1\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1043",
+              "source": "core/net.pi:1060",
               "members": []
             },
             {
@@ -11277,7 +11277,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\", { reuseAddress: true })\nsocket.addMembership(\"239.255.0.1\")\nsocket.dropMembership(\"239.255.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1078",
+              "source": "core/net.pi:1095",
               "members": []
             },
             {
@@ -11291,7 +11291,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.addMembership(\"239.255.0.1\")\nsocket.dropMembership(\"239.255.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1093",
+              "source": "core/net.pi:1110",
               "members": []
             },
             {
@@ -11305,7 +11305,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastTTL(255)\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1108",
+              "source": "core/net.pi:1125",
               "members": []
             },
             {
@@ -11319,7 +11319,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastLoopback(false)\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1123",
+              "source": "core/net.pi:1140",
               "members": []
             },
             {
@@ -11333,7 +11333,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastInterface(\"127.0.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1138",
+              "source": "core/net.pi:1155",
               "members": []
             },
             {
@@ -11347,7 +11347,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nprintln(await a.send(Uint8Array.from([0xCA, 0xFE]), b.addr.port))   // 2\nconst d = await b.receive()\nprintln(d?.data.length)   // 2\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1185",
+              "source": "core/net.pi:1202",
               "members": []
             },
             {
@@ -11361,7 +11361,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nprintln(await a.sendText(\"hello\", b.addr.port, \"127.0.0.1\"))   // 5\nconst d = await b.receive()\nprintln(d?.data.length)   // 5\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1203",
+              "source": "core/net.pi:1220",
               "members": []
             },
             {
@@ -11375,7 +11375,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nawait a.sendText(\"a long datagram\", b.addr.port)\nconst d = await b.receive(6)\nif (d != null) {\n  println(new TextDecoder().decode(d.data))   // a long (the rest is dropped)\n}\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1224",
+              "source": "core/net.pi:1241",
               "members": []
             },
             {
@@ -11389,7 +11389,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0)\nconst waiting = socket.receive()\nsocket.close()\nprintln((await waiting) == null)   // true"
                 }
               ],
-              "source": "core/net.pi:1259",
+              "source": "core/net.pi:1276",
               "members": []
             }
           ]
@@ -12981,7 +12981,7 @@
               "code": "let n = 0\nconst id: int = setInterval(() => {\n  n += 1\n}, 5)\nsetTimeout(() => {\n  clearInterval(id)\n  println(n > 0)   // true\n}, 30)"
             }
           ],
-          "source": "core/event.pi:255",
+          "source": "core/event.pi:265",
           "members": []
         },
         {
@@ -12995,7 +12995,7 @@
               "code": "const id = setTimeout(() => println(\"never printed\"), 10)\nclearTimeout(id)\nprintln(\"cancelled\")   // cancelled"
             }
           ],
-          "source": "core/event.pi:238",
+          "source": "core/event.pi:248",
           "members": []
         },
         {
@@ -13668,7 +13668,7 @@
               "code": "import { serve } from \"std/http\"\n\nasync function handle(req: Request): Promise<Response> throws Error {\n  new Response(`you asked for ${new URL(req.url).pathname}`)\n}\n\nconst server = await serve({ port: 0 }, handle)\nconst res = await fetch(`http://127.0.0.1:${server.addr.port}/hello`)\nprintln(res.status)         // 200\nprintln(await res.text())   // you asked for /hello\nawait server.shutdown()"
             }
           ],
-          "source": "core/fetch.pi:1634",
+          "source": "core/fetch.pi:1670",
           "members": []
         },
         {
@@ -13837,7 +13837,7 @@
               "code": "setTimeout(() => println(\"timer\"), 0)\nqueueMicrotask(() => println(\"microtask\"))\nprintln(\"sync\")   // sync, then: microtask, timer"
             }
           ],
-          "source": "core/event.pi:267",
+          "source": "core/event.pi:277",
           "members": []
         },
         {
@@ -13851,7 +13851,7 @@
               "code": "let ticks = 0\nconst id: int = setInterval(() => {\n  ticks += 1\n  println(`tick ${ticks}`)   // tick 1, tick 2, tick 3\n  if (ticks == 3) clearInterval(id)\n}, 5)"
             }
           ],
-          "source": "core/event.pi:224",
+          "source": "core/event.pi:234",
           "members": []
         },
         {
@@ -13865,7 +13865,7 @@
               "code": "setTimeout(() => println(\"later\"), 10)\nprintln(\"now\")   // now, then: later"
             }
           ],
-          "source": "core/event.pi:209",
+          "source": "core/event.pi:219",
           "members": []
         },
         {
@@ -25661,7 +25661,7 @@
               "code": "import { listen } from \"std/net\"\n\nconst listener = await listen(0, \"127.0.0.1\")\nprintln(listener.addr.port > 0)   // true\nlistener.close()"
             }
           ],
-          "source": "core/net.pi:895",
+          "source": "core/net.pi:912",
           "members": []
         },
         {
@@ -25675,7 +25675,7 @@
               "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.accept()\nconst conn = await connect(listener.addr.port, \"127.0.0.1\")\nprintln(conn.remoteAddr.hostname)   // 127.0.0.1\nconn.close()\nconst server = await accepting\nserver?.close()\nlistener.close()"
             }
           ],
-          "source": "core/net.pi:917",
+          "source": "core/net.pi:934",
           "members": []
         },
         {
@@ -25689,7 +25689,7 @@
               "code": "import { connectUnix, listenUnix } from \"std/net\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), `pikoc-doc-${crypto.randomUUID()}.sock`)\nconst listener = await listenUnix(path)\nprintln(listener.addr.port)   // -1\nconst accepting = listener.accept()\nconst client = await connectUnix(path)\nawait client.writeText(\"over a socket file\")\nclient.close()\nconst server = await accepting\nif (server != null) {\n  println(await server.text())   // over a socket file\n  server.close()\n}\nlistener.close()                // removes the socket file"
             }
           ],
-          "source": "core/net.pi:948",
+          "source": "core/net.pi:965",
           "members": []
         },
         {
@@ -25703,7 +25703,7 @@
               "code": "import { connectUnix, listenUnix } from \"std/net\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), `pikoc-doc-${crypto.randomUUID()}.sock`)\nconst listener = await listenUnix(path)\nconst accepting = listener.accept()\nconst conn = await connectUnix(path)\nprintln(conn.remoteAddr.hostname == path)   // true\nconn.close()\nconst server = await accepting\nserver?.close()\nlistener.close()"
             }
           ],
-          "source": "core/net.pi:972",
+          "source": "core/net.pi:989",
           "members": []
         },
         {
@@ -25717,7 +25717,7 @@
               "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"127.0.0.1\")\nprintln(socket.addr.port > 0)   // true\nsocket.close()"
             }
           ],
-          "source": "core/net.pi:1357",
+          "source": "core/net.pi:1374",
           "members": []
         },
         {
@@ -25731,7 +25731,7 @@
               "code": "import { resolve } from \"std/net\"\n\nprintln((await resolve(\"127.0.0.1\")).join(\", \"))      // 127.0.0.1\nconst local = await resolve(\"localhost\")\nprintln(local.length > 0)                            // true (e.g. 127.0.0.1 and ::1)"
             }
           ],
-          "source": "core/net.pi:1379",
+          "source": "core/net.pi:1396",
           "members": []
         },
         {
@@ -25745,7 +25745,7 @@
               "code": "import { networkInterfaces } from \"std/net\"\n\nconst loopback = networkInterfaces().filter((i) => i.loopback && i.family == 4)\nprintln(loopback.length > 0)   // true"
             }
           ],
-          "source": "core/net.pi:1324",
+          "source": "core/net.pi:1341",
           "members": []
         },
         {
@@ -25759,7 +25759,7 @@
               "code": "import { bind } from \"std/net\"\n\n// mDNS listens on port 5353, which the system's responder may already have.\nconst options: BindOptions = { reuseAddress: true }\nconst socket = await bind(0, \"0.0.0.0\", options)\nsocket.close()"
             }
           ],
-          "source": "core/net.pi:1283",
+          "source": "core/net.pi:1300",
           "members": [
             {
               "name": "reuseAddress",
@@ -25767,7 +25767,7 @@
               "signature": "reuseAddress?: bool",
               "doc": "<p>Lets other sockets bind the same address and port (<code>SO_REUSEADDR</code>, and <code>SO_REUSEPORT</code>\nwhere there is one), so several programs can receive one multicast group's datagrams.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1286",
+              "source": "core/net.pi:1303",
               "members": []
             }
           ]
@@ -25783,7 +25783,7 @@
               "code": "import { networkInterfaces } from \"std/net\"\n\nfor (const i of networkInterfaces()) {\n  if (i.loopback && i.family == 4) println(i.address)   // 127.0.0.1\n}"
             }
           ],
-          "source": "core/net.pi:1299",
+          "source": "core/net.pi:1316",
           "members": [
             {
               "name": "name",
@@ -25791,7 +25791,7 @@
               "signature": "name: string",
               "doc": "<p>The interface's name (<code>lo</code>, <code>eth0</code>, <code>en0</code>, <code>Ethernet</code>, …).</p>\n",
               "examples": [],
-              "source": "core/net.pi:1301",
+              "source": "core/net.pi:1318",
               "members": []
             },
             {
@@ -25800,7 +25800,7 @@
               "signature": "family: int",
               "doc": "<p>4 or 6.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1303",
+              "source": "core/net.pi:1320",
               "members": []
             },
             {
@@ -25809,7 +25809,7 @@
               "signature": "address: string",
               "doc": "<p>The address, as text.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1305",
+              "source": "core/net.pi:1322",
               "members": []
             },
             {
@@ -25818,7 +25818,7 @@
               "signature": "up: bool",
               "doc": "<p>Whether it's up.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1307",
+              "source": "core/net.pi:1324",
               "members": []
             },
             {
@@ -25827,7 +25827,7 @@
               "signature": "loopback: bool",
               "doc": "<p>Whether it's the loopback interface.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1309",
+              "source": "core/net.pi:1326",
               "members": []
             },
             {
@@ -25836,7 +25836,7 @@
               "signature": "multicast: bool",
               "doc": "<p>Whether it can send and receive multicast.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1311",
+              "source": "core/net.pi:1328",
               "members": []
             }
           ]
@@ -26147,7 +26147,7 @@
               "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.accept()\nconst client = await connect(listener.addr.port)\nconst server = await accepting\nprintln(server != null)   // true\nserver?.close()\nclient.close()\nlistener.close()"
             }
           ],
-          "source": "core/net.pi:726",
+          "source": "core/net.pi:743",
           "members": [
             {
               "name": "addr",
@@ -26155,7 +26155,7 @@
               "signature": "public readonly addr: Addr",
               "doc": "<p>The address it listens on (with the port chosen when <code>listen</code> was given 0).</p>\n",
               "examples": [],
-              "source": "core/net.pi:729",
+              "source": "core/net.pi:746",
               "members": []
             },
             {
@@ -26169,7 +26169,7 @@
                   "code": "import { listen } from \"std/net\"\n\n// Listeners come from `listen` (and `listenUnix`).\nconst listener: Listener = await listen(0)\nprintln(listener.addr.hostname)   // 127.0.0.1\nlistener.close()"
                 }
               ],
-              "source": "core/net.pi:747",
+              "source": "core/net.pi:764",
               "members": []
             },
             {
@@ -26183,7 +26183,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.accept()\nconst client = await connect(listener.addr.port)\nconst conn = await accepting\nprintln(conn?.remoteAddr.port == client.localAddr.port)   // true\nconn?.close()\nclient.close()\nlistener.close()\nprintln(await listener.accept())   // null (closed)"
                 }
               ],
-              "source": "core/net.pi:780",
+              "source": "core/net.pi:797",
               "members": []
             },
             {
@@ -26197,7 +26197,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst accepting = listener.next()\nconst client = await connect(listener.addr.port)\nconst conn = await accepting\nprintln(conn != null)   // true\nconn?.close()\nclient.close()\nlistener.close()"
                 }
               ],
-              "source": "core/net.pi:827",
+              "source": "core/net.pi:844",
               "members": []
             },
             {
@@ -26211,7 +26211,7 @@
                   "code": "import { connect, listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst client = await connect(listener.addr.port)\nawait client.writeText(\"hello\")\nclient.close()\nfor await (const conn of listener) {\n  println(await conn.text())   // hello\n  conn.close()\n  listener.close()             // ends the loop\n}"
                 }
               ],
-              "source": "core/net.pi:848",
+              "source": "core/net.pi:865",
               "members": []
             },
             {
@@ -26225,7 +26225,7 @@
                   "code": "import { listen } from \"std/net\"\n\nconst listener = await listen(0)\nconst waiting = listener.accept()\nlistener.close()\nprintln(await waiting)   // null"
                 }
               ],
-              "source": "core/net.pi:864",
+              "source": "core/net.pi:881",
               "members": []
             }
           ]
@@ -26241,7 +26241,7 @@
               "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nawait a.sendText(\"hi\", b.addr.port)\nconst d: Datagram? = await b.receive()\nif (d != null) {\n  println(new TextDecoder().decode(d.data))   // hi\n  println(d.addr.port == a.addr.port)         // true\n}\na.close()\nb.close()"
             }
           ],
-          "source": "core/net.pi:996",
+          "source": "core/net.pi:1013",
           "members": [
             {
               "name": "data",
@@ -26249,7 +26249,7 @@
               "signature": "data: Uint8Array",
               "doc": "<p>The datagram's bytes (cut to the size <code>receive</code> asked for).</p>\n",
               "examples": [],
-              "source": "core/net.pi:998",
+              "source": "core/net.pi:1015",
               "members": []
             },
             {
@@ -26258,7 +26258,7 @@
               "signature": "addr: Addr",
               "doc": "<p>The address it came from.</p>\n",
               "examples": [],
-              "source": "core/net.pi:1000",
+              "source": "core/net.pi:1017",
               "members": []
             }
           ]
@@ -26274,7 +26274,7 @@
               "code": "import { bind } from \"std/net\"\n\nconst server = await bind(0)\nconst client = await bind(0)\nawait client.sendText(\"ping\", server.addr.port)\nconst d = await server.receive()\nif (d != null) {\n  await server.sendText(\"pong\", d.addr.port, d.addr.hostname)\n}\nconst reply = await client.receive()\nif (reply != null) {\n  println(new TextDecoder().decode(reply.data))   // pong\n}\nserver.close()\nclient.close()"
             }
           ],
-          "source": "core/net.pi:1023",
+          "source": "core/net.pi:1040",
           "members": [
             {
               "name": "addr",
@@ -26282,7 +26282,7 @@
               "signature": "public readonly addr: Addr",
               "doc": "<p>The address it's bound to (with the port chosen when <code>bind</code> was given 0).</p>\n",
               "examples": [],
-              "source": "core/net.pi:1026",
+              "source": "core/net.pi:1043",
               "members": []
             },
             {
@@ -26296,7 +26296,7 @@
                   "code": "import { bind } from \"std/net\"\n\n// UDP sockets come from `bind`.\nconst socket: UdpSocket = await bind(0, \"127.0.0.1\")\nprintln(socket.addr.hostname)   // 127.0.0.1\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1043",
+              "source": "core/net.pi:1060",
               "members": []
             },
             {
@@ -26310,7 +26310,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\", { reuseAddress: true })\nsocket.addMembership(\"239.255.0.1\")\nsocket.dropMembership(\"239.255.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1078",
+              "source": "core/net.pi:1095",
               "members": []
             },
             {
@@ -26324,7 +26324,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.addMembership(\"239.255.0.1\")\nsocket.dropMembership(\"239.255.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1093",
+              "source": "core/net.pi:1110",
               "members": []
             },
             {
@@ -26338,7 +26338,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastTTL(255)\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1108",
+              "source": "core/net.pi:1125",
               "members": []
             },
             {
@@ -26352,7 +26352,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastLoopback(false)\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1123",
+              "source": "core/net.pi:1140",
               "members": []
             },
             {
@@ -26366,7 +26366,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0, \"0.0.0.0\")\nsocket.setMulticastInterface(\"127.0.0.1\")\nsocket.close()"
                 }
               ],
-              "source": "core/net.pi:1138",
+              "source": "core/net.pi:1155",
               "members": []
             },
             {
@@ -26380,7 +26380,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nprintln(await a.send(Uint8Array.from([0xCA, 0xFE]), b.addr.port))   // 2\nconst d = await b.receive()\nprintln(d?.data.length)   // 2\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1185",
+              "source": "core/net.pi:1202",
               "members": []
             },
             {
@@ -26394,7 +26394,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nprintln(await a.sendText(\"hello\", b.addr.port, \"127.0.0.1\"))   // 5\nconst d = await b.receive()\nprintln(d?.data.length)   // 5\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1203",
+              "source": "core/net.pi:1220",
               "members": []
             },
             {
@@ -26408,7 +26408,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst a = await bind(0)\nconst b = await bind(0)\nawait a.sendText(\"a long datagram\", b.addr.port)\nconst d = await b.receive(6)\nif (d != null) {\n  println(new TextDecoder().decode(d.data))   // a long (the rest is dropped)\n}\na.close()\nb.close()"
                 }
               ],
-              "source": "core/net.pi:1224",
+              "source": "core/net.pi:1241",
               "members": []
             },
             {
@@ -26422,7 +26422,7 @@
                   "code": "import { bind } from \"std/net\"\n\nconst socket = await bind(0)\nconst waiting = socket.receive()\nsocket.close()\nprintln((await waiting) == null)   // true"
                 }
               ],
-              "source": "core/net.pi:1259",
+              "source": "core/net.pi:1276",
               "members": []
             }
           ]

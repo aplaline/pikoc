@@ -10,6 +10,8 @@ class __Timer {
   public callback: () => void
   /// `setInterval`'s period, or -1.
   public period: int
+  /// Whether the program can end without waiting for it (see `__Loop.unref`).
+  public weak: bool = false
 
   constructor(id: int, due: int, seq: int, callback: () => void, period: int) {
     this.id = id
@@ -92,6 +94,13 @@ class __Loop {
     }
   }
 
+  /// Timer `id` no longer keeps the program running: it only runs if something else does.
+  public unref(id: int): void {
+    for (const t of this.timers) {
+      if (t.id == id) t.weak = true
+    }
+  }
+
   /// The timer to run next (the earliest due, then the oldest), or -1.
   public earliest(): int {
     let best = -1
@@ -155,6 +164,7 @@ class __Loop {
       if (this.blocking && __io(148, -1, 0, 0, "", "") > 0) return true
       return false
     }
+    if (!waiting && !this.blocking && !this.timers.some((x) => !x.weak)) return false
     const t = this.timers[i]
     const now = __clock_ms()
     if (t.due > now) {

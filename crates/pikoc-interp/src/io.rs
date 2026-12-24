@@ -617,7 +617,8 @@ impl Interp<'_, '_> {
                     unsafe { pikoc_tls_free(raw_fd(&st)) };
                 }
             } else if let Some(Sock::Stream(st)) = net.socks.get(&a) {
-                if b != 0 {
+                // (3: both at once. While a write waits, a close_notify would too.)
+                if b == 1 || b == 2 {
                     // SAFETY: the descriptor is open (the stream is in the table).
                     unsafe { pikoc_tls_close_notify(raw_fd(st)) };
                 }

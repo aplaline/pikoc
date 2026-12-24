@@ -643,6 +643,23 @@ class Conn implements AsyncIterable<Uint8Array, NetError> {
     pump()
   }
 
+  /// Closes the connection now: what's queued isn't written, and a write that waits for a peer
+  /// that doesn't read fails (`close` waits for it).
+  public __abort(): void {
+    const rest = queue.slice(head)
+    queue = []
+    head = 0
+    closing = 2
+    for (const w of rest) {
+      w.p.__reject(new NetError(this.name, `connection closed: ${this.name}`, "ConnectionReset"))
+    }
+    if (busy) {
+      __io(120, fd, 3, 0, "", "");
+    } else {
+      pump()
+    }
+  }
+
   pump(): void {
     if (busy) {
       return

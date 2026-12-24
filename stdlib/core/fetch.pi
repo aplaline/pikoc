@@ -948,14 +948,18 @@ class __HttpReader {
 
   /// The body framed by `headers` as a stream that reads the connection as it's read (#66):
   /// chunk by chunk, up to the `content-length`, or (with `untilEnd`) up to the connection's end.
+  /// `stopped`: why reading was stopped from outside, once it was (then the body fails with that,
+  /// not with what a closed connection looks like: maybe its end).
   /// `onEnd` learns when it's over and whether the connection can be reused.
   public bodyStream(
     headers: Headers,
     untilEnd: bool,
     max: int?,
-    onEnd: (clean: bool) => void
+    onEnd: (clean: bool) => void,
+    stopped: (() => Error?)? = null
   ): ReadableStream<Uint8Array> throws TypeError {
     const st = new __BodyState(onEnd)
+    st.stopped = stopped
     st.max = max
     if (__isChunked(headers, !untilEnd)) {
       st.chunked = true
@@ -1020,6 +1024,7 @@ class __HttpReader {
       }
       if (this.buf.length - this.pos == 0 && !(await this.more())) {
         if (st.finished) return
+        st.check()
         if (st.remaining > 0) throw new TypeError(
           "the connection closed before the end of the body"
         )
@@ -1045,7 +1050,11 @@ class __HttpReader {
         st.finish(true)
       }
     } catch (e) {
+      // (`finish` ends the fetch, whose reason must be read first.)
+      const f = st.stopped
+      const why = if (f != null) f() else null
       st.finish(false)
+      if (why != null) throw why
       throw e
     }
   }
@@ -1063,9 +1072,17 @@ class __BodyState {
   /// Told once, when the body ends: whether it was read to its end (the connection can be
   /// reused) or not (cancelled, failed, or read up to the connection's end).
   public onEnd: (clean: bool) => void
+  public stopped: (() => Error?)? = null
 
   constructor(onEnd: (clean: bool) => void) {
     this.onEnd = onEnd
+  }
+
+  /// Fails if reading was stopped from outside.
+  public check(): void throws Error {
+    const f = this.stopped
+    const why = if (f != null) f() else null
+    if (why != null) throw why
   }
 
   public finish(clean: bool): void {
@@ -1263,6 +1280,7 @@ function __connPool(): __ConnPool {
 /// the request is then sent once more on a new connection (unless its body was a stream, which
 /// can't be sent twice).
 async function __fetchOnce(req: Request, ctl: __FetchControl): Promise<Response> throws Error {
+  ctl.streaming = false
   const u = new URL(req.url)
   const tls = u.protocol == "https:"
   if (u.protocol != "http:" && !tls) {
@@ -1399,14 +1417,20 @@ async function __exchange(
       // closed) when it ends, not now.
       const reusable = __keepsAlive(req, h, empty)
       const stream = r.bodyStream(h.headers, true, ctl.maxBodyBytes, (clean: bool) => {
-        if (ctl.conn == c) ctl.conn = null
+        const ours = ctl.conn == c
         if (clean && reusable && r.drained() && ctl.reason == null) {
           __connPool().give(key, c)
         } else {
           c.close()
         }
-      })
+        // (Not when a redirect has gone on to another connection.)
+        if (ours) {
+          ctl.conn = null
+          ctl.finish()
+        }
+      }, () => ctl.reason)
       streaming = true
+      ctl.streaming = true
       const res = new Response(stream, init)
       res.url = req.url
       return res
@@ -1535,6 +1559,8 @@ class __FetchControl {
   timers: int[] = []
   stops: (() => void)[] = []
   done: bool = false
+  /// Whether the last response's body is still to be read: the fetch goes on until it ends.
+  public streaming: bool = false
 
   constructor(connectTimeout: int?, maxBodyBytes: int?) {
     this.connectTimeout = connectTimeout
@@ -1548,7 +1574,7 @@ class __FetchControl {
     }
     this.reason = reason
     const c = this.conn
-    if (c != null) c.close()
+    if (c != null) c.__abort()
     const fs = this.stops
     this.stops = []
     for (const f of fs) f()
@@ -1580,6 +1606,16 @@ class __FetchControl {
     this.done = true
     for (const t of this.timers) clearTimeout(t)
     this.timers = []
+  }
+
+  /// The response's head is here. The limits hold for its body too, but they don't keep the
+  /// program running for one that nobody reads.
+  public headDone(): void {
+    if (!this.streaming || this.done) {
+      this.finish()
+    } else {
+      for (const t of this.timers) __theLoop().unref(t)
+    }
   }
 
   /// The connection `p` makes, or a rejection with `reason` as soon as it stops (a connection
@@ -1655,14 +1691,15 @@ async function fetch(
     ctl.timer(total, `fetch: no response within ${total} ms`)
   }
   try {
-    return await __fetchFollowing(req, ctl)
+    const res = await __fetchFollowing(req, ctl)
+    ctl.headDone()
+    return res
   } catch (e) {
+    ctl.finish()
     // (Closing the connection makes the pending read or write fail somehow: report why.)
     const r = ctl.reason
     if (r != null) throw r
     throw e
-  } finally {
-    ctl.finish()
   }
 }
 

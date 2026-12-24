@@ -517,6 +517,19 @@ struct FnCx<'ctx, 'p> {
     /// The type of the place the statement being compiled assigns (a generic enum's
     /// `Rvalue::Variant` takes its layout from it, #51).
     dest: Option<Ty>,
+    /// Where a tail call leaves its callee and arguments, in a body that can't make it itself
+    /// (see [`Gen::tail_calls_outside`]).
+    tails: Option<Tails<'ctx>>,
+}
+
+/// The tail calls of a function whose body is a function of its own: `{ which, args… }`, `which`
+/// being the callee's index in `callees` plus 1 (0: the body returned), and each callee with the
+/// field its arguments start at.
+#[derive(Clone)]
+struct Tails<'ctx> {
+    out: PointerValue<'ctx>,
+    ty: inkwell::types::StructType<'ctx>,
+    callees: Vec<(u32, u32)>,
 }
 
 impl<'ctx> Gen<'ctx, '_> {
@@ -1464,7 +1477,10 @@ impl<'ctx> Gen<'ctx, '_> {
     fn function(&mut self, index: usize) {
         let func = &self.p.fns[index];
         self.track = func.track_caller;
-        let llfn = self.fns[index];
+        let (llfn, tails) = match self.tail_calls_outside(index) {
+            Some((body, tails)) => (body, Some(tails)),
+            None => (self.fns[index], None),
+        };
         let blocks: Vec<BasicBlock> = (0..func.blocks.len())
             .map(|i| self.cx.append_basic_block(llfn, &format!("bb{i}")))
             .collect();
@@ -1535,6 +1551,7 @@ impl<'ctx> Gen<'ctx, '_> {
             blocks,
             frame,
             dest: None,
+            tails,
         };
         let headers = gc::loop_headers(func);
         for (i, bb) in func.blocks.iter().enumerate() {
@@ -1560,6 +1577,110 @@ impl<'ctx> Gen<'ctx, '_> {
             self.terminator(&mut fx, &bb.term);
         }
         self.end_debug();
+    }
+
+    /// On wasm, LLVM turns every call of a function with a `setjmp` (a panic guard) into one that
+    /// catches a `longjmp`, also a `musttail` one, whose stack then grows. So the body of a
+    /// function with both becomes a function of its own, which leaves the callee and the arguments
+    /// of a tail call in its caller's frame; the function itself, without a `setjmp`, makes the
+    /// call. Returns the body to fill in.
+    fn tail_calls_outside(&mut self, index: usize) -> Option<(FunctionValue<'ctx>, Tails<'ctx>)> {
+        let func = &self.p.fns[index];
+        // (wasm32 is the only target with 4-byte pointers.)
+        if self.ptr != 4
+            || !func
+                .blocks
+                .iter()
+                .any(|b| matches!(b.term, Terminator::Guard { .. }))
+        {
+            return None;
+        }
+        let i32t = self.i32();
+        let mut fields: Vec<BasicTypeEnum> = vec![i32t.into()];
+        let mut callees: Vec<(u32, u32)> = Vec::new();
+        for b in &func.blocks {
+            if let Terminator::TailCall { callee, .. } = &b.term
+                && !callees.iter().any(|(c, _)| *c == callee.0)
+            {
+                callees.push((callee.0, fields.len() as u32));
+                let params = self.fns[callee.0 as usize].get_params();
+                fields.extend(params.iter().map(|p| p.get_type()));
+            }
+        }
+        if callees.is_empty() {
+            return None;
+        }
+        let ty = self.cx.struct_type(&fields, false);
+        let outer = self.fns[index];
+        let args = outer.get_params();
+        let mut params: Vec<inkwell::types::BasicMetadataTypeEnum> =
+            args.iter().map(|p| p.get_type().into()).collect();
+        params.push(self.ptr().into());
+        let body_ty = match outer.get_type().get_return_type() {
+            Some(t) => t.fn_type(&params, false),
+            None => self.cx.void_type().fn_type(&params, false),
+        };
+        let name = format!("{}.body", outer.get_name().to_string_lossy());
+        let body = self.m.add_function(&name, body_ty, Some(Linkage::Internal));
+        for a in outer.attributes(inkwell::attributes::AttributeLoc::Function) {
+            // (The features; an export's name stays with the function itself.)
+            if !a.is_string() || a.get_string_kind_id().to_bytes() != b"wasm-export-name" {
+                body.add_attribute(inkwell::attributes::AttributeLoc::Function, a);
+            }
+        }
+        // The function itself.
+        self.b.unset_current_debug_location();
+        self.b
+            .position_at_end(self.cx.append_basic_block(outer, "start"));
+        let out = self.b.build_alloca(ty, "tail").unwrap();
+        self.b.build_store(out, i32t.const_zero()).unwrap();
+        let mut vals: Vec<BasicMetadataValueEnum> = args.iter().map(|a| (*a).into()).collect();
+        vals.push(out.into());
+        let result = self.b.build_call(body, &vals, "").unwrap();
+        let which = self.b.build_load(i32t, out, "").unwrap().into_int_value();
+        let returned = self.cx.append_basic_block(outer, "returned");
+        let cases: Vec<_> = (0..callees.len())
+            .map(|k| {
+                (
+                    i32t.const_int(k as u64 + 1, false),
+                    self.cx.append_basic_block(outer, "tailcall"),
+                )
+            })
+            .collect();
+        self.b.build_switch(which, returned, &cases).unwrap();
+        self.b.position_at_end(returned);
+        self.return_call(result);
+        for ((callee, first), (_, block)) in callees.iter().zip(&cases) {
+            self.b.position_at_end(*block);
+            let target = self.fns[*callee as usize];
+            let vals: Vec<BasicMetadataValueEnum> = target
+                .get_params()
+                .iter()
+                .enumerate()
+                .map(|(k, p)| {
+                    let at = self
+                        .b
+                        .build_struct_gep(ty, out, first + k as u32, "")
+                        .unwrap();
+                    self.b.build_load(p.get_type(), at, "").unwrap().into()
+                })
+                .collect();
+            let call = self.b.build_call(target, &vals, "").unwrap();
+            call.set_tail_call_kind(inkwell::values::LLVMTailCallKind::LLVMTailCallKindMustTail);
+            self.return_call(call);
+        }
+        let out = body.get_last_param().expect("added").into_pointer_value();
+        Some((body, Tails { out, ty, callees }))
+    }
+
+    /// Returns what `call` returned.
+    fn return_call(&self, call: inkwell::values::CallSiteValue<'ctx>) {
+        match call.try_as_basic_value() {
+            inkwell::values::ValueKind::Basic(v) => {
+                self.b.build_return(Some(&v as &dyn BasicValue)).unwrap()
+            }
+            _ => self.b.build_return(None).unwrap(),
+        };
     }
 
     /// Starts `func`'s debug info: a subprogram at its first source location (functions with
@@ -4849,6 +4970,23 @@ impl<'ctx> Gen<'ctx, '_> {
                     .collect();
                 // The callee gets the arguments in registers and roots them itself.
                 self.gc_pop(fx);
+                if let Some(t) = &fx.tails {
+                    let k = t.callees.iter().position(|(c, _)| *c == callee.0);
+                    let k = k.expect("a tail callee");
+                    for (i, v) in vals.iter().enumerate() {
+                        let v = BasicValueEnum::try_from(*v).expect("a value");
+                        let field = t.callees[k].1 + i as u32;
+                        let at = self.b.build_struct_gep(t.ty, t.out, field, "").unwrap();
+                        self.b.build_store(at, v).unwrap();
+                    }
+                    let which = self.i32().const_int(k as u64 + 1, false);
+                    self.b.build_store(t.out, which).unwrap();
+                    match fx.llfn.get_type().get_return_type() {
+                        Some(r) => self.b.build_return(Some(&r.const_zero())).unwrap(),
+                        None => self.b.build_return(None).unwrap(),
+                    };
+                    return;
+                }
                 let call = self
                     .b
                     .build_call(self.fns[callee.0 as usize], &vals, "")
@@ -4857,12 +4995,7 @@ impl<'ctx> Gen<'ctx, '_> {
                 call.set_tail_call_kind(
                     inkwell::values::LLVMTailCallKind::LLVMTailCallKindMustTail,
                 );
-                match call.try_as_basic_value() {
-                    inkwell::values::ValueKind::Basic(v) => {
-                        self.b.build_return(Some(&v as &dyn BasicValue)).unwrap()
-                    }
-                    _ => self.b.build_return(None).unwrap(),
-                };
+                self.return_call(call);
             }
         }
     }

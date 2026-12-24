@@ -1,5 +1,7 @@
 // Tail calls where nothing is left to do.
 // expect: 1000000 0
+// expect: even 300000
+// expect: caught at 0
 class R implements Disposable { public dispose(): void { closed++ } }
 let closed = 0
 function count(n: int, acc: int): int {
@@ -13,3 +15,29 @@ function count(n: int, acc: int): int {
   return tailcall count(n - 1, acc + 1)
 }
 println(`${count(1000000, 0)} ${closed - 1}`)
+// Two functions, with arguments and a result that the collector traces.
+function even(n: int, name: string, seen: int[]): string {
+  if (n == 0) {
+    using r = new R()
+    return `${name} ${seen[0]}`
+  }
+  return tailcall odd(n - 1, "even", seen)
+}
+function odd(n: int, name: string, seen: int[]): string {
+  if (n == 0) return "odd"
+  return tailcall even(n - 1, name, [seen[0] + 2])
+}
+println(even(300000, "", [0]))
+// One without a result, that throws at the end.
+function down(n: int): void throws Error {
+  if (n == 0) {
+    using r = new R()
+    throw new Error(`at ${n}`)
+  }
+  return tailcall down(n - 1)
+}
+try {
+  down(300000)
+} catch (e) {
+  println(`caught ${e.message}`)
+}

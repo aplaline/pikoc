@@ -3692,15 +3692,12 @@ impl FnBuilder<'_, '_> {
             (g.env, g.captures, g.yields.clone())
         };
         let state_place = Place::deref(env).field(captures);
+        // The yields share one save of the frame, and one restore (else the code grows with their
+        // number times the variables').
+        let leave = self.new_block();
+        let out = self.temp(ret.clone());
         for (k, (save, value, _)) in yields.iter().enumerate() {
             self.switch_to(*save);
-            for (l, slot) in &frame {
-                self.assign(
-                    Place::deref(env).field(*slot),
-                    Rvalue::Use(Operand::Copy(Place::local(*l))),
-                    span,
-                );
-            }
             self.assign(
                 state_place.clone(),
                 Rvalue::Use(Operand::Const(Const::Int(k as i128 + 1, IntTy::I64))),
@@ -3708,8 +3705,18 @@ impl FnBuilder<'_, '_> {
             );
             let elem = self.locals[value.0 as usize].ty.clone();
             let v = self.convert(Operand::Copy(Place::local(*value)), &elem, ret, span);
-            self.terminate(Terminator::Return(Some(v)));
+            self.assign(Place::local(out), Rvalue::Use(v), span);
+            self.terminate(Terminator::Goto(leave));
         }
+        self.switch_to(leave);
+        for (l, slot) in &frame {
+            self.assign(
+                Place::deref(env).field(*slot),
+                Rvalue::Use(Operand::Copy(Place::local(*l))),
+                span,
+            );
+        }
+        self.terminate(Terminator::Return(Some(Operand::Copy(Place::local(out)))));
         // Dispatch: 0 starts, k resumes after yield k (restoring the frame), else done.
         self.switch_to(dispatch);
         let state = self.rvalue_to_temp(
@@ -3744,8 +3751,9 @@ impl FnBuilder<'_, '_> {
             });
             self.switch_to(yes);
             match resume {
-                None => self.terminate(Terminator::Goto(start)),
-                Some(r) => {
+                None => {
+                    self.terminate(Terminator::Goto(start));
+                    self.switch_to(no);
                     for (l, slot) in &frame {
                         self.assign(
                             Place::local(*l),
@@ -3753,8 +3761,8 @@ impl FnBuilder<'_, '_> {
                             span,
                         );
                     }
-                    self.terminate(Terminator::Goto(r));
                 }
+                Some(r) => self.terminate(Terminator::Goto(r)),
             }
             self.switch_to(no);
         }

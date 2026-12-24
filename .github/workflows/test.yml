@@ -104,7 +104,8 @@ jobs:
     name: test (macos-latest)
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 60
+    # (It takes about an hour. The merge queue waits 90 minutes for its checks.)
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
 

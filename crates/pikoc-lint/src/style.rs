@@ -116,6 +116,7 @@ impl Style<'_, '_, '_> {
     fn extra_paren(&mut self, e: &Expr) {
         if let ExprKind::Paren(inner) = &e.kind
             && !matches!(inner.kind, ExprKind::Object { .. } | ExprKind::Block(_))
+            && self.parens_not_needed(inner)
             && self.parens.insert(e.span)
         {
             self.warn(
@@ -126,6 +127,28 @@ impl Style<'_, '_, '_> {
                 "remove them",
             );
         }
+    }
+
+    /// Whether `e` reads the same without parentheses: no line of it would end the statement,
+    /// and it doesn't start with a `{`, a block's (`({ a } = b)`).
+    fn parens_not_needed(&self, e: &Expr) -> bool {
+        let (tokens, _) = pikoc_syntax::lexer::lex(self.cx.file, self.cx.src(e.span));
+        let mut depth = 0;
+        pikoc_syntax::newline::filter(tokens)
+            .iter()
+            .enumerate()
+            .all(|(i, t)| {
+                match t.kind {
+                    TokenKind::Punct(Punct::LBrace) if i == 0 => return false,
+                    TokenKind::Punct(Punct::LBrace | Punct::LParen | Punct::LBracket)
+                    | TokenKind::TemplateHead(_) => depth += 1,
+                    TokenKind::Punct(Punct::RBrace | Punct::RParen | Punct::RBracket)
+                    | TokenKind::TemplateTail { .. } => depth -= 1,
+                    TokenKind::Newline => return depth > 0,
+                    _ => {}
+                }
+                true
+            })
     }
 
     fn paren_ctx(&mut self, s: &Stmt) {

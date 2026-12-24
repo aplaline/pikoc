@@ -1035,3 +1035,14 @@ fn same_conditions_have_the_same_strings() {
     assert_eq!(chain("s == \"ab\""), 0);
     assert_eq!(chain("s==\"a b\""), 1);
 }
+
+#[test]
+fn needed_parentheses_stay() {
+    let n = |text: &str| rule("extraParens", text).lines().count();
+    assert_eq!(n("const a = 1\nconst b = (a\n  + 2)\nprintln(b)\n"), 0);
+    assert_eq!(n("const a = 1\nconst b = (a +\n  2)\nprintln(b)\n"), 1);
+    assert_eq!(
+        n("const xs = [1]\nconst b = (xs.map((x) => {\n  println(x)\n  x\n}))\nprintln(b)\n"),
+        1
+    );
+}

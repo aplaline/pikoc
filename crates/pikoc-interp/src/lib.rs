@@ -1695,7 +1695,7 @@ fn float_body(x: f64, is_f32: bool, spec: &FormatSpec) -> (bool, String) {
     }
     let neg = x < 0.0;
     let a = x.abs();
-    if a.is_infinite() {
+    if a.is_infinite() || (spec.kind == Kind::Percent && (a * 100.0).is_infinite()) {
         return (neg, "Infinity".into());
     }
     let p = spec.precision.map(|p| p as usize);

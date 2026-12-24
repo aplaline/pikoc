@@ -263,7 +263,8 @@ export default async function init(options = {}) {
     fmt_spec_f64(v, isF32, ...a) {
       const f = spec(...a);
       if (Number.isNaN(v)) return mk(pad(false, "", "NaN", true, f));
-      const body = Number.isFinite(v) ? floatBody(Math.abs(v), isF32 !== 0, f) : "Infinity";
+      // (9: a percentage, which can be infinite when the value isn't.)
+      const body = Number.isFinite(f.kind === 9 ? v * 100 : v) ? floatBody(Math.abs(v), isF32 !== 0, f) : "Infinity";
       return mk(pad(v < 0, "", body, true, f));
     },
     fmt_spec_str(r, ...a) {

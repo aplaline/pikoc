@@ -897,7 +897,8 @@ PikocStr *pikoc_fmt_f64(double v, int32_t is_f32, const PikocFmt *f) {
         buf_puts(&body, "NaN");
     } else {
         neg = v < 0;
-        if (isinf(v)) buf_puts(&body, "Infinity");
+        /* (9: a percentage, which can be infinite when the value isn't.) */
+        if (isinf(v) || (f->kind == 9 && isinf(v * 100))) buf_puts(&body, "Infinity");
         else put_float_body(&body, fabs(v), is_f32 != 0, f);
     }
     return pad(neg, "", &body, true, f);

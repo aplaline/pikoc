@@ -956,3 +956,45 @@ fn early_uses() {
     );
     assert!(!off.contains("W0066"), "{off}");
 }
+
+/// `text` after `lint --fix`, with `lib.pi` beside it.
+fn fixed(name: &str, text: &str) -> String {
+    let d = dir(name);
+    std::fs::write(d.join("project.json"), "{}").unwrap();
+    std::fs::write(
+        d.join("lib.pi"),
+        "export default function dflt(): int { return 1 }\nexport function y(): int { return 2 }\nexport function z(): int { return 3 }\n",
+    )
+    .unwrap();
+    let path = d.join("main.pi");
+    let (cfg, _) = Config::for_dir(&d);
+    let mut text = text.to_string();
+    for _ in 0..10 {
+        let (checked, warnings) = lint_file(&path, &text, &cfg);
+        match crate::apply_fixes(&text, crate::entry_file(&checked), &warnings) {
+            Some(next) => text = next,
+            None => break,
+        }
+    }
+    text
+}
+
+#[test]
+fn fixes_of_default_imports() {
+    for (names, uses, want) in [
+        ("d, { y }", "y()", "{ y }"),
+        ("d, { y }", "d()", "d"),
+        ("d, { y, z }", "d()", "d"),
+        ("d, { y, z }", "z()", "{ z }"),
+        ("d, { y, z }", "d() + y()", "d, { y }"),
+        ("d, { y, z }", "d() + z()", "d, { z }"),
+    ] {
+        assert_eq!(
+            fixed(
+                "default_imports",
+                &format!("import {names} from \"./lib\"\nprintln({uses})\n")
+            ),
+            format!("import {want} from \"./lib\"\nprintln({uses})\n")
+        );
+    }
+}

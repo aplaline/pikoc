@@ -65,8 +65,34 @@ impl Ord for Version {
                 (true, true) => Ordering::Equal,
                 (true, false) => Ordering::Greater,
                 (false, true) => Ordering::Less,
-                (false, false) => self.pre.cmp(&o.pre),
+                (false, false) => compare_pre(&self.pre, &o.pre),
             })
+    }
+}
+
+/// The order of two pre-release parts (semver.org, §11): identifier by identifier, numbers by
+/// value and before names, a longer one after its prefix (`beta.2` < `beta.10` < `beta.x`).
+fn compare_pre(a: &str, b: &str) -> Ordering {
+    let (mut a, mut b) = (a.split('.'), b.split('.'));
+    loop {
+        let (x, y) = match (a.next(), b.next()) {
+            (Some(x), Some(y)) => (x, y),
+            (x, y) => return x.is_some().cmp(&y.is_some()),
+        };
+        let numeric = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
+        let order = match (numeric(x), numeric(y)) {
+            (true, true) => {
+                // (By length, then digits: they can be of any size.)
+                let (x, y) = (x.trim_start_matches('0'), y.trim_start_matches('0'));
+                x.len().cmp(&y.len()).then_with(|| x.cmp(y))
+            }
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            (false, false) => x.cmp(y),
+        };
+        if order != Ordering::Equal {
+            return order;
+        }
     }
 }
 
@@ -145,7 +171,7 @@ impl fmt::Display for Range {
 }
 
 fn comparator(s: &str) -> Result<Comparator, String> {
-    let (op, rest) = [
+    let (given, rest) = [
         (">=", Op::GreaterEq),
         ("<=", Op::LessEq),
         (">", Op::Greater),
@@ -156,7 +182,7 @@ fn comparator(s: &str) -> Result<Comparator, String> {
     ]
     .iter()
     .find_map(|(p, op)| s.strip_prefix(p).map(|r| (*op, r.trim())))
-    .unwrap_or((Op::Caret, s));
+    .map_or((None, s), |(op, rest)| (Some(op), rest));
     let (nums, pre) = match rest.split_once('-') {
         Some((n, p)) => (n, p.to_string()),
         None => (rest, String::new()),
@@ -183,7 +209,11 @@ fn comparator(s: &str) -> Result<Comparator, String> {
     if nums.is_empty() {
         return Err(format!("`{s}` isn't a version requirement"));
     }
-    let op = if wildcard { Op::Wildcard } else { op };
+    // (`>=1.x` is `>=1`: the operator stays, for the parts given.)
+    let op = match given {
+        None | Some(Op::Exact) if wildcard => Op::Wildcard,
+        op => op.unwrap_or(Op::Caret),
+    };
     Ok(Comparator {
         op,
         major: nums[0],
@@ -297,5 +327,42 @@ mod tests {
         assert_eq!(Version::parse("0.4.1").unwrap().compat_key(), "0.4");
         assert_eq!(Version::parse("0.0.7").unwrap().compat_key(), "0.0.7");
         assert!(Version::parse("1.0.0-rc.1").unwrap() < Version::parse("1.0.0").unwrap());
+    }
+
+    #[test]
+    fn prereleases_are_ordered_by_identifier() {
+        // (semver.org's own example, and numbers of several digits.)
+        let order = [
+            "1.0.0-alpha",
+            "1.0.0-alpha.1",
+            "1.0.0-alpha.beta",
+            "1.0.0-beta",
+            "1.0.0-beta.2",
+            "1.0.0-beta.11",
+            "1.0.0-rc.1",
+            "1.0.0",
+        ];
+        let v = |s: &str| Version::parse(s).unwrap();
+        for w in order.windows(2) {
+            assert!(v(w[0]) < v(w[1]), "{} < {}", w[0], w[1]);
+        }
+        assert!(
+            Range::parse("^1.0.0-beta.2")
+                .unwrap()
+                .matches(&v("1.0.0-beta.10"))
+        );
+    }
+
+    #[test]
+    fn wildcards_keep_their_operator() {
+        let m = |r: &str, s: &str| {
+            Range::parse(r)
+                .unwrap()
+                .matches(&Version::parse(s).unwrap())
+        };
+        assert!(m(">=1.x", "2.3.0") && m(">=1.x", "1.0.0") && !m(">=1.x", "0.9.0"));
+        assert!(m("<2.x", "1.9.0") && !m("<2.x", "2.1.0"));
+        assert!(m("1.x", "1.9.0") && !m("1.x", "2.0.0"));
+        assert!(m("=1.2.*", "1.2.7") && !m("=1.2.*", "1.3.0"));
     }
 }

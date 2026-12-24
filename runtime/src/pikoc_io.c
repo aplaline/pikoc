@@ -1072,6 +1072,10 @@ static char kind_char(mode_t m) {
 }
 
 static int mkdir_all(char *path) {
+    if (!*path) {
+        errno = ENOENT;
+        return -1;
+    }
     for (char *p = path + 1; *p; p++) {
         if (*p != '/') continue;
         *p = 0;

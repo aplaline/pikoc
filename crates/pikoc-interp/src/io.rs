@@ -876,7 +876,10 @@ impl Interp<'_, '_> {
                 }
             }
             6 => {
-                let r = if a != 0 {
+                let r = if s.is_empty() {
+                    // (`create_dir_all` takes it for the current one.)
+                    Err(std::io::Error::from_raw_os_error(2))
+                } else if a != 0 {
                     fs::create_dir_all(s)
                 } else {
                     fs::create_dir(s)

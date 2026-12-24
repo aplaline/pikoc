@@ -127,6 +127,10 @@ impl Parser {
     }
 
     fn assign(&mut self) -> Expr {
+        self.nested(Parser::assign_inner)
+    }
+
+    fn assign_inner(&mut self) -> Expr {
         let lhs = self.ternary();
         if let Some(op) = assign_op(self.peek()) {
             self.bump();
@@ -174,11 +178,16 @@ impl Parser {
     }
 
     fn binary(&mut self, min: u8) -> Expr {
+        self.chain(|p| p.binary_inner(min))
+    }
+
+    fn binary_inner(&mut self, min: u8) -> Expr {
         let mut lhs = self.as_expr();
         while let Some((prec, kind)) = binary_op(self.peek()) {
             if prec < min {
                 break;
             }
+            self.deeper();
             let op_span = self.bump().span;
             // `a === b`: `==` (#390; pikoc's `==` never converts between types).
             if matches!(kind, BinKind::Op(BinOp::Eq | BinOp::Ne)) && self.at(Punct::Eq) {
@@ -342,6 +351,10 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Expr {
+        self.nested(Parser::unary_inner)
+    }
+
+    fn unary_inner(&mut self) -> Expr {
         let start = self.span();
         let op = match self.peek() {
             TokenKind::Punct(Punct::Minus) => Some(UnOp::Neg),
@@ -401,8 +414,16 @@ impl Parser {
         true
     }
 
-    fn postfix(&mut self, mut e: Expr) -> Expr {
+    fn postfix(&mut self, e: Expr) -> Expr {
+        self.chain(|p| p.postfix_inner(e))
+    }
+
+    fn postfix_inner(&mut self, mut e: Expr) -> Expr {
+        let mut first = true;
         loop {
+            if !std::mem::take(&mut first) {
+                self.deeper();
+            }
             match self.peek().clone() {
                 TokenKind::Punct(Punct::Dot) => {
                     let dot = self.bump().span;

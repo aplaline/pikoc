@@ -255,6 +255,18 @@ fn main() -> ExitCode {
     {
         pikoc_driver::use_own_clang(exe, rd);
     }
+    // The compiler's passes recurse as deeply as the source nests, far past what the main
+    // thread's stack holds (1 MB on Windows).
+    std::thread::Builder::new()
+        .name("pikoc".into())
+        .stack_size(1 << 30)
+        .spawn(run_cli)
+        .expect("spawn the compiler's thread")
+        .join()
+        .unwrap_or(ExitCode::from(101))
+}
+
+fn run_cli() -> ExitCode {
     let cli = Cli::parse();
     // Builds may fetch packages and update project.lock; the language server only reads them.
     if !matches!(cli.command, Some(Command::Lsp { .. })) {

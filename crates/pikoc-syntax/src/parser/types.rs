@@ -29,6 +29,10 @@ impl Parser {
 
     /// A type without a top-level `|` (used after `as`, in typed patterns, …).
     pub(crate) fn ty_no_union(&mut self) -> Type {
+        self.nested(Parser::ty_no_union_inner)
+    }
+
+    fn ty_no_union_inner(&mut self) -> Type {
         let start = self.span();
         let first = self.ty_postfix();
         if !self.at(Punct::And) {

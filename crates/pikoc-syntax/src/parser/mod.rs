@@ -22,6 +22,7 @@ pub fn parse_module(file: FileId, src: &str) -> (Module, Vec<Diagnostic>) {
     let (tokens, mut diags) = lex(file, src);
     let mut p = Parser::new(newline::filter(tokens), file);
     let module = p.module();
+    p.drop_follow_ups();
     diags.append(&mut p.diags);
     (module, diags)
 }
@@ -35,9 +36,14 @@ pub fn parse_expr(file: FileId, src: &str) -> (Expr, Vec<Diagnostic>) {
     if !p.at_eof() {
         p.error_expected("end of input");
     }
+    p.drop_follow_ups();
     diags.append(&mut p.diags);
     (e, diags)
 }
+
+/// How deeply expressions, statements, types and patterns may nest, an operator or a call in a
+/// chain (`a + b + c`, `a.b().c()`) counting as a level: the compiler's passes recurse as deeply.
+const MAX_NESTING: usize = 5000;
 
 /// Saved parser state for speculative parsing.
 struct Snapshot {
@@ -60,6 +66,11 @@ pub(crate) struct Parser {
     /// The type after `as`/`instanceof`: a `?` followed by an operand starts a ternary
     /// (`x instanceof B ? "b" : "a"`, #425), not a nullable type.
     pub(crate) in_expr_type: bool,
+    /// Levels of nesting around the current token.
+    depth: usize,
+    /// The source nests too deeply: the index in `diags` of the error that says so, the last one
+    /// that counts (the parser goes on at the end of the file).
+    too_deep: Option<usize>,
 }
 
 /// Tokens an expression's operand can start with (after a `?`, they make it a ternary's).
@@ -144,6 +155,8 @@ impl Parser {
             last_error_pos: None,
             in_guard: false,
             in_expr_type: false,
+            depth: 0,
+            too_deep: None,
         }
     }
 
@@ -289,6 +302,7 @@ impl Parser {
     fn restore(&mut self, s: Snapshot) {
         self.pos = s.pos;
         self.diags.truncate(s.diags);
+        self.too_deep = self.too_deep.filter(|i| *i < s.diags);
         while self.undo.len() > s.undo {
             let (i, t) = self.undo.pop().unwrap();
             self.tokens[i] = t;
@@ -306,6 +320,49 @@ impl Parser {
                 self.last_error_pos = saved_last;
                 None
             }
+        }
+    }
+
+    // ------------------------------------------------------------ nesting
+
+    /// Runs `f`, a level deeper.
+    fn nested<T>(&mut self, f: impl FnOnce(&mut Parser) -> T) -> T {
+        let depth = self.depth;
+        self.deeper();
+        let r = f(self);
+        self.depth = depth;
+        r
+    }
+
+    /// Runs `f`, which goes [`Parser::deeper`] for each link of a chain, and comes back up.
+    fn chain<T>(&mut self, f: impl FnOnce(&mut Parser) -> T) -> T {
+        let depth = self.depth;
+        let r = f(self);
+        self.depth = depth;
+        r
+    }
+
+    /// One more level, until the enclosing `nested` or `chain` is done.
+    fn deeper(&mut self) {
+        self.depth += 1;
+        if self.depth <= MAX_NESTING {
+            return;
+        }
+        if self.too_deep.is_none() {
+            self.too_deep = Some(self.diags.len());
+            self.diags.push(
+                Diagnostic::error(codes::TOO_DEEP, "this is nested too deeply")
+                    .primary(self.span(), "the compiler gives up here")
+                    .help("split it up, with variables or functions for the parts"),
+            );
+        }
+        self.pos = self.tokens.len() - 1;
+    }
+
+    /// Drops the errors that follow from giving up at [`MAX_NESTING`].
+    fn drop_follow_ups(&mut self) {
+        if let Some(i) = self.too_deep {
+            self.diags.truncate(i + 1);
         }
     }
 

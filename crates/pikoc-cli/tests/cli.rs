@@ -177,3 +177,35 @@ fn arguments_and_variables_that_are_not_utf8() {
     std::fs::remove_dir_all(&dir).ok();
     assert_eq!(String::from_utf8_lossy(&interp.stdout), "a\u{fffd}b 3 \n");
 }
+
+/// Deeply nested source compiles, and what's too deep is an error (both overflowed the stack).
+#[test]
+fn deeply_nested_source() {
+    let dir = std::env::temp_dir().join(format!("pikoc-nesting-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |src: String| {
+        std::fs::write(dir.join("a.pi"), src).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+            .current_dir(&dir)
+            .args(["run", "--interp", "a.pi"])
+            .output()
+            .expect("run pikoc");
+        (
+            out.status.code(),
+            String::from_utf8_lossy(&out.stdout).into_owned(),
+            String::from_utf8_lossy(&out.stderr).into_owned(),
+        )
+    };
+    let parens = |n: usize| format!("println({}1{})\n", "(".repeat(n), ")".repeat(n));
+    let sum = |n: usize| format!("let a = 1\nprintln({}a)\n", "a + ".repeat(n));
+    let ok = [run(parens(1000)), run(sum(2000))];
+    let deep = [run(parens(20_000)), run(sum(20_000))];
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(ok[0], (Some(0), "1\n".into(), String::new()));
+    assert_eq!(ok[1], (Some(0), "2001\n".into(), String::new()));
+    for (code, _, err) in deep {
+        assert_eq!(code, Some(1), "{err}");
+        assert_eq!(err.matches("error[").count(), 1, "{err}");
+        assert!(err.contains("E0108"), "{err}");
+    }
+}

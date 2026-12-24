@@ -906,7 +906,19 @@ int64_t pikoc_crypto_op(int64_t op, const uint8_t *in, size_t n, uint8_t **out, 
             return 0;
         }
         if (alg != 3 || !fields(in, n, f, 3) || f[0].n != 32) return -1;
-        uint8_t v = (uint8_t)(f[2].n == 64 && ed25519_verify(f[2].p, f[1].p, f[1].n, f[0].p));
+        /* The signature's S must be below the group's order L (RFC 8032 §5.1.7), which the
+         * library doesn't check: S + L would be a second signature of the same message. */
+        static const uint8_t L[32] = {0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58,
+                                      0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+                                      0,    0,    0,    0,    0,    0,    0,    0,
+                                      0,    0,    0,    0,    0,    0,    0,    0x10};
+        int below = 0;
+        for (int i = 31; f[2].n == 64 && i >= 0; i--) {
+            if (f[2].p[32 + i] == L[i]) continue;
+            below = f[2].p[32 + i] < L[i];
+            break;
+        }
+        uint8_t v = (uint8_t)(below && ed25519_verify(f[2].p, f[1].p, f[1].n, f[0].p));
         put_bytes(out, out_len, &v, 1);
         return 0;
     }

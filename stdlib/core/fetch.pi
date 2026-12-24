@@ -1559,6 +1559,8 @@ class __FetchControl {
   timers: int[] = []
   stops: (() => void)[] = []
   done: bool = false
+  /// Called when it has settled.
+  public ended: (() => void)? = null
   /// Whether the last response's body is still to be read: the fetch goes on until it ends.
   public streaming: bool = false
 
@@ -1604,6 +1606,9 @@ class __FetchControl {
   /// The fetch has settled: its timers go (they'd keep the program alive) and it can't stop.
   public finish(): void {
     this.done = true
+    const f = this.ended
+    this.ended = null
+    if (f != null) f()
     for (const t of this.timers) clearTimeout(t)
     this.timers = []
   }
@@ -1684,7 +1689,8 @@ async function fetch(
   if (signal != null) {
     signal.throwIfAborted()
     const s: AbortSignal = signal
-    s.__onAbort(() => ctl.stop(s.reason ?? new AbortError("This operation was aborted")))
+    const id = s.__onAbort(() => ctl.stop(s.reason ?? new AbortError("This operation was aborted")))
+    ctl.ended = () => s.__offAbort(id)
   }
   const total = init.timeout ?? req.__timeout
   if (total != null) {

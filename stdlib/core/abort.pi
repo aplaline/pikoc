@@ -55,7 +55,8 @@ class AbortSignal extends EventTarget {
   public reason: AbortError? = null
   /// Called once when it's aborted (`addEventListener("abort", …)` adds more).
   public onabort: (() => void)? = null
-  plain: (() => void)[] = []
+  public __plain: Map<int, () => void> = new Map<int, () => void>()
+  lastPlain: int = 0
 
   /// A signal that isn't aborted (`AbortController` makes one; `AbortSignal.abort` and
   /// `AbortSignal.timeout` make others).
@@ -68,13 +69,21 @@ class AbortSignal extends EventTarget {
   constructor() {}
 
   /// Calls `f` once this is aborted (at once, in a microtask, if it is already): the
-  /// library's own use, beside the `EventTarget` listeners.
-  public __onAbort(f: () => void): void {
+  /// library's own use, beside the `EventTarget` listeners. A number for `__offAbort`.
+  public __onAbort(f: () => void): int {
     if (this.aborted) {
       queueMicrotask(f)
-      return
+      return 0
     }
-    this.plain.push(f)
+    this.lastPlain += 1
+    this.__plain.set(this.lastPlain, f)
+    return this.lastPlain
+  }
+
+  /// Forgets an `__onAbort` function: what it was for is over, and the signal may live on (one for
+  /// the whole program, say).
+  public __offAbort(id: int): void {
+    this.__plain.delete(id);
   }
 
   /// Throws the `AbortError` if it has been aborted.
@@ -105,8 +114,9 @@ class AbortSignal extends EventTarget {
     if (f != null) {
       f()
     }
-    const ls = this.plain
-    this.plain = []
+    const ls: (() => void)[] = []
+    this.__plain.forEach((f) => ls.push(f))
+    this.__plain.clear()
     for (const l of ls) {
       l()
     }

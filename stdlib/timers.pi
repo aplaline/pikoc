@@ -29,10 +29,14 @@ export function delay(ms: int, signal: AbortSignal? = null): Promise<void, Abort
       return p
     }
   }
-  const id = setTimeout(() => p.__resolve(__void()), ms)
+  let listener = 0
+  const id = setTimeout(() => {
+    if (signal != null) signal.__offAbort(listener)
+    p.__resolve(__void())
+  }, ms)
   if (signal != null) {
     const s: AbortSignal = signal
-    s.__onAbort(() => {
+    listener = s.__onAbort(() => {
       clearTimeout(id)
       const r = s.reason
       if (r != null) {

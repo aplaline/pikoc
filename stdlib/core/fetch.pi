@@ -1148,9 +1148,10 @@ function __breaksLine(s: string): bool {
 }
 
 /// Writes a head and `msg`'s body (`Content-Length` when known, else chunked; `noBody`:
-/// headers only).
+/// headers only). `unframed`: neither header, for a response that has no body (204, 304) or, to
+/// an HTTP/1.0 client, one of unknown length, which ends with the connection.
 async function __writeMessage(conn: Conn, start: string, extra: [string, string][], msg: __Body,
-  noBody: bool): Promise<void> throws Error {
+  noBody: bool, unframed: bool = false): Promise<void> throws Error {
   const n = msg.__length()
   let head = `${start}\r\n`
   for (const [k, v] of extra) {
@@ -1161,7 +1162,9 @@ async function __writeMessage(conn: Conn, start: string, extra: [string, string]
       head = `${head}${k}: ${v}\r\n`
     }
   }
-  if (n != null) {
+  if (unframed) {
+    head = `${head}\r\n`
+  } else if (n != null) {
     head = `${head}content-length: ${n}\r\n\r\n`
   } else {
     head = `${head}transfer-encoding: chunked\r\n\r\n`
@@ -1178,13 +1181,15 @@ async function __writeMessage(conn: Conn, start: string, extra: [string, string]
     }
   } else if (s != null) {
     for await (const chunk of s) {
-      if (chunk.length > 0) {
+      if (chunk.length > 0 && unframed) {
+        await conn.write(chunk)
+      } else if (chunk.length > 0) {
         await conn.writeText(`${chunk.length:x}\r\n`)
         await conn.write(chunk)
         await conn.writeText("\r\n")
       }
     }
-    await conn.writeText("0\r\n\r\n")
+    if (!unframed) await conn.writeText("0\r\n\r\n")
   }
 }
 

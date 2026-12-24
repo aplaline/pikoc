@@ -182,6 +182,7 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
       let res: Response = __plain(400)
       let keepAlive = false
       let head = false
+      let old = false
       try {
         const h = __parseHead(text)
         const method = h.first.toUpperCase()
@@ -190,6 +191,7 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
         if (!__isToken(h.first) || (version != "HTTP/1.1" && version != "HTTP/1.0")) {
           throw new TypeError("bad request line")
         }
+        old = version == "HTTP/1.0"
         const connection = h.headers.get("connection")
         keepAlive = version == "HTTP/1.1" &&
           (connection == null || connection.toLowerCase() != "close")
@@ -268,8 +270,10 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
       if (server.__closing) {
         keepAlive = false
       }
+      const empty = res.status == 204 || res.status == 304
       await __writeMessage(conn, `HTTP/1.1 ${res.status} ${res.statusText}`,
-        [["connection", if (keepAlive) "keep-alive" else "close"]], res, head)
+        [["connection", if (keepAlive) "keep-alive" else "close"]], res, head || empty,
+        empty || (old && res.__length() == null))
       if (!keepAlive) {
         break
       }

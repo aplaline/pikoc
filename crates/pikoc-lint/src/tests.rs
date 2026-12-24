@@ -1004,3 +1004,9 @@ fn bigint_literals_use_the_import() {
     let text = "import { BigInt } from \"std/math\"\nprintln(10n * 3n)\n";
     assert_eq!(fixed("bigint_import", text), text);
 }
+
+#[test]
+fn explicit_return_leaves_functions_without_a_value() {
+    let text = "type V = void\nlet count = 0\nasync function inc(): Promise<void> {\n  count++\n}\nfunction g(): V {\n  count + 1\n}\nclass A {\n  public static async m(): Promise<V> {\n    count + 1\n  }\n}\nawait inc()\nawait A.m()\ng()\nprintln(count)\n";
+    assert_eq!(fixed("void_results", text), text);
+}

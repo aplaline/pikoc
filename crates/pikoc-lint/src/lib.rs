@@ -53,7 +53,7 @@ pub fn lint(checked: &Checked, file: FileId, cfg: &Config) -> Vec<Diagnostic> {
         docs::check(&module, text, file, checked, &mut out);
     }
     if cfg.on("explicitReturn").is_some() {
-        returns::check(&module, text, &mut out);
+        returns::check(&module, text, file, checked, &mut out);
     }
     let cx = cx::Cx::new(&module, text, file, checked, cfg);
     sizes::check(&cx, &mut out);

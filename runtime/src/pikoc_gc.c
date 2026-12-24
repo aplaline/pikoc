@@ -1433,9 +1433,18 @@ static void finish_marking(void) {
     sweep_cursor = all_blocks;
 }
 
-/* For the message encoder: the heap object containing `p` (its data, size and layout). */
+/* For the message encoder: the object (of the heap or an arena) containing `p` (its data, size and layout). */
 void *pikoc_gc_find_object(const void *p, int64_t *size, const PikocLayout **layout) {
     Obj *o = find_object(p);
+    if (!o && arena_level_of(p)) {
+        /* (An arena's, which ends before the message is read. Only its chunk is searched.) */
+        const Block *b = table_get((uintptr_t)p >> BLOCK_SHIFT);
+        for (char *c = b->cells; !o && c < b->bump;) {
+            Obj *at = (Obj *)c;
+            c += sizeof(Obj) + (((size_t)at->size + 15) & ~(size_t)15);
+            if ((const char *)p >= (const char *)(at + 1) && (const char *)p < c) o = at;
+        }
+    }
     if (!o) return NULL;
     *size = o->size;
     *layout = o->layout;

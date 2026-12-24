@@ -11150,7 +11150,8 @@ impl FnBuilder<'_, '_> {
 
 /// A literal pattern's value as a constant of the matched type.
 fn lit_const(l: &hir::LitPat, ty: &Ty) -> Const {
-    match (l, ty) {
+    // (A member of `1 | "one"` is a literal type.)
+    match (l, &ty.erase()) {
         (hir::LitPat::Int(v), Ty::Int(it)) => Const::Int(*v, *it),
         (hir::LitPat::Int(v), Ty::Float(ft)) => Const::Float(*v as f64, *ft),
         (hir::LitPat::Float(v), Ty::Float(ft)) => Const::Float(*v, *ft),

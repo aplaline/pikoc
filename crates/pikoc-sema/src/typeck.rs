@@ -608,6 +608,18 @@ fn tuple_rows(e: &Expr) -> Option<usize> {
     mixed.then_some(n)
 }
 
+/// Whether a `from` that upcasts to `to` is the same bits as a `to`: nothing converts what a
+/// function returns.
+fn same_form(from: &Ty, to: &Ty) -> bool {
+    match (from, to) {
+        (Ty::Nullable(a), Ty::Nullable(b)) => same_form(a, b),
+        (Ty::Class(..), Ty::Nullable(b)) => matches!(**b, Ty::Class(..)),
+        (Ty::Class(..), Ty::Class(..)) | (Ty::Iface(..), Ty::Iface(..)) => true,
+        (Ty::Fn(p1, ..), Ty::Fn(p2, ..)) => p1.len() == p2.len(),
+        _ => from == to,
+    }
+}
+
 /// Expressions whose type comes from what's expected (literals, `[]`, `null`, `{ … }`):
 /// generic inference looks at the other arguments first.
 fn needs_context(e: &Expr) -> bool {
@@ -892,6 +904,14 @@ impl<'p> Checker<'p> {
                 want.ty, want.ty
             ));
         }
+        if let (Ty::Fn(p1, r1, _), Ty::Fn(p2, r2, _)) = (found, &want.ty)
+            && p1.len() <= p2.len()
+            && (self.upcasts(r1, r2) || r1.widens_to(r2))
+        {
+            d = d.help(format!(
+                "a function's result isn't converted from `{r1}` to `{r2}`: wrap it, `(…) => f(…)`"
+            ));
+        }
         if let Ty::Nullable(inner) = found
             && inner.widens_to(&want.ty)
         {
@@ -915,7 +935,7 @@ impl<'p> Checker<'p> {
             (Ty::Fn(p1, r1, t1), Ty::Fn(p2, r2, t2))
                 if p1.len() <= p2.len()
                     && p1[..] == p2[..p1.len()]
-                    && (r1 == r2 || self.upcasts(r1, r2)) =>
+                    && (r1 == r2 || (self.upcasts(r1, r2) && same_form(r1, r2))) =>
             {
                 t1.iter().all(|t| {
                     t2.iter().any(|d| match (t, d) {

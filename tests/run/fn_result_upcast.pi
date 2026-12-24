@@ -1,0 +1,14 @@
+// Functions returning a subclass, where one returning the base class is expected.
+// expect: b b true C
+class A { public virtual name(): string { return "a" } }
+class B extends A { public override name(): string { return "b" } }
+interface I { m(): string }
+class C implements I { public m(): string { return "C" } }
+function make(): C { return new C() }
+const b = (): B => new B()
+const f: () => A = b
+const g: () => A? = b
+const n = (): B? => null
+const h: () => A? = n
+const i: () => I = () => make()
+println(`${f().name()} ${g()?.name() ?? "null"} ${h() == null} ${i().m()}`)

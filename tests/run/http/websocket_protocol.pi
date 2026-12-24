@@ -1,0 +1,72 @@
+// Frames RFC 6455 doesn't allow fail the connection with a close code, whatever their length
+// says: one length ended the whole server.
+// expect: text: echo hi
+// expect: in pieces: echo hi
+// expect: negative length: close 1002
+// expect: huge length: close 1009
+// expect: huge second piece: close 1009
+// expect: not masked: close 1002
+// expect: unknown opcode: close 1002
+// expect: continues nothing: close 1002
+// expect: message in a message: close 1002
+// expect: ping in pieces: close 1002
+// expect: big ping: close 1002
+// expect: one byte of close: close 1002
+// expect: reserved close code: close 1002
+// expect: close: close 1000
+import { serve, upgradeWebSocket } from "std/http"
+import { connect } from "std/net"
+
+const server = await serve({ port: 0 }, async (req) => {
+  const up = upgradeWebSocket(req, "", { compress: false })
+  up.socket.onmessage = (e) => match (e.data) {
+    s: string => up.socket.send(`echo ${s}`),
+    _ => {},
+  }
+  return up.response
+})
+
+/// A frame with its payload masked by zeros, i.e. as it is; `length`: the 8 bytes of a long one.
+function frame(first: int, payload: int[], masked: bool = true, length: int[] = []): int[] {
+  const m = if (masked) 128 else 0
+  const long = length.length > 0
+  const head = [first, m | (if (long) 127 else payload.length), ...length]
+  const key: int[] = if (masked) [0, 0, 0, 0] else []
+  return [...head, ...key, ...payload]
+}
+
+async function ask(name: string, frames: int[]): Promise<void> throws Error {
+  const c = await connect(server.addr.port)
+  await c.writeText(
+    "GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n"
+  )
+  await c.read()
+  await c.write(Uint8Array.from(frames))
+  // (The answer is one short frame.)
+  const a = await c.read()
+  if (a == null) {
+    println(`${name}: closed`)
+  } else if (a[0] == 0x88) {
+    println(`${name}: close ${(a[2] as int) * 256 + (a[3] as int)}`)
+  } else {
+    println(`${name}: ${new TextDecoder().decode(a.subarray(2))}`)
+  }
+  c.close()
+}
+const hi = [104, 105]
+await ask("text", frame(0x81, hi))
+await ask("in pieces", [...frame(0x01, [104]), ...frame(0x00, []), ...frame(0x80, [105])])
+await ask("negative length", frame(0x81, hi, true, [255, 255, 255, 255, 255, 255, 255, 240]))
+await ask("huge length", frame(0x81, hi, true, [127, 255, 255, 255, 255, 255, 255, 255]))
+await ask("huge second piece",
+  [...frame(0x01, hi), ...frame(0x80, hi, true, [127, 255, 255, 255, 255, 255, 255, 255])])
+await ask("not masked", frame(0x81, hi, false))
+await ask("unknown opcode", frame(0x83, hi))
+await ask("continues nothing", frame(0x80, hi))
+await ask("message in a message", [...frame(0x01, hi), ...frame(0x82, hi)])
+await ask("ping in pieces", frame(0x09, hi))
+await ask("big ping", [0x89, 0xFE, 0, 126, 0, 0, 0, 0, ...Array.from({ length: 126 }, (_, i) => i)])
+await ask("one byte of close", frame(0x88, [3]))
+await ask("reserved close code", frame(0x88, [3, 237]))
+await ask("close", frame(0x88, [3, 232]))
+await server.shutdown()

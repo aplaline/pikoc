@@ -672,14 +672,16 @@ class URL {
       }
     }
     if (port.length > 0) {
+      let n = 0
       for (const c of port) {
-        if (!c.isDigit()) {
+        if (c < '0' || c > '9') {
           this.fail(input)
         }
-      }
-      const n = parseInt(port)
-      if (n > 65535) {
-        this.fail(input)
+        n = n * 10 + (c as u32 as int) - 48
+        // (Digit by digit: a long one would overflow.)
+        if (n > 65535) {
+          this.fail(input)
+        }
       }
       port = `${n}`
       if (port == __defaultPort(this.scheme)) {

@@ -1220,7 +1220,7 @@
               "code": "const b = new Blob([\"hello, \", Uint8Array.from([119, 111, 114, 108, 100])], type: \"text/plain\")\nprintln(b.size)           // 12\nprintln(b.type)           // text/plain\nprintln(await b.text())   // hello, world"
             }
           ],
-          "source": "core/fetch.pi:1714",
+          "source": "core/fetch.pi:1724",
           "members": [
             {
               "name": "type",
@@ -1228,7 +1228,7 @@
               "signature": "public readonly type: string",
               "doc": "<p>The media type it was given (<code>\"\"</code> for none), lower-cased.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1717",
+              "source": "core/fetch.pi:1727",
               "members": []
             },
             {
@@ -1242,7 +1242,7 @@
                   "code": "const b = new Blob([\"ab\", new Blob([\"c\"])])\nprintln(b.size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1726",
+              "source": "core/fetch.pi:1736",
               "members": []
             },
             {
@@ -1256,7 +1256,7 @@
                   "code": "println(new Blob([\"héllo\"]).size)   // 6"
                 }
               ],
-              "source": "core/fetch.pi:1738",
+              "source": "core/fetch.pi:1748",
               "members": []
             },
             {
@@ -1270,7 +1270,7 @@
                   "code": "println(await new Blob([\"hi\"]).text())   // hi"
                 }
               ],
-              "source": "core/fetch.pi:1748",
+              "source": "core/fetch.pi:1758",
               "members": []
             },
             {
@@ -1284,7 +1284,7 @@
                   "code": "const bytes = await new Blob([\"ab\"]).bytes()\nprintln(bytes.get(0))   // 97"
                 }
               ],
-              "source": "core/fetch.pi:1759",
+              "source": "core/fetch.pi:1769",
               "members": []
             },
             {
@@ -1298,7 +1298,7 @@
                   "code": "const buf = await new Blob([\"abc\"]).arrayBuffer()\nprintln(buf.byteLength)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1770",
+              "source": "core/fetch.pi:1780",
               "members": []
             },
             {
@@ -1312,7 +1312,7 @@
                   "code": "const b = new Blob([\"hello\"])\nprintln(await b.slice(1, 3).text())   // el\nprintln(await b.slice(-2).text())     // lo"
                 }
               ],
-              "source": "core/fetch.pi:1783",
+              "source": "core/fetch.pi:1793",
               "members": []
             },
             {
@@ -1326,7 +1326,7 @@
                   "code": "for await (const chunk of new Blob([\"abc\"]).stream()) {\n  println(chunk.length)   // 3\n}"
                 }
               ],
-              "source": "core/fetch.pi:1797",
+              "source": "core/fetch.pi:1807",
               "members": []
             }
           ]
@@ -1337,7 +1337,7 @@
           "signature": "type BlobPart = string | BufferSource | Blob",
           "doc": "<p>What a <code>Blob</code> is made of, as in browsers: text (UTF-8), binary data, or another blob.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1678",
+          "source": "core/fetch.pi:1688",
           "members": []
         },
         {
@@ -1369,7 +1369,7 @@
           "signature": "type BufferSource = ArrayBuffer | Uint8Array | Int32Array | Uint32Array | Float32Array | Float64Array | DataView",
           "doc": "<p>Binary data as Web APIs take it: an <code>ArrayBuffer</code>, or a view of one (a typed array or a\n<code>DataView</code>).</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1674",
+          "source": "core/fetch.pi:1684",
           "members": []
         },
         {
@@ -3824,7 +3824,7 @@
               "code": "const f = new File([\"hello\"], \"hello.txt\", { type: \"text/plain\" })\nprintln(`${f.name} ${f.size} ${f.type}`)   // hello.txt 5 text/plain"
             }
           ],
-          "source": "core/fetch.pi:1824",
+          "source": "core/fetch.pi:1834",
           "members": [
             {
               "name": "name",
@@ -3832,7 +3832,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The file's name.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1826",
+              "source": "core/fetch.pi:1836",
               "members": []
             },
             {
@@ -3841,7 +3841,7 @@
               "signature": "public readonly lastModified: int",
               "doc": "<p>When it was last modified, in milliseconds since the epoch.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1828",
+              "source": "core/fetch.pi:1838",
               "members": []
             },
             {
@@ -3855,7 +3855,7 @@
                   "code": "println(new File([new Uint8Array(3)], \"data.bin\").size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1836",
+              "source": "core/fetch.pi:1846",
               "members": []
             }
           ]
@@ -3871,7 +3871,7 @@
               "code": "const opts: FilePropertyBag = { type: \"text/plain\", lastModified: 0 }\nprintln(new File([\"hi\"], \"a.txt\", opts).lastModified)   // 0"
             }
           ],
-          "source": "core/fetch.pi:1809",
+          "source": "core/fetch.pi:1819",
           "members": [
             {
               "name": "type",
@@ -3879,7 +3879,7 @@
               "signature": "type?: string",
               "doc": "<p>The media type (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1811",
+              "source": "core/fetch.pi:1821",
               "members": []
             },
             {
@@ -3888,7 +3888,7 @@
               "signature": "lastModified?: int",
               "doc": "<p>When it was last modified (now unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1813",
+              "source": "core/fetch.pi:1823",
               "members": []
             }
           ]
@@ -4255,7 +4255,7 @@
               "code": "const form = new FormData()\nform.append(\"tag\", \"a\")\nform.append(\"tag\", \"b\")\nform.set(\"name\", \"ann\")\nprintln(form.getAll(\"tag\").length)   // 2\nprintln(form.get(\"name\"))            // ann"
             }
           ],
-          "source": "core/fetch.pi:1858",
+          "source": "core/fetch.pi:1868",
           "members": [
             {
               "name": "constructor",
@@ -4268,7 +4268,7 @@
                   "code": "println(new FormData().has(\"x\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:1868",
+              "source": "core/fetch.pi:1878",
               "members": []
             },
             {
@@ -4282,7 +4282,7 @@
                   "code": "const form = new FormData()\nform.append(\"q\", \"pikoc\")\nmatch (form.get(\"q\")) {\n  s: string => println(s)   // pikoc\n  _ => println(\"no q\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1881",
+              "source": "core/fetch.pi:1891",
               "members": []
             },
             {
@@ -4296,7 +4296,7 @@
                   "code": "const form = new FormData()\nform.append(\"doc\", new Blob([\"x\"]), \"x.txt\")\nmatch (form.get(\"doc\")) {\n  f: File => println(f.name)   // x.txt\n  _ => println(\"not a file\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1896",
+              "source": "core/fetch.pi:1906",
               "members": []
             },
             {
@@ -4310,7 +4310,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"a\", \"2\")\nform.set(\"a\", \"3\")\nprintln(form.getAll(\"a\").length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:1910",
+              "source": "core/fetch.pi:1920",
               "members": []
             },
             {
@@ -4324,7 +4324,7 @@
                   "code": "const form = new FormData()\nform.set(\"f\", new Blob([\"y\"]), \"y.txt\")\nprintln(form.has(\"f\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:1922",
+              "source": "core/fetch.pi:1932",
               "members": []
             },
             {
@@ -4338,7 +4338,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.delete(\"a\")\nprintln(form.has(\"a\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:1953",
+              "source": "core/fetch.pi:1963",
               "members": []
             },
             {
@@ -4352,7 +4352,7 @@
                   "code": "const form = new FormData()\nprintln(form.get(\"missing\"))   // null"
                 }
               ],
-              "source": "core/fetch.pi:1964",
+              "source": "core/fetch.pi:1974",
               "members": []
             },
             {
@@ -4366,7 +4366,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nform.append(\"x\", \"2\")\nprintln(form.getAll(\"x\").length)   // 2"
                 }
               ],
-              "source": "core/fetch.pi:1980",
+              "source": "core/fetch.pi:1990",
               "members": []
             },
             {
@@ -4380,7 +4380,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nprintln(form.has(\"x\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:1994",
+              "source": "core/fetch.pi:2004",
               "members": []
             },
             {
@@ -4394,7 +4394,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"b\", \"2\")\nprintln(form.keys().toArray().join(\",\"))   // a,b"
                 }
               ],
-              "source": "core/fetch.pi:2007",
+              "source": "core/fetch.pi:2017",
               "members": []
             },
             {
@@ -4408,7 +4408,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.values().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2019",
+              "source": "core/fetch.pi:2029",
               "members": []
             },
             {
@@ -4422,7 +4422,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.entries().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2031",
+              "source": "core/fetch.pi:2041",
               "members": []
             },
             {
@@ -4436,7 +4436,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nfor (const [name, value] of form) println(name)   // a"
                 }
               ],
-              "source": "core/fetch.pi:2043",
+              "source": "core/fetch.pi:2053",
               "members": []
             }
           ]
@@ -4447,7 +4447,7 @@
           "signature": "type FormDataEntryValue = string | File",
           "doc": "<p>A form field's value: text, or a file.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1844",
+          "source": "core/fetch.pi:1854",
           "members": []
         },
         {
@@ -10818,7 +10818,7 @@
                   "code": "const url = new URL(\"HTTPS://example.com\")\nprintln(url.protocol)   // https:"
                 }
               ],
-              "source": "core/url.pi:816",
+              "source": "core/url.pi:818",
               "members": []
             },
             {
@@ -10832,7 +10832,7 @@
                   "code": "println(new URL(\"http://example.com:8080/\").host)   // example.com:8080\nprintln(new URL(\"http://example.com:80/\").host)     // example.com"
                 }
               ],
-              "source": "core/url.pi:827",
+              "source": "core/url.pi:829",
               "members": []
             },
             {
@@ -10846,7 +10846,7 @@
                   "code": "const url = new URL(\"https://example.com/a/./b/../c\")\nprintln(url.pathname)   // /a/c"
                 }
               ],
-              "source": "core/url.pi:839",
+              "source": "core/url.pi:841",
               "members": []
             },
             {
@@ -10860,7 +10860,7 @@
                   "code": "println(new URL(\"https://example.com/find?q=pikoc\").search)   // ?q=pikoc\nprintln(new URL(\"https://example.com/find\").search.length)   // 0"
                 }
               ],
-              "source": "core/url.pi:850",
+              "source": "core/url.pi:852",
               "members": []
             },
             {
@@ -10874,7 +10874,7 @@
                   "code": "const url = new URL(\"https://example.com/guide#install\")\nprintln(url.hash)   // #install"
                 }
               ],
-              "source": "core/url.pi:862",
+              "source": "core/url.pi:864",
               "members": []
             },
             {
@@ -10888,7 +10888,7 @@
                   "code": "println(new URL(\"https://example.com:8443/x?y\").origin)   // https://example.com:8443\nprintln(new URL(\"mailto:ada@example.com\").origin)         // null"
                 }
               ],
-              "source": "core/url.pi:874",
+              "source": "core/url.pi:876",
               "members": []
             },
             {
@@ -10902,7 +10902,7 @@
                   "code": "const url = new URL(\"https://example.com/search?q=pikoc\")\nprintln(url.searchParams.get(\"q\"))   // pikoc\nurl.searchParams.append(\"page\", \"2\")\nprintln(url.href)   // https://example.com/search?q=pikoc&page=2"
                 }
               ],
-              "source": "core/url.pi:887",
+              "source": "core/url.pi:889",
               "members": []
             },
             {
@@ -10916,7 +10916,7 @@
                   "code": "const url = new URL(\"HTTP://User@Example.COM:80/a/../b?x#y\")\nprintln(url.href)   // http://User@example.com/b?x#y"
                 }
               ],
-              "source": "core/url.pi:906",
+              "source": "core/url.pi:908",
               "members": []
             },
             {
@@ -10930,7 +10930,7 @@
                   "code": "const url = new URL(\"https://example.com/a?x=1\")\nurl.pathname = \"/docs/read me\"\nprintln(url.href)   // https://example.com/docs/read%20me?x=1"
                 }
               ],
-              "source": "core/url.pi:940",
+              "source": "core/url.pi:942",
               "members": []
             },
             {
@@ -10944,7 +10944,7 @@
                   "code": "const url = new URL(\"https://example.com/find?q=old#top\")\nurl.search = \"q=new&page=2\"\nprintln(url.href)                    // https://example.com/find?q=new&page=2#top\nprintln(url.searchParams.get(\"page\"))   // 2"
                 }
               ],
-              "source": "core/url.pi:957",
+              "source": "core/url.pi:959",
               "members": []
             },
             {
@@ -10958,7 +10958,7 @@
                   "code": "const url = new URL(\"https://example.com/guide\")\nurl.hash = \"install\"\nprintln(url.href)   // https://example.com/guide#install"
                 }
               ],
-              "source": "core/url.pi:970",
+              "source": "core/url.pi:972",
               "members": []
             },
             {
@@ -10972,7 +10972,7 @@
                   "code": "const url = new URL(\"https://example.com/a\")\nurl.host = \"pikoc.dev:8443\"\nprintln(url.href)   // https://pikoc.dev:8443/a"
                 }
               ],
-              "source": "core/url.pi:984",
+              "source": "core/url.pi:986",
               "members": []
             },
             {
@@ -10986,7 +10986,7 @@
                   "code": "const url = new URL(\"http://example.com:443/\")\nurl.protocol = \"https\"\nprintln(url.href)   // https://example.com/"
                 }
               ],
-              "source": "core/url.pi:1005",
+              "source": "core/url.pi:1007",
               "members": []
             },
             {
@@ -11000,7 +11000,7 @@
                   "code": "const url = new URL(\"https://example.com/path\")\nprintln(url.toString())   // https://example.com/path\nprintln(`link: ${url}`)   // link: https://example.com/path"
                 }
               ],
-              "source": "core/url.pi:1052",
+              "source": "core/url.pi:1054",
               "members": []
             },
             {
@@ -11014,7 +11014,7 @@
                   "code": "const url = new URL(\"https://example.com/a\")\nprintln(url.toJSON())   // https://example.com/a"
                 }
               ],
-              "source": "core/url.pi:1063",
+              "source": "core/url.pi:1065",
               "members": []
             }
           ]
@@ -13668,7 +13668,7 @@
               "code": "import { serve } from \"std/http\"\n\nasync function handle(req: Request): Promise<Response> throws Error {\n  new Response(`you asked for ${new URL(req.url).pathname}`)\n}\n\nconst server = await serve({ port: 0 }, handle)\nconst res = await fetch(`http://127.0.0.1:${server.addr.port}/hello`)\nprintln(res.status)         // 200\nprintln(await res.text())   // you asked for /hello\nawait server.shutdown()"
             }
           ],
-          "source": "core/fetch.pi:1562",
+          "source": "core/fetch.pi:1572",
           "members": []
         },
         {

@@ -735,6 +735,41 @@ class Response extends __Body {
 
 // ---- HTTP/1.1 messages ----
 
+/// The number `t` (ASCII digits only), or -1 when it isn't one or has more than 15 digits:
+/// what a peer sends must not overflow (a panic, which nothing could catch).
+function __wireNumber(t: string): int {
+  if (t.length == 0 || t.length > 15) return -1
+  let n = 0
+  for (const c of t) {
+    if (c < '0' || c > '9') return -1
+    n = n * 10 + (c as u32 as int) - 48
+  }
+  return n
+}
+
+/// The size in a chunk's first line (`1a;name=value`).
+function __chunkSize(line: string): int throws TypeError {
+  const semi = line.indexOf(";")
+  const digits = (if (semi >= 0) line.slice(0, semi) else line).trim()
+  let size = 0
+  for (const c of digits) {
+    const v = __hexValue(c)
+    if (v < 0) throw new TypeError(`bad chunk size: ${line}`)
+    size = size * 16 + v
+    // (Past any real size, and long before it overflows.)
+    if (size > 0xFFFFFFFFFFFF) throw new TypeError(`bad chunk size: ${line}`)
+  }
+  return size
+}
+
+/// The number in a `content-length` header.
+function __contentLength(value: string): int throws TypeError {
+  const t = value.trim()
+  const n = if (t.length == 0) 0 else __wireNumber(t)
+  if (n < 0) throw new TypeError(`bad content-length: ${value}`)
+  return n
+}
+
 /// Reads HTTP messages from a connection: the head up to the blank line, then bodies.
 class __HttpReader {
   conn: Conn
@@ -875,11 +910,7 @@ class __HttpReader {
     } else {
       const cl = headers.get("content-length")
       if (cl != null) {
-        const t = cl.trim()
-        for (const c of t) {
-          if (!c.isDigit()) throw new TypeError(`bad content-length: ${cl}`)
-        }
-        st.remaining = if (t.length == 0) 0 else parseInt(t)
+        st.remaining = __contentLength(cl)
         if (max != null && st.remaining > max) __tooLarge(max)
       } else if (!untilEnd) {
         st.remaining = 0
@@ -900,15 +931,7 @@ class __HttpReader {
   ): Promise<void> throws Error {
     try {
       if (st.chunked) {
-        const sizeLine = await this.line()
-        const semi = sizeLine.indexOf(";")
-        const hexText = (if (semi >= 0) sizeLine.slice(0, semi) else sizeLine).trim()
-        let size = 0
-        for (const ch of hexText) {
-          const v = __hexValue(ch)
-          if (v < 0) throw new TypeError(`bad chunk size: ${sizeLine}`)
-          size = size * 16 + v
-        }
+        const size = __chunkSize(await this.line())
         if (size == 0) {
           // Trailer fields, then the blank line.
           while ((await this.line()).length > 0) {}
@@ -971,17 +994,7 @@ class __HttpReader {
       const parts: Uint8Array[] = []
       let total = 0
       while (true) {
-        const sizeLine = await this.line()
-        const semi = sizeLine.indexOf(";")
-        const hexText = (if (semi >= 0) sizeLine.slice(0, semi) else sizeLine).trim()
-        let size = 0
-        for (const c of hexText) {
-          const v = __hexValue(c)
-          if (v < 0) {
-            throw new TypeError(`bad chunk size: ${sizeLine}`)
-          }
-          size = size * 16 + v
-        }
+        const size = __chunkSize(await this.line())
         if (size == 0) {
           // Trailer fields, then the blank line.
           while ((await this.line()).length > 0) {}
@@ -996,13 +1009,7 @@ class __HttpReader {
     }
     const cl = headers.get("content-length")
     if (cl != null) {
-      const t = cl.trim()
-      for (const c of t) {
-        if (!c.isDigit()) {
-          throw new TypeError(`bad content-length: ${cl}`)
-        }
-      }
-      const n = if (t.length == 0) 0 else parseInt(t)
+      const n = __contentLength(cl)
       if (max != null && n > max) __tooLarge(max)
       return await this.exact(n)
     }
@@ -1306,7 +1313,10 @@ async function __exchange(
       }
       started = true
       const h = __parseHead(text)
-      const status = parseInt(h.second)
+      const status = __wireNumber(h.second)
+      if (h.second.length != 3 || status < 100) {
+        throw new TypeError(`fetch failed: bad HTTP status: ${h.first} ${h.second}`)
+      }
       if (status >= 100 && status < 200) {
         // (An interim response: the real one follows.)
         continue

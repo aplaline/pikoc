@@ -9358,7 +9358,7 @@
               "code": "const seen = new Set<string>()\nseen.add(\"a\").add(\"b\").add(\"a\")\nprintln(seen.size)   // 2\nfor (const x of seen) {\n  println(x)\n}\n// a\n// b"
             }
           ],
-          "source": "core/map.pi:470",
+          "source": "core/map.pi:493",
           "members": [
             {
               "name": "constructor",
@@ -9371,7 +9371,7 @@
                   "code": "const s = new Set<int>()\nprintln(s.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:480",
+              "source": "core/map.pi:503",
               "members": []
             },
             {
@@ -9385,7 +9385,7 @@
                   "code": "const s = new Set([3, 1, 3, 2])\nprintln(s.size)   // 3"
                 }
               ],
-              "source": "core/map.pi:490",
+              "source": "core/map.pi:513",
               "members": []
             },
             {
@@ -9399,7 +9399,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2).add(2)\nprintln(s.size)   // 2"
                 }
               ],
-              "source": "core/map.pi:502",
+              "source": "core/map.pi:525",
               "members": []
             },
             {
@@ -9413,7 +9413,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"red\")\nprintln(s.has(\"red\"))    // true\nprintln(s.has(\"blue\"))   // false"
                 }
               ],
-              "source": "core/map.pi:515",
+              "source": "core/map.pi:538",
               "members": []
             },
             {
@@ -9427,7 +9427,7 @@
                   "code": "const s = new Set<int>()\ns.add(3).add(1).add(3)\nprintln(s)   // Set { 3, 1 }"
                 }
               ],
-              "source": "core/map.pi:527",
+              "source": "core/map.pi:550",
               "members": []
             },
             {
@@ -9441,7 +9441,7 @@
                   "code": "const s = new Set<int>()\ns.add(1)\nprintln(s.delete(1))   // true\nprintln(s.delete(1))   // false"
                 }
               ],
-              "source": "core/map.pi:541",
+              "source": "core/map.pi:564",
               "members": []
             },
             {
@@ -9455,7 +9455,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\ns.clear()\nprintln(s.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:554",
+              "source": "core/map.pi:577",
               "members": []
             },
             {
@@ -9469,7 +9469,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"x\").add(\"y\")\nprintln(s.values().toArray().join(\", \"))   // x, y"
                 }
               ],
-              "source": "core/map.pi:567",
+              "source": "core/map.pi:590",
               "members": []
             },
             {
@@ -9483,7 +9483,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\nprintln(s.keys().toArray().join(\", \"))   // 1, 2"
                 }
               ],
-              "source": "core/map.pi:579",
+              "source": "core/map.pi:602",
               "members": []
             },
             {
@@ -9497,7 +9497,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"a\")\nfor (const [k, v] of s.entries()) println(`${k}=${v}`)   // a=a"
                 }
               ],
-              "source": "core/map.pi:592",
+              "source": "core/map.pi:615",
               "members": []
             },
             {
@@ -9511,7 +9511,7 @@
                   "code": "const s = new Set<int>()\ns.add(3).add(1)\nfor (const v of s) println(v)\n// 3\n// 1"
                 }
               ],
-              "source": "core/map.pi:614",
+              "source": "core/map.pi:637",
               "members": []
             },
             {
@@ -9525,7 +9525,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"a\").add(\"b\")\ns.forEach((v) => println(v))\n// a\n// b"
                 }
               ],
-              "source": "core/map.pi:629",
+              "source": "core/map.pi:652",
               "members": []
             },
             {
@@ -9539,7 +9539,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\nprintln(s.toString())   // Set { 1, 2 }"
                 }
               ],
-              "source": "core/map.pi:645",
+              "source": "core/map.pi:668",
               "members": []
             },
             {
@@ -9553,7 +9553,7 @@
                   "code": "const u = new Set<int>([1, 2]).union(new Set<int>([2, 3]))\nprintln(Array.from(u).join(\",\"))   // 1,2,3"
                 }
               ],
-              "source": "core/map.pi:662",
+              "source": "core/map.pi:685",
               "members": []
             },
             {
@@ -9567,7 +9567,7 @@
                   "code": "const i = new Set<int>([1, 2]).intersection(new Set<int>([2, 3]))\nprintln(Array.from(i).join(\",\"))   // 2"
                 }
               ],
-              "source": "core/map.pi:675",
+              "source": "core/map.pi:698",
               "members": []
             },
             {
@@ -9581,7 +9581,7 @@
                   "code": "const d = new Set<int>([1, 2]).difference(new Set<int>([2, 3]))\nprintln(Array.from(d).join(\",\"))   // 1"
                 }
               ],
-              "source": "core/map.pi:688",
+              "source": "core/map.pi:711",
               "members": []
             },
             {
@@ -9595,7 +9595,7 @@
                   "code": "const x = new Set<int>([1, 2]).symmetricDifference(new Set<int>([2, 3]))\nprintln(Array.from(x).join(\",\"))   // 1,3"
                 }
               ],
-              "source": "core/map.pi:701",
+              "source": "core/map.pi:724",
               "members": []
             },
             {
@@ -9609,7 +9609,7 @@
                   "code": "println(new Set<int>([1]).isSubsetOf(new Set<int>([1, 2])))   // true"
                 }
               ],
-              "source": "core/map.pi:714",
+              "source": "core/map.pi:737",
               "members": []
             },
             {
@@ -9623,7 +9623,7 @@
                   "code": "println(new Set<int>([1, 2]).isSupersetOf(new Set<int>([2])))   // true"
                 }
               ],
-              "source": "core/map.pi:725",
+              "source": "core/map.pi:748",
               "members": []
             },
             {
@@ -9637,7 +9637,7 @@
                   "code": "println(new Set<int>([1]).isDisjointFrom(new Set<int>([2])))   // true"
                 }
               ],
-              "source": "core/map.pi:735",
+              "source": "core/map.pi:758",
               "members": []
             }
           ]
@@ -15924,7 +15924,7 @@
               "code": "import { PriorityQueue } from \"std/collections\"\n\nconst tasks = new PriorityQueue<int>((a, b) => a - b, [5, 1, 3])\ntasks.push(2)\nprintln(tasks.pop())   // 1\nprintln(tasks.pop())   // 2"
             }
           ],
-          "source": "collections.pi:299",
+          "source": "collections.pi:301",
           "members": [
             {
               "name": "constructor",
@@ -15937,7 +15937,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst maxQueue = new PriorityQueue<int>((a, b) => b - a, [3, 9, 4])\nprintln(maxQueue.peek())   // 9"
                 }
               ],
-              "source": "collections.pi:312",
+              "source": "collections.pi:314",
               "members": []
             },
             {
@@ -15951,7 +15951,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [3, 1])\nprintln(q.size)   // 2"
                 }
               ],
-              "source": "collections.pi:326",
+              "source": "collections.pi:328",
               "members": []
             },
             {
@@ -15965,7 +15965,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b)\nprintln(q.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:336",
+              "source": "collections.pi:338",
               "members": []
             },
             {
@@ -15979,7 +15979,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<string>((a, b) => a.length - b.length)\nq.push(\"banana\")\nq.push(\"fig\")\nprintln(q.peek())   // fig"
                 }
               ],
-              "source": "collections.pi:349",
+              "source": "collections.pi:351",
               "members": []
             },
             {
@@ -15993,7 +15993,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [4, 2])\nprintln(q.peek())   // 2\nprintln(q.size)     // 2"
                 }
               ],
-              "source": "collections.pi:373",
+              "source": "collections.pi:375",
               "members": []
             },
             {
@@ -16007,7 +16007,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [4, 2])\nprintln(q.pop())   // 2\nprintln(q.pop())   // 4\nprintln(q.pop())   // null"
                 }
               ],
-              "source": "collections.pi:388",
+              "source": "collections.pi:390",
               "members": []
             },
             {
@@ -16021,7 +16021,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [1, 2])\nq.clear()\nprintln(q.size)   // 0"
                 }
               ],
-              "source": "collections.pi:430",
+              "source": "collections.pi:432",
               "members": []
             },
             {
@@ -16035,7 +16035,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [5, 1, 4, 2])\nprintln(q.toSortedArray().join(\", \"))   // 1, 2, 4, 5\nprintln(q.size)                         // 4"
                 }
               ],
-              "source": "collections.pi:442",
+              "source": "collections.pi:444",
               "members": []
             },
             {
@@ -16049,7 +16049,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => a - b, [3, 1, 2])\nprintln(q.toArray().length)   // 3\nprintln(q.toArray()[0])       // 1"
                 }
               ],
-              "source": "collections.pi:463",
+              "source": "collections.pi:465",
               "members": []
             },
             {
@@ -16063,7 +16063,7 @@
                   "code": "import { PriorityQueue } from \"std/collections\"\n\nconst q = new PriorityQueue<int>((a, b) => b - a, [1, 3, 2])\nfor (const x of q) println(x)\n// 3\n// 2\n// 1"
                 }
               ],
-              "source": "collections.pi:477",
+              "source": "collections.pi:479",
               "members": []
             }
           ]
@@ -16079,7 +16079,7 @@
               "code": "import { SortedMap } from \"std/collections\"\n\nconst ages = new SortedMap<string, int>()\nages.set(\"carol\", 41).set(\"alice\", 30).set(\"bob\", 25)\nprintln(ages.keys().join(\", \"))   // alice, bob, carol\nprintln(ages.get(\"bob\"))          // 25"
             }
           ],
-          "source": "collections.pi:565",
+          "source": "collections.pi:569",
           "members": [
             {
               "name": "constructor",
@@ -16092,7 +16092,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nprintln(m.size)   // 0"
                 }
               ],
-              "source": "collections.pi:578",
+              "source": "collections.pi:582",
               "members": []
             },
             {
@@ -16106,7 +16106,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(1, \"one\").set(2, \"two\").set(1, \"uno\")\nprintln(m.size)   // 2"
                 }
               ],
-              "source": "collections.pi:590",
+              "source": "collections.pi:594",
               "members": []
             },
             {
@@ -16120,7 +16120,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nprintln(m.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:600",
+              "source": "collections.pi:604",
               "members": []
             },
             {
@@ -16134,7 +16134,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"a\", 1)\nprintln(m.get(\"a\"))   // 1\nprintln(m.get(\"z\"))   // null"
                 }
               ],
-              "source": "collections.pi:623",
+              "source": "collections.pi:627",
               "members": []
             },
             {
@@ -16148,7 +16148,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"a\", 1)\nprintln(m.has(\"a\"))   // true\nprintln(m.has(\"b\"))   // false"
                 }
               ],
-              "source": "collections.pi:639",
+              "source": "collections.pi:643",
               "members": []
             },
             {
@@ -16162,7 +16162,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(3, \"c\").set(1, \"a\")\nprintln(m.firstKey())   // 1"
                 }
               ],
-              "source": "collections.pi:665",
+              "source": "collections.pi:669",
               "members": []
             },
             {
@@ -16176,7 +16176,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(1, \"a\")\nprintln(m.delete(1))   // true\nprintln(m.delete(1))   // false"
                 }
               ],
-              "source": "collections.pi:716",
+              "source": "collections.pi:720",
               "members": []
             },
             {
@@ -16190,7 +16190,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(1, \"a\").set(2, \"b\")\nm.clear()\nprintln(m.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:734",
+              "source": "collections.pi:738",
               "members": []
             },
             {
@@ -16204,7 +16204,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(20, \"b\").set(10, \"a\")\nprintln(m.firstKey())   // 10"
                 }
               ],
-              "source": "collections.pi:749",
+              "source": "collections.pi:753",
               "members": []
             },
             {
@@ -16218,7 +16218,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(20, \"b\").set(10, \"a\")\nprintln(m.lastKey())   // 20"
                 }
               ],
-              "source": "collections.pi:771",
+              "source": "collections.pi:775",
               "members": []
             },
             {
@@ -16232,7 +16232,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\n// Price brackets: the bracket of 75 starts at the largest key <= 75.\nconst brackets = new SortedMap<int, string>()\nbrackets.set(0, \"cheap\").set(50, \"mid\").set(100, \"premium\")\nconst k = brackets.floorKey(75)\nif (k != null) println(brackets.get(k))   // mid\nprintln(brackets.floorKey(-1))            // null"
                 }
               ],
-              "source": "collections.pi:796",
+              "source": "collections.pi:800",
               "members": []
             },
             {
@@ -16246,7 +16246,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(10, \"a\").set(20, \"b\")\nprintln(m.ceilingKey(15))   // 20\nprintln(m.ceilingKey(25))   // null"
                 }
               ],
-              "source": "collections.pi:824",
+              "source": "collections.pi:828",
               "members": []
             },
             {
@@ -16260,7 +16260,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(1, \"a\").set(2, \"b\").set(3, \"c\").set(4, \"d\")\nfor (const [k, v] of m.range(2, 4)) println(`${k}=${v}`)\n// 2=b\n// 3=c"
                 }
               ],
-              "source": "collections.pi:863",
+              "source": "collections.pi:867",
               "members": []
             },
             {
@@ -16274,7 +16274,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"y\", 2).set(\"x\", 1)\nprintln(m.entries().map(([k, v]) => `${k}=${v}`).join(\" \"))   // x=1 y=2"
                 }
               ],
-              "source": "collections.pi:879",
+              "source": "collections.pi:883",
               "members": []
             },
             {
@@ -16288,7 +16288,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"pear\", 3).set(\"apple\", 5)\nprintln(m.keys().join(\", \"))   // apple, pear"
                 }
               ],
-              "source": "collections.pi:895",
+              "source": "collections.pi:899",
               "members": []
             },
             {
@@ -16302,7 +16302,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"pear\", 3).set(\"apple\", 5)\nprintln(m.values().join(\", \"))   // 5, 3"
                 }
               ],
-              "source": "collections.pi:911",
+              "source": "collections.pi:915",
               "members": []
             },
             {
@@ -16316,7 +16316,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<string, int>()\nm.set(\"b\", 2).set(\"a\", 1)\nm.forEach((v, k) => println(`${k}: ${v}`))\n// a: 1\n// b: 2"
                 }
               ],
-              "source": "collections.pi:929",
+              "source": "collections.pi:933",
               "members": []
             },
             {
@@ -16330,7 +16330,7 @@
                   "code": "import { SortedMap } from \"std/collections\"\n\nconst m = new SortedMap<int, string>()\nm.set(2, \"two\").set(1, \"one\")\nfor (const [k, v] of m) println(`${k} ${v}`)\n// 1 one\n// 2 two"
                 }
               ],
-              "source": "collections.pi:945",
+              "source": "collections.pi:949",
               "members": []
             }
           ]
@@ -16346,7 +16346,7 @@
               "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(5).add(1).add(3).add(1)\nprintln(s.values().join(\", \"))   // 1, 3, 5\nprintln(s.ceiling(2))            // 3"
             }
           ],
-          "source": "collections.pi:960",
+          "source": "collections.pi:966",
           "members": [
             {
               "name": "constructor",
@@ -16359,7 +16359,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<string>()\nprintln(s.size)   // 0"
                 }
               ],
-              "source": "collections.pi:972",
+              "source": "collections.pi:978",
               "members": []
             },
             {
@@ -16373,7 +16373,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<string>()\ns.add(\"a\").add(\"b\").add(\"a\")\nprintln(s.size)   // 2"
                 }
               ],
-              "source": "collections.pi:984",
+              "source": "collections.pi:990",
               "members": []
             },
             {
@@ -16387,7 +16387,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\nprintln(s.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:994",
+              "source": "collections.pi:1000",
               "members": []
             },
             {
@@ -16401,7 +16401,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(1)\nprintln(s.has(1))   // true\nprintln(s.has(2))   // false"
                 }
               ],
-              "source": "collections.pi:1006",
+              "source": "collections.pi:1012",
               "members": []
             },
             {
@@ -16415,7 +16415,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<string>()\ns.add(\"pear\").add(\"apple\")\nprintln(s.first())   // apple"
                 }
               ],
-              "source": "collections.pi:1017",
+              "source": "collections.pi:1023",
               "members": []
             },
             {
@@ -16429,7 +16429,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(1)\nprintln(s.delete(1))   // true\nprintln(s.delete(1))   // false"
                 }
               ],
-              "source": "collections.pi:1032",
+              "source": "collections.pi:1038",
               "members": []
             },
             {
@@ -16443,7 +16443,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(1).add(2)\ns.clear()\nprintln(s.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:1044",
+              "source": "collections.pi:1050",
               "members": []
             },
             {
@@ -16457,7 +16457,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(8).add(3)\nprintln(s.first())   // 3"
                 }
               ],
-              "source": "collections.pi:1055",
+              "source": "collections.pi:1061",
               "members": []
             },
             {
@@ -16471,7 +16471,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(8).add(3)\nprintln(s.last())   // 8"
                 }
               ],
-              "source": "collections.pi:1066",
+              "source": "collections.pi:1072",
               "members": []
             },
             {
@@ -16485,7 +16485,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(10).add(20)\nprintln(s.floor(15))   // 10\nprintln(s.floor(5))    // null"
                 }
               ],
-              "source": "collections.pi:1078",
+              "source": "collections.pi:1084",
               "members": []
             },
             {
@@ -16499,7 +16499,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(10).add(20)\nprintln(s.ceiling(15))   // 20\nprintln(s.ceiling(25))   // null"
                 }
               ],
-              "source": "collections.pi:1090",
+              "source": "collections.pi:1096",
               "members": []
             },
             {
@@ -16513,7 +16513,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\nfor (const x of [1, 2, 3, 4, 5]) s.add(x)\nprintln(s.range(2, 4).join(\", \"))   // 2, 3"
                 }
               ],
-              "source": "collections.pi:1101",
+              "source": "collections.pi:1107",
               "members": []
             },
             {
@@ -16527,7 +16527,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<string>()\ns.add(\"c\").add(\"a\").add(\"b\")\nprintln(s.values().join(\"\"))   // abc"
                 }
               ],
-              "source": "collections.pi:1116",
+              "source": "collections.pi:1122",
               "members": []
             },
             {
@@ -16541,7 +16541,7 @@
                   "code": "import { SortedSet } from \"std/collections\"\n\nconst s = new SortedSet<int>()\ns.add(2).add(1)\nfor (const x of s) println(x)\n// 1\n// 2"
                 }
               ],
-              "source": "collections.pi:1129",
+              "source": "collections.pi:1135",
               "members": []
             }
           ]
@@ -16557,7 +16557,7 @@
               "code": "import { MultiMap } from \"std/collections\"\n\nconst tags = new MultiMap<string, string>()\ntags.add(\"fruit\", \"apple\").add(\"fruit\", \"pear\").add(\"veg\", \"leek\")\nprintln(tags.get(\"fruit\").join(\", \"))   // apple, pear\nprintln(tags.size)                      // 3"
             }
           ],
-          "source": "collections.pi:1143",
+          "source": "collections.pi:1151",
           "members": [
             {
               "name": "constructor",
@@ -16570,7 +16570,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nprintln(m.size)   // 0"
                 }
               ],
-              "source": "collections.pi:1156",
+              "source": "collections.pi:1164",
               "members": []
             },
             {
@@ -16584,7 +16584,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"a\", 1).add(\"a\", 2).add(\"b\", 3)\nprintln(m.size)   // 3"
                 }
               ],
-              "source": "collections.pi:1168",
+              "source": "collections.pi:1176",
               "members": []
             },
             {
@@ -16598,7 +16598,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"a\", 1).add(\"a\", 2).add(\"b\", 3)\nprintln(m.keyCount)   // 2"
                 }
               ],
-              "source": "collections.pi:1179",
+              "source": "collections.pi:1187",
               "members": []
             },
             {
@@ -16612,7 +16612,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"x\", 1).add(\"x\", 2)\nprintln(m.get(\"x\").join(\", \"))   // 1, 2"
                 }
               ],
-              "source": "collections.pi:1190",
+              "source": "collections.pi:1198",
               "members": []
             },
             {
@@ -16626,7 +16626,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"x\", 1)\nprintln(m.get(\"x\").length)   // 1\nprintln(m.get(\"y\").length)   // 0"
                 }
               ],
-              "source": "collections.pi:1211",
+              "source": "collections.pi:1219",
               "members": []
             },
             {
@@ -16640,7 +16640,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"x\", 1)\nprintln(m.has(\"x\"))   // true\nprintln(m.has(\"y\"))   // false"
                 }
               ],
-              "source": "collections.pi:1226",
+              "source": "collections.pi:1234",
               "members": []
             },
             {
@@ -16654,7 +16654,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"x\", 1).add(\"x\", 2)\nprintln(m.delete(\"x\"))   // 2\nprintln(m.has(\"x\"))      // false"
                 }
               ],
-              "source": "collections.pi:1238",
+              "source": "collections.pi:1246",
               "members": []
             },
             {
@@ -16668,7 +16668,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"x\", 1)\nm.clear()\nprintln(m.size)   // 0"
                 }
               ],
-              "source": "collections.pi:1256",
+              "source": "collections.pi:1264",
               "members": []
             },
             {
@@ -16682,7 +16682,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"b\", 1).add(\"a\", 2).add(\"b\", 3)\nprintln(m.keys().join(\", \"))   // b, a"
                 }
               ],
-              "source": "collections.pi:1270",
+              "source": "collections.pi:1278",
               "members": []
             },
             {
@@ -16696,7 +16696,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"b\", 1).add(\"a\", 2).add(\"b\", 3)\nprintln(m.entries().map(([k, v]) => `${k}${v}`).join(\" \"))   // b1 b3 a2"
                 }
               ],
-              "source": "collections.pi:1281",
+              "source": "collections.pi:1289",
               "members": []
             },
             {
@@ -16710,7 +16710,7 @@
                   "code": "import { MultiMap } from \"std/collections\"\n\nconst m = new MultiMap<string, int>()\nm.add(\"a\", 1).add(\"a\", 2)\nfor (const [k, v] of m) println(`${k}=${v}`)\n// a=1\n// a=2"
                 }
               ],
-              "source": "collections.pi:1300",
+              "source": "collections.pi:1308",
               "members": []
             }
           ]
@@ -16726,7 +16726,7 @@
               "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<string>()\nlist.push(\"b\")\nlist.unshift(\"a\")\nlist.push(\"c\")\nprintln(list.toArray().join(\", \"))   // a, b, c\nprintln(list.shift())                // a"
             }
           ],
-          "source": "collections.pi:1325",
+          "source": "collections.pi:1335",
           "members": [
             {
               "name": "constructor",
@@ -16739,7 +16739,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nprintln(list.size)   // 0"
                 }
               ],
-              "source": "collections.pi:1339",
+              "source": "collections.pi:1349",
               "members": []
             },
             {
@@ -16753,7 +16753,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(1)\nlist.push(2)\nprintln(list.size)   // 2"
                 }
               ],
-              "source": "collections.pi:1352",
+              "source": "collections.pi:1362",
               "members": []
             },
             {
@@ -16767,7 +16767,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nprintln(list.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:1362",
+              "source": "collections.pi:1372",
               "members": []
             },
             {
@@ -16781,7 +16781,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(1)\nlist.push(2)\nprintln(list.last())   // 2"
                 }
               ],
-              "source": "collections.pi:1375",
+              "source": "collections.pi:1385",
               "members": []
             },
             {
@@ -16795,7 +16795,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.unshift(2)\nlist.unshift(1)\nprintln(list.first())   // 1"
                 }
               ],
-              "source": "collections.pi:1397",
+              "source": "collections.pi:1407",
               "members": []
             },
             {
@@ -16809,7 +16809,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(1)\nlist.push(2)\nprintln(list.pop())   // 2\nprintln(list.size)    // 1"
                 }
               ],
-              "source": "collections.pi:1420",
+              "source": "collections.pi:1430",
               "members": []
             },
             {
@@ -16823,7 +16823,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(1)\nprintln(list.shift())   // 1\nprintln(list.shift())   // null"
                 }
               ],
-              "source": "collections.pi:1441",
+              "source": "collections.pi:1451",
               "members": []
             },
             {
@@ -16837,7 +16837,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<string>()\nprintln(list.first())   // null\nlist.push(\"x\")\nprintln(list.first())   // x"
                 }
               ],
-              "source": "collections.pi:1462",
+              "source": "collections.pi:1472",
               "members": []
             },
             {
@@ -16851,7 +16851,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<string>()\nlist.push(\"x\")\nlist.push(\"y\")\nprintln(list.last())   // y"
                 }
               ],
-              "source": "collections.pi:1478",
+              "source": "collections.pi:1488",
               "members": []
             },
             {
@@ -16865,7 +16865,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(1)\nlist.clear()\nprintln(list.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:1494",
+              "source": "collections.pi:1504",
               "members": []
             },
             {
@@ -16879,7 +16879,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<int>()\nlist.push(2)\nlist.unshift(1)\nprintln(list.toArray().join(\" \"))   // 1 2"
                 }
               ],
-              "source": "collections.pi:1511",
+              "source": "collections.pi:1521",
               "members": []
             },
             {
@@ -16893,7 +16893,7 @@
                   "code": "import { LinkedList } from \"std/collections\"\n\nconst list = new LinkedList<string>()\nlist.push(\"a\")\nlist.push(\"b\")\nfor (const s of list) println(s)\n// a\n// b"
                 }
               ],
-              "source": "collections.pi:1534",
+              "source": "collections.pi:1544",
               "members": []
             }
           ]
@@ -16909,7 +16909,7 @@
               "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1).set(\"b\", 2)\ncache.get(\"a\")         // \"a\" is now the most recently used\ncache.set(\"c\", 3)      // drops \"b\"\nprintln(cache.has(\"b\"))            // false\nprintln(cache.keys().join(\", \"))   // c, a"
             }
           ],
-          "source": "collections.pi:1551",
+          "source": "collections.pi:1563",
           "members": [
             {
               "name": "capacity",
@@ -16917,7 +16917,7 @@
               "signature": "public readonly capacity: int",
               "doc": "",
               "examples": [],
-              "source": "collections.pi:1552",
+              "source": "collections.pi:1564",
               "members": []
             },
             {
@@ -16931,7 +16931,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<int, string>(100)\nprintln(cache.capacity)   // 100"
                 }
               ],
-              "source": "collections.pi:1567",
+              "source": "collections.pi:1579",
               "members": []
             },
             {
@@ -16945,7 +16945,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1).set(\"b\", 2).set(\"c\", 3)\nprintln(cache.size)   // 2"
                 }
               ],
-              "source": "collections.pi:1582",
+              "source": "collections.pi:1594",
               "members": []
             },
             {
@@ -16959,7 +16959,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(10)\ncache.set(\"a\", 1)\nprintln(cache.get(\"a\"))   // 1\nprintln(cache.get(\"b\"))   // null"
                 }
               ],
-              "source": "collections.pi:1611",
+              "source": "collections.pi:1623",
               "members": []
             },
             {
@@ -16973,7 +16973,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1).set(\"b\", 2)\nprintln(cache.peek(\"a\"))           // 1\nprintln(cache.keys().join(\", \"))   // b, a"
                 }
               ],
-              "source": "collections.pi:1630",
+              "source": "collections.pi:1642",
               "members": []
             },
             {
@@ -16987,7 +16987,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1)\nprintln(cache.has(\"a\"))   // true"
                 }
               ],
-              "source": "collections.pi:1645",
+              "source": "collections.pi:1657",
               "members": []
             },
             {
@@ -17001,7 +17001,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(1)\ncache.set(\"a\", 1).set(\"b\", 2)\nprintln(cache.has(\"a\"))   // false\nprintln(cache.get(\"b\"))   // 2"
                 }
               ],
-              "source": "collections.pi:1659",
+              "source": "collections.pi:1671",
               "members": []
             },
             {
@@ -17015,7 +17015,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1)\nprintln(cache.delete(\"a\"))   // true\nprintln(cache.size)          // 0"
                 }
               ],
-              "source": "collections.pi:1691",
+              "source": "collections.pi:1703",
               "members": []
             },
             {
@@ -17029,7 +17029,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(2)\ncache.set(\"a\", 1).set(\"b\", 2)\ncache.clear()\nprintln(cache.size)   // 0"
                 }
               ],
-              "source": "collections.pi:1710",
+              "source": "collections.pi:1722",
               "members": []
             },
             {
@@ -17043,7 +17043,7 @@
                   "code": "import { LruCache } from \"std/collections\"\n\nconst cache = new LruCache<string, int>(3)\ncache.set(\"a\", 1).set(\"b\", 2).set(\"c\", 3)\nprintln(cache.keys().join(\", \"))   // c, b, a"
                 }
               ],
-              "source": "collections.pi:1726",
+              "source": "collections.pi:1738",
               "members": []
             }
           ]
@@ -17059,7 +17059,7 @@
               "code": "import { BitSet } from \"std/collections\"\n\nconst flags = new BitSet([1, 5])\nflags.add(64)\nprintln(flags.has(5))   // true\nprintln(flags)          // {1, 5, 64}"
             }
           ],
-          "source": "collections.pi:1748",
+          "source": "collections.pi:1760",
           "members": [
             {
               "name": "constructor",
@@ -17072,7 +17072,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([0, 3])\nprintln(bits.size)   // 2"
                 }
               ],
-              "source": "collections.pi:1761",
+              "source": "collections.pi:1773",
               "members": []
             },
             {
@@ -17086,7 +17086,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([2])\nprintln(bits.has(2))      // true\nprintln(bits.has(1000))   // false"
                 }
               ],
-              "source": "collections.pi:1779",
+              "source": "collections.pi:1791",
               "members": []
             },
             {
@@ -17100,7 +17100,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet()\nbits.add(1).add(100)\nprintln(bits)   // {1, 100}"
                 }
               ],
-              "source": "collections.pi:1795",
+              "source": "collections.pi:1807",
               "members": []
             },
             {
@@ -17114,7 +17114,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([3])\nprintln(bits.delete(3))   // true\nprintln(bits.delete(3))   // false"
                 }
               ],
-              "source": "collections.pi:1813",
+              "source": "collections.pi:1825",
               "members": []
             },
             {
@@ -17128,7 +17128,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet()\nbits.set(4, true)\nbits.set(5, true)\nbits.set(4, false)\nprintln(bits)   // {5}"
                 }
               ],
-              "source": "collections.pi:1832",
+              "source": "collections.pi:1844",
               "members": []
             },
             {
@@ -17142,7 +17142,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([1])\nbits.flip(1)\nbits.flip(2)\nprintln(bits)   // {2}"
                 }
               ],
-              "source": "collections.pi:1851",
+              "source": "collections.pi:1863",
               "members": []
             },
             {
@@ -17156,7 +17156,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([1, 2])\nbits.clear()\nprintln(bits.isEmpty)   // true"
                 }
               ],
-              "source": "collections.pi:1863",
+              "source": "collections.pi:1875",
               "members": []
             },
             {
@@ -17170,7 +17170,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([1, 40, 100])\nprintln(bits.size)   // 3"
                 }
               ],
-              "source": "collections.pi:1874",
+              "source": "collections.pi:1886",
               "members": []
             },
             {
@@ -17184,7 +17184,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nprintln(new BitSet().isEmpty)      // true\nprintln(new BitSet([0]).isEmpty)   // false"
                 }
               ],
-              "source": "collections.pi:1895",
+              "source": "collections.pi:1907",
               "members": []
             },
             {
@@ -17198,7 +17198,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([1, 40])\nprintln(bits.length)   // 41"
                 }
               ],
-              "source": "collections.pi:1906",
+              "source": "collections.pi:1918",
               "members": []
             },
             {
@@ -17212,7 +17212,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst a = new BitSet([1, 2, 3])\nconst b = new BitSet([2, 3, 4])\nprintln(a.and(b))   // {2, 3}"
                 }
               ],
-              "source": "collections.pi:1943",
+              "source": "collections.pi:1955",
               "members": []
             },
             {
@@ -17226,7 +17226,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst a = new BitSet([1, 2])\nconst b = new BitSet([2, 70])\nprintln(a.or(b))   // {1, 2, 70}"
                 }
               ],
-              "source": "collections.pi:1954",
+              "source": "collections.pi:1966",
               "members": []
             },
             {
@@ -17240,7 +17240,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst a = new BitSet([1, 2])\nconst b = new BitSet([2, 3])\nprintln(a.xor(b))   // {1, 3}"
                 }
               ],
-              "source": "collections.pi:1965",
+              "source": "collections.pi:1977",
               "members": []
             },
             {
@@ -17254,7 +17254,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst a = new BitSet([1, 2, 3])\nconst b = new BitSet([2])\nprintln(a.andNot(b))   // {1, 3}"
                 }
               ],
-              "source": "collections.pi:1976",
+              "source": "collections.pi:1988",
               "members": []
             },
             {
@@ -17268,7 +17268,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst a = new BitSet([1, 100])\na.delete(100)\nprintln(a.equals(new BitSet([1])))   // true"
                 }
               ],
-              "source": "collections.pi:1988",
+              "source": "collections.pi:2000",
               "members": []
             },
             {
@@ -17282,7 +17282,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([9, 2, 5])\nprintln(bits.toArray().join(\", \"))   // 2, 5, 9"
                 }
               ],
-              "source": "collections.pi:2007",
+              "source": "collections.pi:2019",
               "members": []
             },
             {
@@ -17296,7 +17296,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([3, 1])\nfor (const i of bits) println(i)\n// 1\n// 3"
                 }
               ],
-              "source": "collections.pi:2030",
+              "source": "collections.pi:2042",
               "members": []
             },
             {
@@ -17310,7 +17310,7 @@
                   "code": "import { BitSet } from \"std/collections\"\n\nconst bits = new BitSet([1, 5, 64])\nprintln(bits.toString())   // {1, 5, 64}"
                 }
               ],
-              "source": "collections.pi:2041",
+              "source": "collections.pi:2053",
               "members": []
             }
           ]
@@ -30915,7 +30915,7 @@
               "code": "import { describe, it, expect } from \"std/test\"\n\ndescribe(\"Array\", () => {\n  describe(\"push\", () => {\n    it(\"adds to the end\", () => {\n      const xs = [1, 2]\n      xs.push(3)\n      expect(xs).toEqual([1, 2, 3])\n    })\n  })\n})\n// pikoc test: ✓ Array > push > adds to the end"
             }
           ],
-          "source": "test.pi:256",
+          "source": "test.pi:277",
           "members": []
         },
         {
@@ -30929,7 +30929,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"adds\", () => {\n  expect(1 + 2).toBe(3)\n})\n// pikoc test: ✓ adds"
             }
           ],
-          "source": "test.pi:274",
+          "source": "test.pi:295",
           "members": []
         },
         {
@@ -30943,7 +30943,7 @@
               "code": "import { test, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\nasync function waitsForATimer(): Promise<void> throws AbortError {\n  await delay(5)\n  expect(await Promise.resolve(2)).toBe(2)\n}\n\ntest(\"waits for a timer\", waitsForATimer)\ntest(\"an async lambda\", async () => {\n  await delay(1)\n  expect(\"ok\").toBe(\"ok\")\n})\n// pikoc test: ✓ waits for a timer, ✓ an async lambda"
             }
           ],
-          "source": "test.pi:297",
+          "source": "test.pi:318",
           "members": []
         },
         {
@@ -30957,7 +30957,7 @@
               "code": "import { test, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\ntest(\"quick enough\", async () => {\n  await delay(1)\n  expect(1).toBe(1)\n}, 1000)\n// pikoc test: ✓ quick enough"
             }
           ],
-          "source": "test.pi:316",
+          "source": "test.pi:337",
           "members": []
         },
         {
@@ -30971,7 +30971,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"fast\", () => {\n  expect([1, 2].length).toBe(2)\n}, 1000)\n// pikoc test: ✓ fast"
             }
           ],
-          "source": "test.pi:331",
+          "source": "test.pi:352",
           "members": []
         },
         {
@@ -30985,7 +30985,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"doubles %s\", [1, 2, 3], (n: int) => {\n  expect(n * 2 / 2).toBe(n)\n})\n// pikoc test: ✓ doubles 1, ✓ doubles 2, ✓ doubles 3"
             }
           ],
-          "source": "test.pi:347",
+          "source": "test.pi:368",
           "members": []
         },
         {
@@ -30999,7 +30999,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"resolves %s\", [\"a\", \"b\"], async (s: string) => {\n  expect(await Promise.resolve(s)).toBe(s)\n})\n// pikoc test: ✓ resolves a, ✓ resolves b"
             }
           ],
-          "source": "test.pi:365",
+          "source": "test.pi:386",
           "members": []
         },
         {
@@ -31013,7 +31013,7 @@
               "code": "import { describe, it, expect } from \"std/test\"\n\ndescribe(\"string\", () => {\n  it(\"uppercases\", () => {\n    expect(\"pikoc\".toUpperCase()).toBe(\"PIKOC\")\n  })\n})\n// pikoc test: ✓ string > uppercases"
             }
           ],
-          "source": "test.pi:386",
+          "source": "test.pi:407",
           "members": []
         },
         {
@@ -31027,7 +31027,7 @@
               "code": "import { it, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\nasync function settlesLater(): Promise<void> throws AbortError {\n  await delay(5)\n  expect([1, 2].length).toBe(2)\n}\n\nit(\"settles later\", settlesLater)\n// pikoc test: ✓ settles later"
             }
           ],
-          "source": "test.pi:403",
+          "source": "test.pi:424",
           "members": []
         },
         {
@@ -31041,7 +31041,7 @@
               "code": "import { test, skip, expect } from \"std/test\"\n\ntest(\"runs\", () => {\n  expect(true).toBeTruthy()\n})\nskip(\"flaky on CI\", () => {\n  expect(1).toBe(2)   // not run\n})\n// pikoc test: ✓ runs, - flaky on CI (skipped)"
             }
           ],
-          "source": "test.pi:419",
+          "source": "test.pi:440",
           "members": []
         },
         {
@@ -31055,7 +31055,7 @@
               "code": "import { skip, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\nasync function slowNetworkCall(): Promise<void> throws AbortError {\n  await delay(5000)\n  expect(1).toBe(1)\n}\n\nskip(\"slow network call\", slowNetworkCall)\n// pikoc test: - slow network call (skipped)"
             }
           ],
-          "source": "test.pi:438",
+          "source": "test.pi:459",
           "members": []
         },
         {
@@ -31069,7 +31069,7 @@
               "code": "import { test, only, expect } from \"std/test\"\n\nonly(\"the one being debugged\", () => {\n  expect(2 * 21).toBe(42)\n})\ntest(\"everything else\", () => {\n  expect(1).toBe(1)\n})\n// pikoc test: ✓ the one being debugged, - everything else (skipped)"
             }
           ],
-          "source": "test.pi:456",
+          "source": "test.pi:477",
           "members": []
         },
         {
@@ -31083,7 +31083,7 @@
               "code": "import { test, only, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\nasync function debugThis(): Promise<void> throws AbortError {\n  await delay(1)\n  expect(\"a\" + \"b\").toBe(\"ab\")\n}\n\nonly(\"debug this\", debugThis)\ntest(\"not now\", () => {})\n// pikoc test: ✓ debug this, - not now (skipped)"
             }
           ],
-          "source": "test.pi:477",
+          "source": "test.pi:498",
           "members": []
         },
         {
@@ -31097,7 +31097,7 @@
               "code": "import { todo } from \"std/test\"\n\ntodo(\"parses negative numbers\")\n// pikoc test: - parses negative numbers (skipped)"
             }
           ],
-          "source": "test.pi:490",
+          "source": "test.pi:511",
           "members": []
         },
         {
@@ -31111,7 +31111,7 @@
               "code": "import { describe, it, beforeEach, expect } from \"std/test\"\n\ndescribe(\"cart\", () => {\n  let items: string[] = []\n  beforeEach(() => {\n    items = []   // a fresh cart for every test\n  })\n  it(\"starts empty\", () => {\n    expect(items).toHaveLength(0)\n  })\n  it(\"adds\", () => {\n    items.push(\"apple\")\n    expect(items).toHaveLength(1)\n  })\n})\n// pikoc test: ✓ cart > starts empty, ✓ cart > adds"
             }
           ],
-          "source": "test.pi:517",
+          "source": "test.pi:538",
           "members": []
         },
         {
@@ -31125,7 +31125,7 @@
               "code": "import { beforeEach, it, expect } from \"std/test\"\n\nlet ready = false\nbeforeEach(async () => {\n  await 0\n  ready = true   // awaited before each test\n})\nit(\"is ready\", () => {\n  expect(ready).toBe(true)\n})\n// pikoc test: ✓ is ready"
             }
           ],
-          "source": "test.pi:536",
+          "source": "test.pi:557",
           "members": []
         },
         {
@@ -31139,7 +31139,7 @@
               "code": "import { it, afterEach, expect } from \"std/test\"\n\nconst opened: string[] = []\nafterEach(() => {\n  opened.pop()   // clean up after each test, even a failed one\n})\nit(\"opens one\", () => {\n  opened.push(\"db\")\n  expect(opened).toHaveLength(1)\n})\nit(\"still one\", () => {\n  opened.push(\"db\")\n  expect(opened).toHaveLength(1)\n})\n// pikoc test: ✓ opens one, ✓ still one"
             }
           ],
-          "source": "test.pi:561",
+          "source": "test.pi:582",
           "members": []
         },
         {
@@ -31153,7 +31153,7 @@
               "code": "import { afterEach, it, expect } from \"std/test\"\n\nlet cleaned = 0\nafterEach(async () => {\n  await 0\n  cleaned += 1   // awaited after each test\n})\nit(\"runs\", () => {\n  expect(1).toBe(1)\n})\n// pikoc test: ✓ runs"
             }
           ],
-          "source": "test.pi:580",
+          "source": "test.pi:601",
           "members": []
         },
         {
@@ -31167,7 +31167,7 @@
               "code": "import { describe, it, beforeAll, expect } from \"std/test\"\n\ndescribe(\"config\", () => {\n  const settings = new Map<string, string>()\n  beforeAll(() => {\n    settings.set(\"mode\", \"test\")   // once, before the first test\n  })\n  it(\"has a mode\", () => {\n    expect(settings.get(\"mode\")).toBe(\"test\")\n  })\n})\n// pikoc test: ✓ config > has a mode"
             }
           ],
-          "source": "test.pi:602",
+          "source": "test.pi:623",
           "members": []
         },
         {
@@ -31181,7 +31181,7 @@
               "code": "import { beforeAll, it, expect } from \"std/test\"\n\nlet n = 0\nbeforeAll(async () => {\n  n = await 41   // once, awaited before the first test\n})\nit(\"sees it\", () => {\n  expect(n).toBe(41)\n})\n// pikoc test: ✓ sees it"
             }
           ],
-          "source": "test.pi:620",
+          "source": "test.pi:641",
           "members": []
         },
         {
@@ -31195,7 +31195,7 @@
               "code": "import { describe, it, afterAll, expect } from \"std/test\"\n\ndescribe(\"suite\", () => {\n  afterAll(() => {\n    println(\"all done\")   // once, after the last test\n  })\n  it(\"works\", () => {\n    expect(1).toBe(1)\n  })\n})\n// pikoc test: ✓ suite > works (and prints \"all done\")"
             }
           ],
-          "source": "test.pi:641",
+          "source": "test.pi:662",
           "members": []
         },
         {
@@ -31209,7 +31209,7 @@
               "code": "import { afterAll, it, expect } from \"std/test\"\n\nafterAll(async () => {\n  await 0\n  println(\"cleaned up\")   // once, after the last test\n})\nit(\"works\", () => {\n  expect(1).toBe(1)\n})\n// pikoc test: ✓ works (and prints \"cleaned up\")"
             }
           ],
-          "source": "test.pi:659",
+          "source": "test.pi:680",
           "members": []
         },
         {
@@ -31223,21 +31223,21 @@
               "code": "import { bench } from \"std/test\"\n\nbench(\"join 100 strings\", () => {\n  const parts: string[] = []\n  for (let i = 0; i < 100; i++) {\n    parts.push(`${i}`)\n  }\n  parts.join(\",\")\n})\n// pikoc bench: join 100 strings, its mean, median and standard deviation per iteration"
             }
           ],
-          "source": "test.pi:685",
+          "source": "test.pi:706",
           "members": []
         },
         {
           "name": "Expect",
           "kind": "class",
           "signature": "class Expect<T>",
-          "doc": "<p>Expectations on any value: <code>toBe</code>/<code>toEqual</code> compare string forms (fields for structs,\nelements for arrays, <code>toString</code> or fields for classes).</p>\n",
+          "doc": "<p>Expectations on any value: <code>toBe</code>/<code>toEqual</code> compare what's in it, all the way down: fields of\nstructs and classes (whatever a <code>toString</code> says), elements, and entries of maps and sets in any order.</p>\n",
           "examples": [
             {
               "caption": "",
               "code": "import { test, expect } from \"std/test\"\n\nstruct Point {\n  x: int\n  y: int\n}\n\ntest(\"structs compare by fields\", () => {\n  const p: Point = { x: 1, y: 2 }\n  expect(p).toEqual({ x: 1, y: 2 })\n})\n// pikoc test: ✓ structs compare by fields"
             }
           ],
-          "source": "test.pi:951",
+          "source": "test.pi:971",
           "members": [
             {
               "name": "actual",
@@ -31245,7 +31245,7 @@
               "signature": "public readonly actual: T",
               "doc": "<p>The value under test.</p>\n",
               "examples": [],
-              "source": "test.pi:953",
+              "source": "test.pi:973",
               "members": []
             },
             {
@@ -31254,7 +31254,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:955",
+              "source": "test.pi:975",
               "members": []
             },
             {
@@ -31268,7 +31268,7 @@
                   "code": "import { test, Expect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  const e = new Expect<string?>(null)   // what `expect(value)` makes\n  e.toBeNull()\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:969",
+              "source": "test.pi:989",
               "members": []
             },
             {
@@ -31282,7 +31282,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  const m = new Map<string, int>()\n  m.set(\"a\", 1)\n  expect(m.get(\"a\")).not.toBeNull()\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:987",
+              "source": "test.pi:1007",
               "members": []
             },
             {
@@ -31296,35 +31296,35 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1006",
+              "source": "test.pi:1026",
               "members": []
             },
             {
               "name": "toBe",
               "kind": "method",
               "signature": "public toBe(expected: T): void",
-              "doc": "<p>Passes when <code>actual</code> and <code>expected</code> have the same string form (their debug form, or a class's\n<code>toString</code>), so it doesn't test identity; fails with <code>expected &lt;actual&gt; to be &lt;expected&gt;</code>.</p>\n",
+              "doc": "<p>Passes when <code>actual</code> and <code>expected</code> have the same fields, elements or value, so it doesn't test\nidentity; fails with <code>expected &lt;actual&gt; to be &lt;expected&gt;</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
-                  "code": "import { test, expect } from \"std/test\"\n\nstruct User {\n  name: string\n}\n\ntest(\"same string form\", () => {\n  const u: User = { name: \"ada\" }\n  expect(u).toBe({ name: \"ada\" })\n})\n// pikoc test: ✓ same string form"
+                  "code": "import { test, expect } from \"std/test\"\n\nstruct User {\n  name: string\n}\n\ntest(\"same fields\", () => {\n  const u: User = { name: \"ada\" }\n  expect(u).toBe({ name: \"ada\" })\n})\n// pikoc test: ✓ same fields"
                 }
               ],
-              "source": "test.pi:1025",
+              "source": "test.pi:1045",
               "members": []
             },
             {
               "name": "toEqual",
               "kind": "method",
               "signature": "public toEqual(expected: T): void",
-              "doc": "<p>The same comparison as <code>toBe</code> (equal string forms); fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
+              "doc": "<p>The same comparison as <code>toBe</code>; fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"nullable values\", () => {\n  const found: int? = [1, 2, 3].find((x: int) => x > 1)\n  expect(found).toEqual(2)\n})\n// pikoc test: ✓ nullable values"
                 }
               ],
-              "source": "test.pi:1039",
+              "source": "test.pi:1059",
               "members": []
             },
             {
@@ -31338,7 +31338,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"missing key\", () => {\n  const ages = new Map<string, int>()\n  expect(ages.get(\"nobody\")).toBeNull()\n})\n// pikoc test: ✓ missing key"
                 }
               ],
-              "source": "test.pi:1053",
+              "source": "test.pi:1073",
               "members": []
             },
             {
@@ -31352,7 +31352,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"present key\", () => {\n  const ages = new Map<string, int>()\n  ages.set(\"ada\", 36)\n  expect(ages.get(\"ada\")).toBeDefined()\n})\n// pikoc test: ✓ present key"
                 }
               ],
-              "source": "test.pi:1068",
+              "source": "test.pi:1088",
               "members": []
             }
           ]
@@ -31368,7 +31368,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"ints\", () => {\n  const n = [3, 1, 2].length\n  expect(n).toBe(3)\n  expect(n).toBeGreaterThan(2)\n})\n// pikoc test: ✓ ints"
             }
           ],
-          "source": "test.pi:1088",
+          "source": "test.pi:1108",
           "members": [
             {
               "name": "actual",
@@ -31376,7 +31376,7 @@
               "signature": "public readonly actual: int",
               "doc": "<p>The value under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1090",
+              "source": "test.pi:1110",
               "members": []
             },
             {
@@ -31385,7 +31385,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1092",
+              "source": "test.pi:1112",
               "members": []
             },
             {
@@ -31399,7 +31399,7 @@
                   "code": "import { test, IntExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new IntExpect(5).toBe(5)               // what `expect(5)` makes\n  new IntExpect(5, negated: true).toBe(6)   // what `expect(5).not` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1106",
+              "source": "test.pi:1126",
               "members": []
             },
             {
@@ -31413,7 +31413,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect(7).not.toBe(8)\n  expect(7).not.toBeLessThan(7)\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:1124",
+              "source": "test.pi:1144",
               "members": []
             },
             {
@@ -31427,7 +31427,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1141",
+              "source": "test.pi:1161",
               "members": []
             },
             {
@@ -31441,7 +31441,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", () => {\n  expect(6 * 7).toBe(42)\n})\n// pikoc test: ✓ toBe (`expect(6 * 7).toBe(41)` fails with: expected 42 to be 41)"
                 }
               ],
-              "source": "test.pi:1154",
+              "source": "test.pi:1174",
               "members": []
             },
             {
@@ -31455,7 +31455,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toEqual\", () => {\n  expect(\"abc\".length).toEqual(3)\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:1166",
+              "source": "test.pi:1186",
               "members": []
             },
             {
@@ -31469,7 +31469,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeGreaterThan\", () => {\n  expect(10).toBeGreaterThan(9)\n})\n// pikoc test: ✓ toBeGreaterThan"
                 }
               ],
-              "source": "test.pi:1178",
+              "source": "test.pi:1198",
               "members": []
             },
             {
@@ -31483,7 +31483,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeGreaterThanOrEqual\", () => {\n  expect(10).toBeGreaterThanOrEqual(10)\n})\n// pikoc test: ✓ toBeGreaterThanOrEqual"
                 }
               ],
-              "source": "test.pi:1190",
+              "source": "test.pi:1210",
               "members": []
             },
             {
@@ -31497,7 +31497,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeLessThan\", () => {\n  expect(-1).toBeLessThan(0)\n})\n// pikoc test: ✓ toBeLessThan"
                 }
               ],
-              "source": "test.pi:1202",
+              "source": "test.pi:1222",
               "members": []
             },
             {
@@ -31511,7 +31511,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeLessThanOrEqual\", () => {\n  expect([1, 2].length).toBeLessThanOrEqual(2)\n})\n// pikoc test: ✓ toBeLessThanOrEqual"
                 }
               ],
-              "source": "test.pi:1214",
+              "source": "test.pi:1234",
               "members": []
             }
           ]
@@ -31527,7 +31527,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"numbers\", () => {\n  expect(0.1 + 0.2).toBeCloseTo(0.3)\n  expect(1.5).toBeGreaterThan(1.0)\n})\n// pikoc test: ✓ numbers"
             }
           ],
-          "source": "test.pi:1229",
+          "source": "test.pi:1249",
           "members": [
             {
               "name": "actual",
@@ -31535,7 +31535,7 @@
               "signature": "public readonly actual: number",
               "doc": "<p>The value under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1231",
+              "source": "test.pi:1251",
               "members": []
             },
             {
@@ -31544,7 +31544,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1233",
+              "source": "test.pi:1253",
               "members": []
             },
             {
@@ -31558,7 +31558,7 @@
                   "code": "import { test, NumberExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new NumberExpect(2.5).toBe(2.5)   // what `expect(2.5)` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1246",
+              "source": "test.pi:1266",
               "members": []
             },
             {
@@ -31572,7 +31572,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect(Math.sqrt(2.0)).not.toBe(1.4)\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:1263",
+              "source": "test.pi:1283",
               "members": []
             },
             {
@@ -31586,7 +31586,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1280",
+              "source": "test.pi:1300",
               "members": []
             },
             {
@@ -31600,7 +31600,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", () => {\n  expect(1.0 / 4.0).toBe(0.25)\n})\n// pikoc test: ✓ toBe"
                 }
               ],
-              "source": "test.pi:1294",
+              "source": "test.pi:1314",
               "members": []
             },
             {
@@ -31614,7 +31614,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toEqual\", () => {\n  expect(Math.abs(-3.5)).toEqual(3.5)\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:1306",
+              "source": "test.pi:1326",
               "members": []
             },
             {
@@ -31628,7 +31628,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeGreaterThan\", () => {\n  expect(Math.PI).toBeGreaterThan(3.14)\n})\n// pikoc test: ✓ toBeGreaterThan"
                 }
               ],
-              "source": "test.pi:1318",
+              "source": "test.pi:1338",
               "members": []
             },
             {
@@ -31642,7 +31642,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeGreaterThanOrEqual\", () => {\n  expect(Math.max(1.0, 2.0)).toBeGreaterThanOrEqual(2.0)\n})\n// pikoc test: ✓ toBeGreaterThanOrEqual"
                 }
               ],
-              "source": "test.pi:1330",
+              "source": "test.pi:1350",
               "members": []
             },
             {
@@ -31656,7 +31656,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeLessThan\", () => {\n  expect(Math.random()).toBeLessThan(1.0)\n})\n// pikoc test: ✓ toBeLessThan"
                 }
               ],
-              "source": "test.pi:1342",
+              "source": "test.pi:1362",
               "members": []
             },
             {
@@ -31670,7 +31670,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeLessThanOrEqual\", () => {\n  expect(Math.min(1.0, 2.0)).toBeLessThanOrEqual(1.0)\n})\n// pikoc test: ✓ toBeLessThanOrEqual"
                 }
               ],
-              "source": "test.pi:1354",
+              "source": "test.pi:1374",
               "members": []
             },
             {
@@ -31684,7 +31684,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeNaN\", () => {\n  expect(Math.sqrt(-1.0)).toBeNaN()\n})\n// pikoc test: ✓ toBeNaN"
                 }
               ],
-              "source": "test.pi:1366",
+              "source": "test.pi:1386",
               "members": []
             },
             {
@@ -31698,7 +31698,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeCloseTo\", () => {\n  expect(0.1 + 0.2).toBeCloseTo(0.3)              // within ±0.005\n  expect(Math.PI).toBeCloseTo(3.1416, digits: 4)  // within ±0.00005\n})\n// pikoc test: ✓ toBeCloseTo"
                 }
               ],
-              "source": "test.pi:1380",
+              "source": "test.pi:1400",
               "members": []
             }
           ]
@@ -31714,7 +31714,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"strings\", () => {\n  const greeting = \"hello, world\"\n  expect(greeting).toContain(\"world\")\n  expect(greeting).toHaveLength(12)\n})\n// pikoc test: ✓ strings"
             }
           ],
-          "source": "test.pi:1400",
+          "source": "test.pi:1420",
           "members": [
             {
               "name": "actual",
@@ -31722,7 +31722,7 @@
               "signature": "public readonly actual: string",
               "doc": "<p>The value under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1402",
+              "source": "test.pi:1422",
               "members": []
             },
             {
@@ -31731,7 +31731,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1404",
+              "source": "test.pi:1424",
               "members": []
             },
             {
@@ -31745,7 +31745,7 @@
                   "code": "import { test, StringExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new StringExpect(\"pikoc\").toBe(\"pikoc\")   // what `expect(\"pikoc\")` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1417",
+              "source": "test.pi:1437",
               "members": []
             },
             {
@@ -31759,7 +31759,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect(\"release\").not.toContain(\"debug\")\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:1434",
+              "source": "test.pi:1454",
               "members": []
             },
             {
@@ -31773,7 +31773,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1451",
+              "source": "test.pi:1471",
               "members": []
             },
             {
@@ -31787,7 +31787,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", () => {\n  expect([\"a\", \"b\"].join(\"-\")).toBe(\"a-b\")\n})\n// pikoc test: ✓ toBe (`toBe(\"a+b\")` fails with: expected \"a-b\" to be \"a+b\")"
                 }
               ],
-              "source": "test.pi:1465",
+              "source": "test.pi:1485",
               "members": []
             },
             {
@@ -31801,7 +31801,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toEqual\", () => {\n  expect(\"Pikoc\".toLowerCase()).toEqual(\"pikoc\")\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:1478",
+              "source": "test.pi:1498",
               "members": []
             },
             {
@@ -31815,7 +31815,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toContain\", () => {\n  expect(\"error: file not found\").toContain(\"not found\")\n})\n// pikoc test: ✓ toContain"
                 }
               ],
-              "source": "test.pi:1491",
+              "source": "test.pi:1511",
               "members": []
             },
             {
@@ -31829,7 +31829,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toMatch\", () => {\n  expect(\"user_42\").toMatch(/^[a-z]+_\\d+$/)\n})\n// pikoc test: ✓ toMatch"
                 }
               ],
-              "source": "test.pi:1504",
+              "source": "test.pi:1524",
               "members": []
             },
             {
@@ -31843,7 +31843,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toHaveLength\", () => {\n  expect(\"abc\").toHaveLength(3)\n})\n// pikoc test: ✓ toHaveLength"
                 }
               ],
-              "source": "test.pi:1517",
+              "source": "test.pi:1537",
               "members": []
             }
           ]
@@ -31859,7 +31859,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"bools\", () => {\n  expect([1, 2].includes(2)).toBe(true)\n  expect(\"\".length == 0).toBeTruthy()\n})\n// pikoc test: ✓ bools"
             }
           ],
-          "source": "test.pi:1532",
+          "source": "test.pi:1552",
           "members": [
             {
               "name": "actual",
@@ -31867,7 +31867,7 @@
               "signature": "public readonly actual: bool",
               "doc": "<p>The value under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1534",
+              "source": "test.pi:1554",
               "members": []
             },
             {
@@ -31876,7 +31876,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1536",
+              "source": "test.pi:1556",
               "members": []
             },
             {
@@ -31890,7 +31890,7 @@
                   "code": "import { test, BoolExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new BoolExpect(true).toBeTruthy()   // what `expect(true)` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1549",
+              "source": "test.pi:1569",
               "members": []
             },
             {
@@ -31904,7 +31904,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect(\"abc\".startsWith(\"b\")).not.toBe(true)\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:1566",
+              "source": "test.pi:1586",
               "members": []
             },
             {
@@ -31918,7 +31918,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1583",
+              "source": "test.pi:1603",
               "members": []
             },
             {
@@ -31932,7 +31932,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", () => {\n  expect(\"abc\".endsWith(\"c\")).toBe(true)\n})\n// pikoc test: ✓ toBe"
                 }
               ],
-              "source": "test.pi:1596",
+              "source": "test.pi:1616",
               "members": []
             },
             {
@@ -31946,7 +31946,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toEqual\", () => {\n  expect(\"\".length == 0).toEqual(true)\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:1608",
+              "source": "test.pi:1628",
               "members": []
             },
             {
@@ -31960,7 +31960,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeTruthy\", () => {\n  expect(\"pikoc\".includes(\"i\")).toBeTruthy()\n})\n// pikoc test: ✓ toBeTruthy"
                 }
               ],
-              "source": "test.pi:1621",
+              "source": "test.pi:1641",
               "members": []
             },
             {
@@ -31974,7 +31974,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBeFalsy\", () => {\n  expect([1, 2, 3].includes(4)).toBeFalsy()\n})\n// pikoc test: ✓ toBeFalsy"
                 }
               ],
-              "source": "test.pi:1633",
+              "source": "test.pi:1653",
               "members": []
             }
           ]
@@ -31983,14 +31983,14 @@
           "name": "ArrayExpect",
           "kind": "class",
           "signature": "class ArrayExpect<T>",
-          "doc": "<p>Expectations on arrays: <code>toEqual</code> compares elements' string forms.</p>\n",
+          "doc": "<p>Expectations on arrays: <code>toEqual</code> compares the elements.</p>\n",
           "examples": [
             {
               "caption": "",
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"arrays\", () => {\n  const xs = [3, 1, 2].sort()\n  expect(xs).toEqual([1, 2, 3])\n  expect(xs).toContain(2)\n})\n// pikoc test: ✓ arrays"
             }
           ],
-          "source": "test.pi:1649",
+          "source": "test.pi:1669",
           "members": [
             {
               "name": "actual",
@@ -31998,7 +31998,7 @@
               "signature": "public readonly actual: T[]",
               "doc": "<p>The array under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1651",
+              "source": "test.pi:1671",
               "members": []
             },
             {
@@ -32007,7 +32007,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1653",
+              "source": "test.pi:1673",
               "members": []
             },
             {
@@ -32021,7 +32021,7 @@
                   "code": "import { test, ArrayExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new ArrayExpect<string>([\"a\"]).toHaveLength(1)   // what `expect([\"a\"])` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1666",
+              "source": "test.pi:1686",
               "members": []
             },
             {
@@ -32035,7 +32035,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect([\"a\", \"b\"]).not.toContain(\"c\")\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:1683",
+              "source": "test.pi:1703",
               "members": []
             },
             {
@@ -32049,7 +32049,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:1700",
+              "source": "test.pi:1720",
               "members": []
             },
             {
@@ -32063,21 +32063,21 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", () => {\n  expect([1, 2].map((x: int) => x * 10)).toBe([10, 20])   // equal elements: passes\n})\n// pikoc test: ✓ toBe"
                 }
               ],
-              "source": "test.pi:1713",
+              "source": "test.pi:1733",
               "members": []
             },
             {
               "name": "toEqual",
               "kind": "method",
               "signature": "public toEqual(expected: T[]): void",
-              "doc": "<p>Passes when both arrays have the same string form (their elements' debug forms, in order):\n<code>expect(xs).toEqual([1, 2])</code>. Fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
+              "doc": "<p>Passes when both arrays have equal elements, in order (as <code>toEqual</code> compares them):\n<code>expect(xs).toEqual([1, 2])</code>. Fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toEqual\", () => {\n  expect(\"a,b,c\".split(\",\")).toEqual([\"a\", \"b\", \"c\"])\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:1726",
+              "source": "test.pi:1746",
               "members": []
             },
             {
@@ -32091,21 +32091,21 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toHaveLength\", () => {\n  expect([1, 2, 3].filter((x: int) => x > 1)).toHaveLength(2)\n})\n// pikoc test: ✓ toHaveLength"
                 }
               ],
-              "source": "test.pi:1739",
+              "source": "test.pi:1759",
               "members": []
             },
             {
               "name": "toContain",
               "kind": "method",
               "signature": "public toContain(x: T): void",
-              "doc": "<p>Passes when some element has <code>x</code>'s string form; fails with <code>expected &lt;actual&gt; to contain &lt;x&gt;</code>.</p>\n",
+              "doc": "<p>Passes when some element equals <code>x</code> (as <code>toEqual</code> compares); fails with <code>expected &lt;actual&gt; to contain &lt;x&gt;</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toContain\", () => {\n  expect([\"red\", \"green\"]).toContain(\"green\")\n})\n// pikoc test: ✓ toContain"
                 }
               ],
-              "source": "test.pi:1752",
+              "source": "test.pi:1772",
               "members": []
             }
           ]
@@ -32121,7 +32121,7 @@
               "code": "import { test, expect } from \"std/test\"\n\nfunction parsePort(s: string): int throws Error {\n  if (!/^\\d+$/.test(s)) throw new Error(`bad port: ${s}`)\n  return parseInt(s)\n}\n\ntest(\"rejects a bad port\", () => {\n  expect(() => { parsePort(\"x\") }).toThrow(\"bad port\")\n})\n// pikoc test: ✓ rejects a bad port"
             }
           ],
-          "source": "test.pi:1784",
+          "source": "test.pi:1804",
           "members": [
             {
               "name": "f",
@@ -32129,7 +32129,7 @@
               "signature": "public readonly f: () => void throws Error",
               "doc": "<p>The function under test (<code>toThrow</code> and <code>toPanic</code> call it).</p>\n",
               "examples": [],
-              "source": "test.pi:1786",
+              "source": "test.pi:1806",
               "members": []
             },
             {
@@ -32138,7 +32138,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:1788",
+              "source": "test.pi:1808",
               "members": []
             },
             {
@@ -32152,7 +32152,7 @@
                   "code": "import { test, FnExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  new FnExpect(() => { throw new Error(\"no\") }).toThrow()   // what `expect(f)` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1801",
+              "source": "test.pi:1821",
               "members": []
             },
             {
@@ -32166,7 +32166,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"not\", () => {\n  expect(() => { println(\"fine\") }).not.toThrow()\n})\n// pikoc test: ✓ not (and prints \"fine\")"
                 }
               ],
-              "source": "test.pi:1818",
+              "source": "test.pi:1838",
               "members": []
             },
             {
@@ -32180,7 +32180,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toThrow\", () => {\n  expect(() => { throw new Error(\"disk full\") }).toThrow()          // any error\n  expect(() => { throw new Error(\"disk full\") }).toThrow(\"full\")    // its message contains \"full\"\n})\n// pikoc test: ✓ toThrow"
                 }
               ],
-              "source": "test.pi:1832",
+              "source": "test.pi:1852",
               "members": []
             },
             {
@@ -32194,7 +32194,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\nclass ParseError extends Error {}\n\ntest(\"toThrowType\", () => {\n  expect(() => { throw new ParseError(\"bad digit\") }).toThrowType<ParseError>()\n  expect(() => { throw new ParseError(\"bad digit\") }).toThrowType<Error>(\"digit\")\n  expect(() => { throw new Error(\"plain\") }).not.toThrowType<ParseError>()\n})\n// pikoc test: ✓ toThrowType"
                 }
               ],
-              "source": "test.pi:1873",
+              "source": "test.pi:1893",
               "members": []
             },
             {
@@ -32208,7 +32208,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toPanic\", () => {\n  expect(() => { panic(\"unreachable state\") }).toPanic(\"unreachable\")\n})\n// pikoc test: ✓ toPanic"
                 }
               ],
-              "source": "test.pi:1911",
+              "source": "test.pi:1931",
               "members": []
             }
           ]
@@ -32224,7 +32224,7 @@
               "code": "import { test, expect } from \"std/test\"\n\nasync function promises(): Promise<void> {\n  await expect(Promise.resolve(42)).resolves.toBe(42)\n  await expect(Promise.reject<int>(new Error(\"not found\"))).rejects.toThrow(\"not found\")\n}\n\ntest(\"promises\", promises)\n// pikoc test: ✓ promises"
             }
           ],
-          "source": "test.pi:1946",
+          "source": "test.pi:1966",
           "members": [
             {
               "name": "p",
@@ -32232,7 +32232,7 @@
               "signature": "public readonly p: Promise<T, E>",
               "doc": "<p>The promise under test.</p>\n",
               "examples": [],
-              "source": "test.pi:1948",
+              "source": "test.pi:1968",
               "members": []
             },
             {
@@ -32246,7 +32246,7 @@
                   "code": "import { test, PromiseExpect } from \"std/test\"\n\nasync function byHand(): Promise<void> {\n  await new PromiseExpect<int, Error>(Promise.resolve(1)).resolves.toBe(1)   // what `expect(p)` makes\n}\n\ntest(\"by hand\", byHand)\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:1963",
+              "source": "test.pi:1983",
               "members": []
             },
             {
@@ -32260,7 +32260,7 @@
                   "code": "import { test, expect } from \"std/test\"\nimport { delay } from \"std/timers\"\n\nasync function double(n: int): Promise<int> throws AbortError {\n  await delay(1)\n  return n * 2\n}\n\ntest(\"resolves\", async () => {\n  await expect(double(21)).resolves.toBe(42)\n})\n// pikoc test: ✓ resolves"
                 }
               ],
-              "source": "test.pi:1984",
+              "source": "test.pi:2004",
               "members": []
             },
             {
@@ -32274,7 +32274,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"rejects\", async () => {\n  await expect(Promise.reject<string>(new Error(\"timeout\"))).rejects.toThrow()\n})\n// pikoc test: ✓ rejects"
                 }
               ],
-              "source": "test.pi:1996",
+              "source": "test.pi:2016",
               "members": []
             }
           ]
@@ -32290,7 +32290,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"resolves\", async () => {\n  await expect(Promise.resolve(\"ok\")).resolves.toEqual(\"ok\")\n})\n// pikoc test: ✓ resolves"
             }
           ],
-          "source": "test.pi:2011",
+          "source": "test.pi:2031",
           "members": [
             {
               "name": "p",
@@ -32298,7 +32298,7 @@
               "signature": "public readonly p: Promise<T, E>",
               "doc": "<p>The promise under test.</p>\n",
               "examples": [],
-              "source": "test.pi:2013",
+              "source": "test.pi:2033",
               "members": []
             },
             {
@@ -32312,35 +32312,35 @@
                   "code": "import { test, Resolves } from \"std/test\"\n\ntest(\"by hand\", async () => {\n  await new Resolves<int, Error>(Promise.resolve(3)).toBe(3)   // what `expect(p).resolves` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:2026",
+              "source": "test.pi:2046",
               "members": []
             },
             {
               "name": "toBe",
               "kind": "method",
               "signature": "public async toBe(expected: T): Promise<void>",
-              "doc": "<p>It resolves to a value with <code>expected</code>'s string form.</p>\n",
+              "doc": "<p>It resolves to a value that equals <code>expected</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toBe\", async () => {\n  await expect(Promise.resolve([1, 2].length)).resolves.toBe(2)\n})\n// pikoc test: ✓ toBe"
                 }
               ],
-              "source": "test.pi:2041",
+              "source": "test.pi:2061",
               "members": []
             },
             {
               "name": "toEqual",
               "kind": "method",
               "signature": "public async toEqual(expected: T): Promise<void>",
-              "doc": "<p>The same as <code>toBe</code> (equal string forms).</p>\n",
+              "doc": "<p>The same comparison as <code>toBe</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\nstruct Reply {\n  status: int\n}\n\ntest(\"toEqual\", async () => {\n  const r: Reply = { status: 200 }\n  await expect(Promise.resolve(r)).resolves.toEqual({ status: 200 })\n})\n// pikoc test: ✓ toEqual"
                 }
               ],
-              "source": "test.pi:2066",
+              "source": "test.pi:2086",
               "members": []
             }
           ]
@@ -32356,7 +32356,7 @@
               "code": "import { test, expect } from \"std/test\"\nimport { readText } from \"std/fs\"\n\ntest(\"missing file\", async () => {\n  await expect(readText(\"/no/such/file\")).rejects.toThrow(\"no such file\")\n})\n// pikoc test: ✓ missing file"
             }
           ],
-          "source": "test.pi:2084",
+          "source": "test.pi:2104",
           "members": [
             {
               "name": "p",
@@ -32364,7 +32364,7 @@
               "signature": "public readonly p: Promise<T, E>",
               "doc": "<p>The promise under test.</p>\n",
               "examples": [],
-              "source": "test.pi:2086",
+              "source": "test.pi:2106",
               "members": []
             },
             {
@@ -32378,7 +32378,7 @@
                   "code": "import { test, Rejects } from \"std/test\"\n\ntest(\"by hand\", async () => {\n  await new Rejects<int, Error>(Promise.reject<int>(new Error(\"x\"))).toThrow()   // what `expect(p).rejects` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:2099",
+              "source": "test.pi:2119",
               "members": []
             },
             {
@@ -32392,7 +32392,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"toThrow\", async () => {\n  const p = Promise.reject<int>(new Error(\"connection refused\"))\n  await expect(p).rejects.toThrow(\"refused\")\n})\n// pikoc test: ✓ toThrow"
                 }
               ],
-              "source": "test.pi:2115",
+              "source": "test.pi:2135",
               "members": []
             }
           ]
@@ -32408,7 +32408,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"an int\", () => {\n  expect([1, 2, 3].length).toBe(3)\n  expect(10 % 3).toBeLessThan(2)\n})\n// pikoc test: ✓ an int"
             }
           ],
-          "source": "test.pi:2138",
+          "source": "test.pi:2158",
           "members": []
         },
         {
@@ -32422,7 +32422,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"a number\", () => {\n  expect(0.1 + 0.2).toBeCloseTo(0.3)\n  expect(0.0 / 0.0).toBeNaN()\n})\n// pikoc test: ✓ a number"
             }
           ],
-          "source": "test.pi:2152",
+          "source": "test.pi:2172",
           "members": []
         },
         {
@@ -32436,7 +32436,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"a string\", () => {\n  expect(\"pikoc\".toUpperCase()).toBe(\"PIKOC\")\n  expect(\"v1.2.3\").toMatch(/^v\\d+\\.\\d+\\.\\d+$/)\n})\n// pikoc test: ✓ a string"
             }
           ],
-          "source": "test.pi:2165",
+          "source": "test.pi:2185",
           "members": []
         },
         {
@@ -32450,7 +32450,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"a bool\", () => {\n  expect(\"abc\".includes(\"b\")).toBeTruthy()\n})\n// pikoc test: ✓ a bool"
             }
           ],
-          "source": "test.pi:2177",
+          "source": "test.pi:2197",
           "members": []
         },
         {
@@ -32464,7 +32464,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"an array\", () => {\n  expect(\"a b\".split(\" \")).toEqual([\"a\", \"b\"])\n  expect([1, 2, 3]).toContain(2)\n})\n// pikoc test: ✓ an array"
             }
           ],
-          "source": "test.pi:2190",
+          "source": "test.pi:2210",
           "members": []
         },
         {
@@ -32478,7 +32478,7 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"a function\", () => {\n  expect(() => { throw new Error(\"bad input\") }).toThrow(\"bad\")\n})\n// pikoc test: ✓ a function"
             }
           ],
-          "source": "test.pi:2202",
+          "source": "test.pi:2222",
           "members": []
         },
         {
@@ -32492,21 +32492,21 @@
               "code": "import { test, expect } from \"std/test\"\n\ntest(\"a promise\", async () => {\n  await expect(Promise.resolve(7)).resolves.toBe(7)\n})\n// pikoc test: ✓ a promise"
             }
           ],
-          "source": "test.pi:2214",
+          "source": "test.pi:2234",
           "members": []
         },
         {
           "name": "ObjectExpect",
           "kind": "class",
           "signature": "class ObjectExpect<T>",
-          "doc": "<p>Expectations on an object (a class instance; #70): <code>toBe</code> is identity (the same object),\n<code>toEqual</code> compares string forms (the same fields).</p>\n",
+          "doc": "<p>Expectations on an object (a class instance; #70): <code>toBe</code> is identity (the same object),\n<code>toEqual</code> compares the fields.</p>\n",
           "examples": [
             {
               "caption": "",
               "code": "import { test, expect } from \"std/test\"\n\nclass Box {\n  constructor(public v: int) {}\n}\n\ntest(\"objects\", () => {\n  const a = new Box(1)\n  expect(a).toBe(a)\n  expect(a).not.toBe(new Box(1))   // another object\n  expect(a).toEqual(new Box(1))    // with the same fields\n})\n// pikoc test: ✓ objects"
             }
           ],
-          "source": "test.pi:2236",
+          "source": "test.pi:2256",
           "members": [
             {
               "name": "actual",
@@ -32514,7 +32514,7 @@
               "signature": "public readonly actual: T",
               "doc": "<p>The object under test.</p>\n",
               "examples": [],
-              "source": "test.pi:2238",
+              "source": "test.pi:2258",
               "members": []
             },
             {
@@ -32523,7 +32523,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether this is a <code>.not</code> expectation.</p>\n",
               "examples": [],
-              "source": "test.pi:2240",
+              "source": "test.pi:2260",
               "members": []
             },
             {
@@ -32537,7 +32537,7 @@
                   "code": "import { ObjectExpect } from \"std/test\"\n\nclass Box {}\n\nconst e = new ObjectExpect<Box>(new Box())\nprintln(e.negated)   // false"
                 }
               ],
-              "source": "test.pi:2253",
+              "source": "test.pi:2273",
               "members": []
             },
             {
@@ -32551,7 +32551,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\nclass Box {}\n\ntest(\"different objects\", () => {\n  expect(new Box()).not.toBe(new Box())\n})\n// pikoc test: ✓ different objects"
                 }
               ],
-              "source": "test.pi:2271",
+              "source": "test.pi:2291",
               "members": []
             },
             {
@@ -32565,7 +32565,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\ntest(\"a snapshot\", () => {\n  expect([1, 2, 3].map((x: int) => x * 2)).toMatchSnapshot()\n})"
                 }
               ],
-              "source": "test.pi:2290",
+              "source": "test.pi:2310",
               "members": []
             },
             {
@@ -32579,21 +32579,21 @@
                   "code": "import { test, expect } from \"std/test\"\n\nclass Box {\n  constructor(public v: int) {}\n}\n\ntest(\"identity\", () => {\n  const a = new Box(1)\n  const b = a\n  expect(b).toBe(a)\n})\n// pikoc test: ✓ identity"
                 }
               ],
-              "source": "test.pi:2310",
+              "source": "test.pi:2330",
               "members": []
             },
             {
               "name": "toEqual",
               "kind": "method",
               "signature": "public toEqual(expected: T): void",
-              "doc": "<p>Equal string forms (the same fields, as for other values); fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
+              "doc": "<p>Equal fields, in objects of the same class; fails with <code>expected &lt;actual&gt; to equal &lt;expected&gt;</code>.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { test, expect } from \"std/test\"\n\nclass Box {\n  constructor(public v: int) {}\n}\n\ntest(\"equal fields\", () => {\n  expect(new Box(1)).toEqual(new Box(1))\n})\n// pikoc test: ✓ equal fields"
                 }
               ],
-              "source": "test.pi:2330",
+              "source": "test.pi:2350",
               "members": []
             },
             {
@@ -32607,7 +32607,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\nclass Box {}\n\ntest(\"not null\", () => {\n  expect(new Box()).not.toBeNull()\n})\n// pikoc test: ✓ not null"
                 }
               ],
-              "source": "test.pi:2347",
+              "source": "test.pi:2367",
               "members": []
             },
             {
@@ -32621,7 +32621,7 @@
                   "code": "import { test, expect } from \"std/test\"\n\nclass Box {}\n\ntest(\"defined\", () => {\n  expect(new Box()).toBeDefined()\n})\n// pikoc test: ✓ defined"
                 }
               ],
-              "source": "test.pi:2362",
+              "source": "test.pi:2382",
               "members": []
             }
           ]
@@ -32630,14 +32630,14 @@
           "name": "expect",
           "kind": "function",
           "signature": "function expect<T>(actual: T): Expect<T>",
-          "doc": "<p>Expectations on any other value (structs, classes, nullable values, …): <code>toBe</code>/<code>toEqual</code> compare\nstring forms; <code>toBeNull</code> and <code>toBeDefined</code>.</p>\n",
+          "doc": "<p>Expectations on any other value (structs, classes, nullable values, …): <code>toBe</code>/<code>toEqual</code> compare\nwhat they hold; <code>toBeNull</code> and <code>toBeDefined</code>.</p>\n",
           "examples": [
             {
               "caption": "",
               "code": "import { test, expect } from \"std/test\"\n\nstruct Size {\n  w: int\n  h: int\n}\n\ntest(\"anything else\", () => {\n  const s: Size = { w: 2, h: 3 }\n  expect(s).toEqual({ w: 2, h: 3 })\n  expect(new Map<string, int>().get(\"x\")).toBeNull()\n})\n// pikoc test: ✓ anything else"
             }
           ],
-          "source": "test.pi:2384",
+          "source": "test.pi:2404",
           "members": []
         },
         {
@@ -32651,7 +32651,7 @@
               "code": "import { test, expect } from \"std/test\"\n\nclass Box {}\n\ntest(\"an object\", () => {\n  const b = new Box()\n  expect(b).toBe(b)\n})\n// pikoc test: ✓ an object"
             }
           ],
-          "source": "test.pi:2400",
+          "source": "test.pi:2420",
           "members": []
         },
         {
@@ -32665,7 +32665,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"calls\", () => {\n  const m = mock((x: int) => x * 2)\n  m.fn(3)\n  expect(m.calls).toEqual([3])\n  expect(m.results).toEqual([6])\n})\n// pikoc test: ✓ calls"
             }
           ],
-          "source": "test.pi:2418",
+          "source": "test.pi:2438",
           "members": [
             {
               "name": "calls",
@@ -32678,7 +32678,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"pairs\", () => {\n  const m = mock((a: int, b: string) => `${b}${a}`)\n  m.fn(1, \"x\")\n  expect(m.calls[0][1]).toBe(\"x\")\n})\n// pikoc test: ✓ pairs"
                 }
               ],
-              "source": "test.pi:2432",
+              "source": "test.pi:2452",
               "members": []
             },
             {
@@ -32692,7 +32692,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"results\", () => {\n  const m = mock(() => \"hi\")\n  m.fn()\n  expect(m.results).toEqual([\"hi\"])\n})\n// pikoc test: ✓ results"
                 }
               ],
-              "source": "test.pi:2446",
+              "source": "test.pi:2466",
               "members": []
             },
             {
@@ -32706,7 +32706,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"callCount\", () => {\n  const m = mock((x: int) => x)\n  m.fn(1)\n  m.fn(2)\n  expect(m.callCount).toBe(2)\n})\n// pikoc test: ✓ callCount"
                 }
               ],
-              "source": "test.pi:2466",
+              "source": "test.pi:2486",
               "members": []
             },
             {
@@ -32720,7 +32720,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"returns\", () => {\n  const m = mock((x: int) => x * 2)\n  m.returns(7)\n  expect(m.fn(3)).toBe(7)\n})\n// pikoc test: ✓ returns"
                 }
               ],
-              "source": "test.pi:2481",
+              "source": "test.pi:2501",
               "members": []
             },
             {
@@ -32734,7 +32734,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"returnsOnce\", () => {\n  const m = mock(() => 0)\n  m.returnsOnce(1)\n  m.returnsOnce(2)\n  expect([m.fn(), m.fn(), m.fn()]).toEqual([1, 2, 0])\n})\n// pikoc test: ✓ returnsOnce"
                 }
               ],
-              "source": "test.pi:2498",
+              "source": "test.pi:2518",
               "members": []
             },
             {
@@ -32748,7 +32748,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"reset\", () => {\n  const m = mock((x: int) => x)\n  m.returns(9)\n  m.fn(1)\n  m.reset()\n  expect(m.callCount).toBe(0)\n  expect(m.fn(5)).toBe(5)\n})\n// pikoc test: ✓ reset"
                 }
               ],
-              "source": "test.pi:2516",
+              "source": "test.pi:2536",
               "members": []
             }
           ]
@@ -32764,7 +32764,7 @@
               "code": "import { test, expect, Mock0 } from \"std/test\"\n\ntest(\"Mock0\", () => {\n  const m = new Mock0<int>(() => 1)\n  expect(m.fn()).toBe(1)\n})\n// pikoc test: ✓ Mock0"
             }
           ],
-          "source": "test.pi:2557",
+          "source": "test.pi:2577",
           "members": [
             {
               "name": "fn",
@@ -32777,7 +32777,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\nfunction twice(f: () => void): void { f(); f() }\n\ntest(\"fn\", () => {\n  const m = mock(() => {})\n  twice(m.fn)\n  expect(m).toHaveBeenCalledTimes(2)\n})\n// pikoc test: ✓ fn"
                 }
               ],
-              "source": "test.pi:2573",
+              "source": "test.pi:2593",
               "members": []
             },
             {
@@ -32791,7 +32791,7 @@
                   "code": "import { test, expect, Mock0 } from \"std/test\"\n\ntest(\"new Mock0\", () => {\n  expect(new Mock0<string>(() => \"x\").callCount).toBe(0)\n})\n// pikoc test: ✓ new Mock0"
                 }
               ],
-              "source": "test.pi:2586",
+              "source": "test.pi:2606",
               "members": []
             }
           ]
@@ -32807,7 +32807,7 @@
               "code": "import { test, expect, Mock1 } from \"std/test\"\n\ntest(\"Mock1\", () => {\n  const m = new Mock1<int, int>((x: int) => x + 1)\n  expect(m.fn(1)).toBe(2)\n})\n// pikoc test: ✓ Mock1"
             }
           ],
-          "source": "test.pi:2604",
+          "source": "test.pi:2624",
           "members": [
             {
               "name": "fn",
@@ -32820,7 +32820,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"fn\", () => {\n  const m = mock((s: string) => s.length)\n  expect([\"a\", \"bb\"].map(m.fn)).toEqual([1, 2])\n  expect(m).toHaveBeenCalledWith(\"bb\")\n})\n// pikoc test: ✓ fn"
                 }
               ],
-              "source": "test.pi:2618",
+              "source": "test.pi:2638",
               "members": []
             },
             {
@@ -32834,7 +32834,7 @@
                   "code": "import { test, expect, Mock1 } from \"std/test\"\n\ntest(\"new Mock1\", () => {\n  expect(new Mock1<int, bool>((x: int) => x > 0).callCount).toBe(0)\n})\n// pikoc test: ✓ new Mock1"
                 }
               ],
-              "source": "test.pi:2631",
+              "source": "test.pi:2651",
               "members": []
             }
           ]
@@ -32850,7 +32850,7 @@
               "code": "import { test, expect, Mock2 } from \"std/test\"\n\ntest(\"Mock2\", () => {\n  const m = new Mock2<int, int, int>((a: int, b: int) => a + b)\n  expect(m.fn(1, 2)).toBe(3)\n})\n// pikoc test: ✓ Mock2"
             }
           ],
-          "source": "test.pi:2650",
+          "source": "test.pi:2670",
           "members": [
             {
               "name": "fn",
@@ -32863,7 +32863,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"fn\", () => {\n  const m = mock((a: int, b: int) => a - b)\n  m.fn(5, 3)\n  expect(m).toHaveBeenCalledWith([5, 3])\n})\n// pikoc test: ✓ fn"
                 }
               ],
-              "source": "test.pi:2664",
+              "source": "test.pi:2684",
               "members": []
             },
             {
@@ -32877,7 +32877,7 @@
                   "code": "import { test, expect, Mock2 } from \"std/test\"\n\ntest(\"new Mock2\", () => {\n  expect(new Mock2<int, int, int>((a: int, b: int) => a).callCount).toBe(0)\n})\n// pikoc test: ✓ new Mock2"
                 }
               ],
-              "source": "test.pi:2677",
+              "source": "test.pi:2697",
               "members": []
             }
           ]
@@ -32893,7 +32893,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"Mock3\", () => {\n  const m = mock((a: int, b: int, c: int) => a + b + c)\n  expect(m.fn(1, 2, 3)).toBe(6)\n  expect(m).toHaveBeenCalledWith([1, 2, 3])\n})\n// pikoc test: ✓ Mock3"
             }
           ],
-          "source": "test.pi:2696",
+          "source": "test.pi:2716",
           "members": [
             {
               "name": "fn",
@@ -32906,7 +32906,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"fn\", () => {\n  const m = mock((a: string, b: string, c: string) => a + b + c)\n  expect(m.fn(\"a\", \"b\", \"c\")).toBe(\"abc\")\n})\n// pikoc test: ✓ fn"
                 }
               ],
-              "source": "test.pi:2709",
+              "source": "test.pi:2729",
               "members": []
             },
             {
@@ -32920,7 +32920,7 @@
                   "code": "import { test, expect, Mock3 } from \"std/test\"\n\ntest(\"new Mock3\", () => {\n  expect(new Mock3<int, int, int, int>((a: int, b: int, c: int) => a).callCount).toBe(0)\n})\n// pikoc test: ✓ new Mock3"
                 }
               ],
-              "source": "test.pi:2722",
+              "source": "test.pi:2742",
               "members": []
             }
           ]
@@ -32936,7 +32936,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"Mock4\", () => {\n  const m = mock((a: int, b: int, c: int, d: int) => a * b * c * d)\n  expect(m.fn(1, 2, 3, 4)).toBe(24)\n  expect(m).toHaveBeenCalledWith([1, 2, 3, 4])\n})\n// pikoc test: ✓ Mock4"
             }
           ],
-          "source": "test.pi:2741",
+          "source": "test.pi:2761",
           "members": [
             {
               "name": "fn",
@@ -32949,7 +32949,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"fn\", () => {\n  const m = mock((a: int, b: int, c: int, d: int) => a + d)\n  expect(m.fn(1, 0, 0, 2)).toBe(3)\n})\n// pikoc test: ✓ fn"
                 }
               ],
-              "source": "test.pi:2754",
+              "source": "test.pi:2774",
               "members": []
             },
             {
@@ -32963,7 +32963,7 @@
                   "code": "import { test, expect, Mock4 } from \"std/test\"\n\ntest(\"new Mock4\", () => {\n  expect(new Mock4<int, int, int, int, int>((a: int, b: int, c: int, d: int) => a).callCount).toBe(0)\n})\n// pikoc test: ✓ new Mock4"
                 }
               ],
-              "source": "test.pi:2767",
+              "source": "test.pi:2787",
               "members": []
             }
           ]
@@ -32979,7 +32979,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"mock()\", () => {\n  const m = mock(() => 42)\n  expect(m.fn()).toBe(42)\n  expect(m).toHaveBeenCalled()\n})\n// pikoc test: ✓ mock()"
             }
           ],
-          "source": "test.pi:2786",
+          "source": "test.pi:2806",
           "members": []
         },
         {
@@ -32993,7 +32993,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\nclass Service {\n  public onValue: (v: int) => void = (v: int) => {}\n  public emit(v: int): void { this.onValue(v) }\n}\n\ntest(\"a callback\", () => {\n  const m = mock((v: int) => {})\n  const s = new Service()\n  s.onValue = m.fn\n  s.emit(3)\n  expect(m).toHaveBeenCalledTimes(1)\n  expect(m).toHaveBeenCalledWith(3)\n})\n// pikoc test: ✓ a callback"
             }
           ],
-          "source": "test.pi:2808",
+          "source": "test.pi:2828",
           "members": []
         },
         {
@@ -33007,7 +33007,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"mock(a, b)\", () => {\n  const m = mock((a: int, b: int) => a * b)\n  expect(m.fn(6, 7)).toBe(42)\n})\n// pikoc test: ✓ mock(a, b)"
             }
           ],
-          "source": "test.pi:2821",
+          "source": "test.pi:2841",
           "members": []
         },
         {
@@ -33021,7 +33021,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"mock(a, b, c)\", () => {\n  const m = mock((a: int, b: int, c: int) => a)\n  expect(m.fn(1, 2, 3)).toBe(1)\n})\n// pikoc test: ✓ mock(a, b, c)"
             }
           ],
-          "source": "test.pi:2834",
+          "source": "test.pi:2854",
           "members": []
         },
         {
@@ -33035,7 +33035,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"mock(a, b, c, d)\", () => {\n  const m = mock((a: int, b: int, c: int, d: int) => d)\n  expect(m.fn(1, 2, 3, 4)).toBe(4)\n})\n// pikoc test: ✓ mock(a, b, c, d)"
             }
           ],
-          "source": "test.pi:2849",
+          "source": "test.pi:2869",
           "members": []
         },
         {
@@ -33049,7 +33049,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"MockExpect\", () => {\n  const m = mock((x: int) => x)\n  expect(m).not.toHaveBeenCalled()\n})\n// pikoc test: ✓ MockExpect"
             }
           ],
-          "source": "test.pi:2866",
+          "source": "test.pi:2886",
           "members": [
             {
               "name": "mock",
@@ -33057,7 +33057,7 @@
               "signature": "public readonly mock: MockCalls<P, R>",
               "doc": "<p>The mock under test.</p>\n",
               "examples": [],
-              "source": "test.pi:2868",
+              "source": "test.pi:2888",
               "members": []
             },
             {
@@ -33066,7 +33066,7 @@
               "signature": "public readonly negated: bool",
               "doc": "<p>Whether the matchers are negated (by <code>.not</code>).</p>\n",
               "examples": [],
-              "source": "test.pi:2870",
+              "source": "test.pi:2890",
               "members": []
             },
             {
@@ -33080,7 +33080,7 @@
                   "code": "import { test, mock, MockExpect } from \"std/test\"\n\ntest(\"by hand\", () => {\n  const m = mock(() => 1)\n  m.fn()\n  new MockExpect<void, int>(m).toHaveBeenCalled()   // what `expect(m)` makes\n})\n// pikoc test: ✓ by hand"
                 }
               ],
-              "source": "test.pi:2885",
+              "source": "test.pi:2905",
               "members": []
             },
             {
@@ -33094,7 +33094,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"not\", () => {\n  const m = mock((x: int) => x)\n  m.fn(1)\n  expect(m).not.toHaveBeenCalledWith(2)\n})\n// pikoc test: ✓ not"
                 }
               ],
-              "source": "test.pi:2903",
+              "source": "test.pi:2923",
               "members": []
             },
             {
@@ -33108,7 +33108,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"toHaveBeenCalled\", () => {\n  const m = mock(() => {})\n  m.fn()\n  expect(m).toHaveBeenCalled()\n})\n// pikoc test: ✓ toHaveBeenCalled"
                 }
               ],
-              "source": "test.pi:2924",
+              "source": "test.pi:2944",
               "members": []
             },
             {
@@ -33122,7 +33122,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"toHaveBeenCalledTimes\", () => {\n  const m = mock((x: int) => x)\n  m.fn(1)\n  m.fn(2)\n  expect(m).toHaveBeenCalledTimes(2)\n})\n// pikoc test: ✓ toHaveBeenCalledTimes"
                 }
               ],
-              "source": "test.pi:2942",
+              "source": "test.pi:2962",
               "members": []
             },
             {
@@ -33136,7 +33136,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"toHaveBeenCalledWith\", () => {\n  const m = mock((s: string) => {})\n  m.fn(\"a\")\n  m.fn(\"b\")\n  expect(m).toHaveBeenCalledWith(\"a\")\n})\n// pikoc test: ✓ toHaveBeenCalledWith"
                 }
               ],
-              "source": "test.pi:2960",
+              "source": "test.pi:2980",
               "members": []
             },
             {
@@ -33150,7 +33150,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"toHaveBeenLastCalledWith\", () => {\n  const m = mock((x: int) => x)\n  m.fn(1)\n  m.fn(2)\n  expect(m).toHaveBeenLastCalledWith(2)\n})\n// pikoc test: ✓ toHaveBeenLastCalledWith"
                 }
               ],
-              "source": "test.pi:2979",
+              "source": "test.pi:2999",
               "members": []
             },
             {
@@ -33164,7 +33164,7 @@
                   "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"toHaveReturnedWith\", () => {\n  const m = mock((x: int) => x * 10)\n  m.fn(4)\n  expect(m).toHaveReturnedWith(40)\n})\n// pikoc test: ✓ toHaveReturnedWith"
                 }
               ],
-              "source": "test.pi:2998",
+              "source": "test.pi:3018",
               "members": []
             }
           ]
@@ -33180,7 +33180,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"a mock\", () => {\n  const m = mock((x: int) => x * 2)\n  m.fn(3)\n  expect(m).toHaveBeenCalledWith(3)\n  expect(m).toHaveReturnedWith(6)\n})\n// pikoc test: ✓ a mock"
             }
           ],
-          "source": "test.pi:3019",
+          "source": "test.pi:3039",
           "members": []
         },
         {
@@ -33194,7 +33194,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"expect(Mock1)\", () => {\n  const m = mock((x: int) => x)\n  m.fn(1)\n  expect(m).toHaveBeenCalledWith(1)\n})\n// pikoc test: ✓ expect(Mock1)"
             }
           ],
-          "source": "test.pi:3033",
+          "source": "test.pi:3053",
           "members": []
         },
         {
@@ -33208,7 +33208,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"expect(Mock2)\", () => {\n  const m = mock((a: int, b: int) => a)\n  m.fn(1, 2)\n  expect(m).toHaveBeenCalledWith([1, 2])\n})\n// pikoc test: ✓ expect(Mock2)"
             }
           ],
-          "source": "test.pi:3047",
+          "source": "test.pi:3067",
           "members": []
         },
         {
@@ -33222,7 +33222,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"expect(Mock3)\", () => {\n  const m = mock((a: int, b: int, c: int) => a)\n  m.fn(1, 2, 3)\n  expect(m).toHaveBeenCalledTimes(1)\n})\n// pikoc test: ✓ expect(Mock3)"
             }
           ],
-          "source": "test.pi:3063",
+          "source": "test.pi:3083",
           "members": []
         },
         {
@@ -33236,7 +33236,7 @@
               "code": "import { test, expect, mock } from \"std/test\"\n\ntest(\"expect(Mock4)\", () => {\n  const m = mock((a: int, b: int, c: int, d: int) => a)\n  m.fn(1, 2, 3, 4)\n  expect(m).toHaveBeenCalled()\n})\n// pikoc test: ✓ expect(Mock4)"
             }
           ],
-          "source": "test.pi:3079",
+          "source": "test.pi:3099",
           "members": []
         }
       ]

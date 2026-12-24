@@ -1,0 +1,119 @@
+// expect:   ✓ fields behind a toString
+// expect:   ✓ the class counts
+// expect:   ✓ maps and sets in any order
+// expect:   ✓ collections
+// expect:   ✓ NaN, enums, structs, interfaces
+// expect:   ✓ cycles
+// expect:   ✗ says why
+// expect:       expected ada to equal ada (they read the same, but differ in a field)
+// expect: pikoc-test: 6 passed, 1 failed, 0 skipped
+// `toEqual` compares fields, whatever `toString` says, and maps and sets in any order.
+// exit: 1
+import { Deque, SortedMap } from "std/collections"
+import { env } from "std/process"
+import { test, expect } from "std/test"
+
+env.set("PIKOC_TEST_TIMES", "0")
+
+class User { constructor(public name: string, public age: int) {}
+  public toString(): string { this.name } }
+class Admin extends User { constructor(name: string, public level: int) { super(name, 1) } }
+class Node { public next: Node? = null; public prev: Node? = null; constructor(public v: int) {} }
+class Failure extends Error { constructor(message: string, public code: int) { super(message) } }
+interface Animal { name(): string }
+class Dog implements Animal { constructor(public age: int) {} public name(): string { "dog" } }
+enum Shape { Dot, Circle(r: number), Group(of: Shape[]) }
+struct Holder { user: User; xs: number[]; shape: Shape }
+
+function ring(n: int): Node[] {
+  const ns = (0..n).map((i) => new Node(i)).toArray()
+  for (let i = 0; i < n; i++) {
+    ns[i].next = ns[(i + 1) % n]
+    ns[(i + 1) % n].prev = ns[i]
+  }
+  ns
+}
+
+test("fields behind a toString", () => {
+  expect(new User("ada", 1)).toEqual(new User("ada", 1))
+  expect(new User("ada", 1)).not.toEqual(new User("ada", 2))
+  expect([new User("ada", 1)]).not.toEqual([new User("ada", 2)])
+  expect([new User("ada", 1)]).toContain(new User("ada", 1))
+  expect([new User("ada", 1)]).not.toContain(new User("ada", 2))
+})
+
+test("the class counts", () => {
+  const a: User = new Admin("ada", 1)
+  const b: User = new Admin("ada", 2)
+  const same: User = new Admin("ada", 1)
+  expect(a).toEqual(same)
+  expect(a).not.toEqual(b)
+  expect(a).not.toEqual(new User("ada", 1))
+  expect(new Failure("x", 1)).toEqual(new Failure("x", 1))
+  expect(new Failure("x", 1)).not.toEqual(new Failure("x", 2))
+})
+
+test("maps and sets in any order", () => {
+  expect(new Map([["a", 1], ["b", 2]])).toEqual(new Map([["b", 2], ["a", 1]]))
+  expect(new Map([["a", 1], ["b", 2]])).not.toEqual(new Map([["a", 1], ["b", 3]]))
+  expect(new Map([["a", 1]])).not.toEqual(new Map([["a", 1], ["b", 3]]))
+  expect(new Set([1, 2, 3])).toEqual(new Set([3, 1, 2]))
+  expect(new Set([1, 2])).not.toEqual(new Set([1, 3]))
+  expect(new Map([["a", new User("ada", 1)]])).not.toEqual(new Map([["a", new User("ada", 2)]]))
+  const late = new Map([["x", 0], ["a", 1]])
+  late.delete("x")
+  expect(late).toEqual(new Map([["a", 1]]))
+})
+
+test("collections", () => {
+  const d = new Deque<User>()
+  d.pushBack(new User("b", 1))
+  d.pushFront(new User("a", 1))
+  expect(d).toEqual(new Deque<User>([new User("a", 1), new User("b", 1)]))
+  expect(d).not.toEqual(new Deque<User>([new User("a", 1), new User("b", 2)]))
+  const m = new SortedMap<int, string>()
+  const n = new SortedMap<int, string>()
+  for (const i of 0..5) { m.set(i, `${i}`); n.set(4 - i, `${4 - i}`) }
+  expect(m).toEqual(n)
+})
+
+test("NaN, enums, structs, interfaces", () => {
+  const nan = 0.0 / 0.0
+  expect(nan).toBe(nan)
+  expect(nan).toEqual(nan)
+  expect(1.0).not.toBe(nan)
+  expect([nan, 1.0]).toEqual([nan, 1.0])
+  const h = (age: int, r: number) => Holder {
+    user: new User("a", age),
+    xs: [r],
+    shape: Shape.Group([Shape.Dot, Shape.Circle(r)])
+  }
+  expect(h(1, 2.0)).toEqual(h(1, 2.0))
+  expect(h(1, nan)).toEqual(h(1, nan))
+  expect(h(1, 2.0)).not.toEqual(h(2, 2.0))
+  expect(h(1, 2.0).shape).not.toEqual(h(1, 3.0).shape)
+  const x: Animal = new Dog(1)
+  const y: Animal = new Dog(2)
+  expect(x).not.toEqual(y)
+  expect(x).toEqual(new Dog(1))
+  const f = () => 1
+  const g = () => 1
+  expect([f]).toEqual([f])
+  expect([f]).not.toEqual([g])
+  const u: unknown = [1, 2]
+  expect(u).toEqual([1, 2] as unknown)
+  expect(u).not.toEqual([1, 3] as unknown)
+  expect(u).not.toEqual("a" as unknown)
+})
+
+test("cycles", () => {
+  expect(ring(3)[0]).toEqual(ring(3)[0])
+  expect(ring(3)[0]).not.toEqual(ring(4)[0])
+  const bad = ring(3)
+  bad[2].prev = bad[0]
+  expect(ring(3)[0]).not.toEqual(bad[0])
+})
+
+test("says why", () => {
+  expect(new User("ada", 1)).toEqual(new User("ada", 2))
+})

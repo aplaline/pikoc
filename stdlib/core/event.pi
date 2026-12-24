@@ -289,11 +289,16 @@ function __runEventLoop(): void {
         __finalizeAfterCollections()
       }
     }
-    if (!__runFinalizers()) {
-      break
-    }
+    if (__runFinalizers()) continue
+    const idle = __onIdle
+    // (Not while a timer is left for the browser to wake the loop for.)
+    if (idle == null || (l != null && l.timers.some((t) => !t.weak)) || !idle()) break
   }
 }
+
+/// Called when the program would end because nothing is left to wait for; `true` if it gave the loop
+/// something to do (`std/test`: a test that's waiting for nothing).
+let __onIdle: (() => bool)? = null
 
 /// Submits file-system job `op` (see `pikoc_io`); `done(job)` runs on the loop once it's
 /// finished, and can read its results (`__io(102, job, …)`, `__io_text(job)`).

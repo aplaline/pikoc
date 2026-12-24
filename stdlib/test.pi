@@ -102,6 +102,8 @@ class __Run {
   public snaps: Map<string, string> = new Map<string, string>()
   public snapsChanged: bool = false
   public snapUpdate: bool = false
+  /// What the running async test or hook is raced with (its time limit, or having nothing to wait for).
+  public waiting: PromiseWithResolvers<string, never>? = null
 
   constructor() {}
 }
@@ -220,14 +222,33 @@ function __caseName<T>(name: string, c: T, i: int): string {
 /// rejected (#70: raced with the timeout).
 async function __settle(
   p: Promise<void, Error>,
-  done: PromiseWithResolvers<string, never>
+  done: PromiseWithResolvers<string, never>,
+  hook: bool
 ): Promise<void> {
   try {
     await p
     done.resolve("")
   } catch (e) {
-    done.resolve(__rejection(e))
+    done.resolve(if (hook) `hook rejected with ${typeof e}: ${e.message}` else __rejection(e))
   }
+}
+
+/// Waits for `p`, at most `limit` milliseconds (0: no limit, #70) and only while something can still
+/// settle it: "" when it resolved, else what went wrong.
+async function __outcome(
+  r: __Run,
+  p: Promise<void, Error>,
+  limit: int,
+  hook: bool = false
+): Promise<string> {
+  const done = Promise.withResolvers<string, never>()
+  r.waiting = done
+  __settle(p, done, hook)
+  const timer = if (limit > 0) setTimeout(() => done.resolve(`timed out after ${limit} ms`), limit) else -1
+  const res = await done.promise
+  if (timer >= 0) clearTimeout(timer)
+  r.waiting = null
+  return res
 }
 
 /// How a test's rejection reads: a panic after an `await` as the panic itself (#70).
@@ -722,11 +743,8 @@ async function __hook(r: __Run, h: __Hook): Promise<void> {
     if (p != null) r.failures.push(p)
     const pr = promise
     if (pr != null) {
-      try {
-        await pr
-      } catch (e) {
-        r.failures.push(`hook rejected with ${typeof e}: ${e.message}`)
-      }
+      const res = await __outcome(r, pr, 0, hook: true)
+      if (res != "") r.failures.push(res)
     }
   }
 }
@@ -735,6 +753,14 @@ async function __runAll(): Promise<void> {
   const r = __run()
   // A panic after an `await` in a test fails it (#70).
   __asyncPanicsReject = true
+  // One whose promise nothing can settle any more fails too, rather than ending the file early.
+  __onIdle = () => {
+    const w = r.waiting
+    if (w == null) return false
+    r.waiting = null
+    w.resolve("never finished: its promise is pending, and nothing is left that could settle it")
+    return true
+  }
   const mode = env.get("PIKOC_TEST_MODE") ?? "test"
   const filter = env.get("PIKOC_TEST_FILTER") ?? ""
   if (mode == "bench") {
@@ -799,21 +825,9 @@ async function __runAll(): Promise<void> {
         r.inSync = false
         if (p != null) r.failures.push(p)
         const pr = promise
-        if (pr != null && t.timeout > 0) {
-          // Raced with the time limit (#70).
-          const done = Promise.withResolvers<string, never>()
-          __settle(pr, done)
-          const limit = t.timeout
-          const timer = setTimeout(() => done.resolve(`timed out after ${limit} ms`), limit)
-          const res = await done.promise
-          clearTimeout(timer)
+        if (pr != null) {
+          const res = await __outcome(r, pr, t.timeout)
           if (res != "") r.failures.push(res)
-        } else if (pr != null) {
-          try {
-            await pr
-          } catch (e) {
-            r.failures.push(__rejection(e))
-          }
         }
       }
     }
@@ -930,8 +944,14 @@ function __show<T>(v: T): string {
   if (d.startsWith("<") && d.endsWith(">")) `${v}` else d
 }
 
-/// Expectations on any value: `toBe`/`toEqual` compare string forms (fields for structs,
-/// elements for arrays, `toString` or fields for classes).
+/// `expected`'s text for a message, which says so when `actual` only looks the same.
+function __wanted<T>(actual: T, expected: T): string {
+  const text = __show(expected)
+  if (!__same(actual, expected) && __show(actual) == text) `${text} (they read the same, but differ in a field)` else text
+}
+
+/// Expectations on any value: `toBe`/`toEqual` compare what's in it, all the way down: fields of
+/// structs and classes (whatever a `toString` says), elements, and entries of maps and sets in any order.
 ///
 /// @example
 /// ```ts
@@ -1005,8 +1025,8 @@ export class Expect<T> {
   /// ```
   public toMatchSnapshot(): void { __snapshot(__show(this.actual)) }
 
-  /// Passes when `actual` and `expected` have the same string form (their debug form, or a class's
-  /// `toString`), so it doesn't test identity; fails with `expected <actual> to be <expected>`.
+  /// Passes when `actual` and `expected` have the same fields, elements or value, so it doesn't test
+  /// identity; fails with `expected <actual> to be <expected>`.
   ///
   /// @example
   /// ```ts
@@ -1016,14 +1036,14 @@ export class Expect<T> {
   ///   name: string
   /// }
   ///
-  /// test("same string form", () => {
+  /// test("same fields", () => {
   ///   const u: User = { name: "ada" }
   ///   expect(u).toBe({ name: "ada" })
   /// })
-  /// // pikoc test: ✓ same string form
+  /// // pikoc test: ✓ same fields
   /// ```
-  public toBe(expected: T): void { this.__check(__show(this.actual) == __show(expected), `to be ${__show(expected)}`) }
-  /// The same comparison as `toBe` (equal string forms); fails with `expected <actual> to equal
+  public toBe(expected: T): void { this.__check(__same(this.actual, expected), `to be ${__wanted(this.actual, expected)}`) }
+  /// The same comparison as `toBe`; fails with `expected <actual> to equal
   /// <expected>`.
   ///
   /// @example
@@ -1036,7 +1056,7 @@ export class Expect<T> {
   /// })
   /// // pikoc test: ✓ nullable values
   /// ```
-  public toEqual(expected: T): void { this.__check(__show(this.actual) == __show(expected), `to equal ${__show(expected)}`) }
+  public toEqual(expected: T): void { this.__check(__same(this.actual, expected), `to equal ${__wanted(this.actual, expected)}`) }
   /// Passes when `actual` is `null` (its string form is `null`): `expect(map.get(k)).toBeNull()`.
   /// Fails with `expected <actual> to be null`.
   ///
@@ -1291,7 +1311,7 @@ export class NumberExpect {
   /// })
   /// // pikoc test: ✓ toBe
   /// ```
-  public toBe(expected: number): void { this.__check(this.actual == expected, `to be ${expected}`) }
+  public toBe(expected: number): void { this.__check(__sameNumber(this.actual, expected), `to be ${expected}`) }
   /// The same as `toBe` (`actual == expected`); fails with `expected <actual> to equal <expected>`.
   ///
   /// @example
@@ -1303,7 +1323,7 @@ export class NumberExpect {
   /// })
   /// // pikoc test: ✓ toEqual
   /// ```
-  public toEqual(expected: number): void { this.__check(this.actual == expected, `to equal ${expected}`) }
+  public toEqual(expected: number): void { this.__check(__sameNumber(this.actual, expected), `to equal ${expected}`) }
   /// Passes when `actual > n`; fails with `expected <actual> to be greater than <n>`.
   ///
   /// @example
@@ -1633,7 +1653,7 @@ export class BoolExpect {
   public toBeFalsy(): void { this.__check(!this.actual, "to be false") }
 }
 
-/// Expectations on arrays: `toEqual` compares elements' string forms.
+/// Expectations on arrays: `toEqual` compares the elements.
 ///
 /// @example
 /// ```ts
@@ -1711,7 +1731,7 @@ export class ArrayExpect<T> {
   /// // pikoc test: ✓ toBe
   /// ```
   public toBe(expected: T[]): void { this.toEqual(expected) }
-  /// Passes when both arrays have the same string form (their elements' debug forms, in order):
+  /// Passes when both arrays have equal elements, in order (as `toEqual` compares them):
   /// `expect(xs).toEqual([1, 2])`. Fails with `expected <actual> to equal <expected>`.
   ///
   /// @example
@@ -1723,7 +1743,7 @@ export class ArrayExpect<T> {
   /// })
   /// // pikoc test: ✓ toEqual
   /// ```
-  public toEqual(expected: T[]): void { this.__check(__show(this.actual) == __show(expected), `to equal ${__show(expected)}`) }
+  public toEqual(expected: T[]): void { this.__check(__same(this.actual, expected), `to equal ${__wanted(this.actual, expected)}`) }
   /// Passes when `actual.length == n`: `expect(xs).toHaveLength(3)`. Fails with `expected <actual>
   /// to have length <n> (it's <length>)`.
   ///
@@ -1738,7 +1758,7 @@ export class ArrayExpect<T> {
   /// ```
   public toHaveLength(n: int): void { this.__check(this.actual.length == n, `to have length ${n} (it's ${this.actual.length})`) }
 
-  /// Passes when some element has `x`'s string form; fails with `expected <actual> to contain <x>`.
+  /// Passes when some element equals `x` (as `toEqual` compares); fails with `expected <actual> to contain <x>`.
   ///
   /// @example
   /// ```ts
@@ -1751,7 +1771,7 @@ export class ArrayExpect<T> {
   /// ```
   public toContain(x: T): void {
     const want = __show(x)
-    this.__check(this.actual.some((e) => __show(e) == want), `to contain ${want}`)
+    this.__check(this.actual.some((e) => __same(e, x)), `to contain ${want}`)
   }
 }
 
@@ -2027,7 +2047,7 @@ export class Resolves<T, E extends Error> {
     this.p = p
   }
 
-  /// It resolves to a value with `expected`'s string form.
+  /// It resolves to a value that equals `expected`.
   ///
   /// @example
   /// ```ts
@@ -2047,7 +2067,7 @@ export class Resolves<T, E extends Error> {
     }
   }
 
-  /// The same as `toBe` (equal string forms).
+  /// The same comparison as `toBe`.
   ///
   /// @example
   /// ```ts
@@ -2215,7 +2235,7 @@ export function expect<T, E extends Error>(p: Promise<T, E>): PromiseExpect<T, E
   new PromiseExpect<T, E>(p)
 }
 /// Expectations on an object (a class instance; #70): `toBe` is identity (the same object),
-/// `toEqual` compares string forms (the same fields).
+/// `toEqual` compares the fields.
 ///
 /// @example
 /// ```ts
@@ -2311,7 +2331,7 @@ export class ObjectExpect<T> {
     this.__check(__identical(this.actual, expected), `to be the same object as ${__show(expected)}`)
   }
 
-  /// Equal string forms (the same fields, as for other values); fails with `expected <actual> to
+  /// Equal fields, in objects of the same class; fails with `expected <actual> to
   /// equal <expected>`.
   ///
   /// @example
@@ -2328,7 +2348,7 @@ export class ObjectExpect<T> {
   /// // pikoc test: ✓ equal fields
   /// ```
   public toEqual(expected: T): void {
-    this.__check(__show(this.actual) == __show(expected), `to equal ${__show(expected)}`)
+    this.__check(__same(this.actual, expected), `to equal ${__wanted(this.actual, expected)}`)
   }
 
   /// Fails (an object is never null); `.not.toBeNull()` passes.
@@ -2363,7 +2383,7 @@ export class ObjectExpect<T> {
 }
 
 /// Expectations on any other value (structs, classes, nullable values, …): `toBe`/`toEqual` compare
-/// string forms; `toBeNull` and `toBeDefined`.
+/// what they hold; `toBeNull` and `toBeDefined`.
 ///
 /// @example
 /// ```ts
@@ -2959,7 +2979,7 @@ export class MockExpect<P, R> {
   /// ```
   public toHaveBeenCalledWith(args: P): void {
     const want = __show(args)
-    this.__check(this.mock.calls.some((c: P) => __show(c) == want), `to have been called with ${want}`)
+    this.__check(this.mock.calls.some((c: P) => __same(c, args)), `to have been called with ${want}`)
   }
 
   /// The last call passed `args`.
@@ -2979,7 +2999,7 @@ export class MockExpect<P, R> {
   public toHaveBeenLastCalledWith(args: P): void {
     const n = this.mock.calls.length
     const want = __show(args)
-    this.__check(n > 0 && __show(this.mock.calls[n - 1]) == want, `to have been last called with ${want}`)
+    this.__check(n > 0 && __same(this.mock.calls[n - 1], args), `to have been last called with ${want}`)
   }
 
   /// Some call returned `value`.
@@ -2997,7 +3017,7 @@ export class MockExpect<P, R> {
   /// ```
   public toHaveReturnedWith(value: R): void {
     const want = __show(value)
-    this.__check(this.mock.results.some((r: R) => __show(r) == want), `to have returned ${want}`)
+    this.__check(this.mock.results.some((r: R) => __same(r, value)), `to have returned ${want}`)
   }
 }
 

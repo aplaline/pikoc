@@ -179,7 +179,12 @@ pub fn lower(
             next += 1;
         }
         let tests: Vec<usize> = (0..cx.synths.len())
-            .filter(|k| matches!(cx.synths[*k].0, Synth::UnknownTest(_) | Synth::UnknownName))
+            .filter(|k| {
+                matches!(
+                    cx.synths[*k].0,
+                    Synth::UnknownTest(_) | Synth::UnknownName | Synth::Same(Ty::Unknown)
+                )
+            })
             .collect();
         if tests.is_empty() || tests_saw == Some(cx.unknown_tags.len()) {
             break;
@@ -1349,6 +1354,7 @@ const REFLECT_FNS: &[&str] = &[
     "__reflectGet",
     "__reflectSet",
     "__reflectShow",
+    "__same",
 ];
 
 /// The first placeholder id of a synthesized function.
@@ -1382,6 +1388,9 @@ enum Synth {
     JsonRead(Ty),
     /// `(w: __JsonWriter, v: T)`: writes `v` as JSON.
     JsonWrite(Ty),
+    /// `(a: T, b: T) -> bool`: whether two values are the same for a test (`__same`): objects by
+    /// their fields, whatever their `toString` says.
+    Same(Ty),
     /// A call of C variadic extern `f` with extra arguments of these types: its parameters,
     /// then the extras (native code calls the C function; the interpreter panics).
     CVariadic(FnId, Vec<Ty>),
@@ -1798,7 +1807,7 @@ impl Cx<'_> {
             | Synth::FieldShow(t)
             | Synth::Debug(t) => t,
             Synth::Info { of, .. } => of,
-            Synth::JsonRead(t) | Synth::JsonWrite(t) | Synth::UnknownTest(t) => t,
+            Synth::JsonRead(t) | Synth::JsonWrite(t) | Synth::UnknownTest(t) | Synth::Same(t) => t,
             Synth::CVariadic(..) | Synth::Export(..) | Synth::UnknownName => &Ty::Void,
         };
         let span = match about {
@@ -1876,6 +1885,11 @@ impl Cx<'_> {
                 let this = b.temp(t.clone());
                 let v = b.debug_body(this, t, span);
                 (format!("{t}.<debug>"), vec![this], Ty::Str, Some(v))
+            }
+            Synth::Same(t) => {
+                let (x, y) = (b.temp(t.clone()), b.temp(t.clone()));
+                b.same_body(x, y, t, span);
+                (format!("{t}.<same>"), vec![x, y], Ty::Bool, None)
             }
             Synth::UnknownTest(t) => {
                 let u = b.temp(Ty::Unknown);
@@ -9004,6 +9018,346 @@ impl FnBuilder<'_, '_> {
         }
     }
 
+    /// Whether `a` and `b` are the same for a test (`Synth::Same`).
+    fn same(&mut self, a: Operand, b: Operand, t: &Ty, span: Span) -> Operand {
+        match t.erase() {
+            Ty::Int(_) | Ty::Bool | Ty::Char | Ty::Str => {
+                self.rvalue_to_temp(Rvalue::Binary(mir::BinOp::Eq, a, b), Ty::Bool, span)
+            }
+            Ty::Fn(..) => self.identical_values(a, b, t, span),
+            Ty::Iface(..) => {
+                let a = self.box_unknown(a, t, span);
+                let b = self.box_unknown(b, t, span);
+                self.same(a, b, &Ty::Unknown, span)
+            }
+            t => {
+                let f = self.cx.synth(Synth::Same(t));
+                self.call_fn_value(f, vec![a, b], Ty::Bool, span)
+            }
+        }
+    }
+
+    /// Goes on if `ok`, else to `no`.
+    fn go_on_if(&mut self, ok: Operand, no: BlockId) {
+        let yes = self.new_block();
+        self.terminate(Terminator::Branch {
+            cond: ok,
+            then: yes,
+            else_: no,
+        });
+        self.switch_to(yes);
+    }
+
+    /// The body of `Synth::Same(t)` for its parameters `a` and `b`.
+    fn same_body(&mut self, a: Local, b: Local, t: &Ty, span: Span) {
+        let no = self.new_block();
+        let ret = |v: bool| Terminator::Return(Some(Operand::Const(Const::Bool(v))));
+        let (pa, pb) = (Place::local(a), Place::local(b));
+        let read = |p: &Place| Operand::Copy(p.clone());
+        let int = |n: i128| Operand::Const(Const::Int(n, IntTy::I64));
+        match t {
+            Ty::Float(_) => {
+                let f64t = Ty::Float(pikoc_sema::FloatTy::F64);
+                let x = self.convert(read(&pa), t, &f64t, span);
+                let y = self.convert(read(&pb), t, &f64t, span);
+                let f = self.cx.core_fn("__sameNumber");
+                let ok = self.call_fn_value(f, vec![x, y], Ty::Bool, span);
+                self.go_on_if(ok, no);
+            }
+            Ty::Class(sid, _, args) => self.same_objects(a, b, t, *sid, args, no, span),
+            Ty::Struct(sid, _, args) => {
+                let fields = self.same_fields(*sid, args, 0);
+                self.fields_same(&pa, &pb, &fields, no, span);
+            }
+            Ty::Tuple(ts) => {
+                let fields: Vec<(u32, Ty)> = (0..).zip(ts.iter().cloned()).collect();
+                self.fields_same(&pa, &pb, &fields, no, span);
+            }
+            Ty::Nullable(inner) => {
+                let na = self.rvalue_to_temp(Rvalue::IsNull(read(&pa)), Ty::Bool, span);
+                let nb = self.rvalue_to_temp(Rvalue::IsNull(read(&pb)), Ty::Bool, span);
+                let both = Rvalue::Binary(mir::BinOp::Eq, na.clone(), nb);
+                let both = self.rvalue_to_temp(both, Ty::Bool, span);
+                self.go_on_if(both, no);
+                let null = self.new_block();
+                let some = self.rvalue_to_temp(Rvalue::Unary(mir::UnOp::Not, na), Ty::Bool, span);
+                self.go_on_if(some, null);
+                let x = self.rvalue_to_temp(Rvalue::Unwrap(read(&pa)), (**inner).clone(), span);
+                let y = self.rvalue_to_temp(Rvalue::Unwrap(read(&pb)), (**inner).clone(), span);
+                let ok = self.same(x, y, inner, span);
+                self.go_on_if(ok, no);
+                self.terminate(Terminator::Goto(null));
+                self.switch_to(null);
+            }
+            Ty::Array(e) | Ty::Fixed(e, _) => {
+                let n = match t {
+                    Ty::Fixed(_, n) => int(*n as i128),
+                    _ => {
+                        let n = self.rvalue_to_temp(Rvalue::ArrayLen(read(&pa)), Ty::INT, span);
+                        let m = self.rvalue_to_temp(Rvalue::ArrayLen(read(&pb)), Ty::INT, span);
+                        let eq = Rvalue::Binary(mir::BinOp::Eq, n.clone(), m);
+                        let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+                        self.go_on_if(eq, no);
+                        n
+                    }
+                };
+                let i = self.temp(Ty::INT);
+                self.assign(Place::local(i), Rvalue::Use(int(0)), span);
+                let (head, done) = (self.new_block(), self.new_block());
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(head);
+                let more = Rvalue::Binary(mir::BinOp::Lt, Operand::Copy(Place::local(i)), n);
+                let more = self.rvalue_to_temp(more, Ty::Bool, span);
+                self.go_on_if(more, done);
+                let x = Rvalue::Use(Operand::Copy(pa.index(i)));
+                let x = self.rvalue_to_temp(x, (**e).clone(), span);
+                let y = Rvalue::Use(Operand::Copy(pb.index(i)));
+                let y = self.rvalue_to_temp(y, (**e).clone(), span);
+                let ok = self.same(x, y, e, span);
+                self.go_on_if(ok, no);
+                let next = Rvalue::Binary(mir::BinOp::Add, Operand::Copy(Place::local(i)), int(1));
+                self.assign(Place::local(i), next, span);
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(done);
+            }
+            Ty::Enum(eid, _, args) => {
+                let u32t = Ty::Int(IntTy::U32);
+                let ta = self.rvalue_to_temp(Rvalue::Tag(read(&pa)), u32t.clone(), span);
+                let tb = self.rvalue_to_temp(Rvalue::Tag(read(&pb)), u32t, span);
+                let eq = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), tb);
+                let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+                self.go_on_if(eq, no);
+                let owner = Ty::enum_owner(*eid);
+                let variants: Vec<Vec<Ty>> = (self.cx.program.enum_def(*eid).variants.iter())
+                    .map(|v| v.fields.iter().map(|f| f.ty.subst(owner, args)).collect())
+                    .collect();
+                for (vi, fields) in variants.iter().enumerate() {
+                    if fields.is_empty() {
+                        continue;
+                    }
+                    let k = Operand::Const(Const::Int(vi as i128, IntTy::U32));
+                    let is = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), k);
+                    let is = self.rvalue_to_temp(is, Ty::Bool, span);
+                    let other = self.new_block();
+                    self.go_on_if(is, other);
+                    for (i, ft) in fields.iter().enumerate() {
+                        let x = read(&pa.variant_field(vi as u32, i as u32));
+                        let y = read(&pb.variant_field(vi as u32, i as u32));
+                        let ok = self.same(x, y, ft, span);
+                        self.go_on_if(ok, no);
+                    }
+                    self.terminate(ret(true));
+                    self.switch_to(other);
+                }
+            }
+            Ty::Unknown => self.same_unknown(a, b, no, span),
+            Ty::Iface(..) | Ty::Fn(..) => {
+                let ok = self.same(read(&pa), read(&pb), t, span);
+                self.go_on_if(ok, no);
+            }
+            t if !has_value(t) => {}
+            // (A range, a reference: as their text says.)
+            t => {
+                let x = self.debug_text(read(&pa), t, span);
+                let y = self.debug_text(read(&pb), t, span);
+                let ok = self.same(x, y, &Ty::Str, span);
+                self.go_on_if(ok, no);
+            }
+        }
+        self.terminate(ret(true));
+        self.switch_to(no);
+        self.terminate(ret(false));
+    }
+
+    /// The fields of `sid<args>` from index `from` that `__same` looks at (`__` names are the
+    /// library's internals: an error's captured addresses, say).
+    fn same_fields(&self, sid: StructId, args: &[Ty], from: usize) -> Vec<(u32, Ty)> {
+        let owner = Ty::type_owner(sid);
+        (self.cx.program.struct_def(sid).fields.iter().enumerate())
+            .skip(from)
+            .map(|(i, f)| (i as u32, f.name.as_str(), f.ty.subst(owner, args)))
+            .filter(|(_, n, t)| has_value(t) && !n.starts_with("__"))
+            .map(|(i, _, t)| (i, t))
+            .collect()
+    }
+
+    fn fields_same(&mut self, a: &Place, b: &Place, fields: &[(u32, Ty)], no: BlockId, span: Span) {
+        for (i, t) in fields {
+            let x = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(a.field(*i))), t.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(b.field(*i))), t.clone(), span);
+            let ok = self.same(x, y, t, span);
+            self.go_on_if(ok, no);
+        }
+    }
+
+    /// `same_body` for objects: the same one, or two of the same class with the same fields. A
+    /// library class has a say: its `__sameAs`, else its text. (Its subclasses' own fields count.)
+    #[allow(clippy::too_many_arguments)]
+    fn same_objects(
+        &mut self,
+        a: Local,
+        b: Local,
+        t: &Ty,
+        sid: StructId,
+        args: &[Ty],
+        no: BlockId,
+        span: Span,
+    ) {
+        let ret = |v: bool| Terminator::Return(Some(Operand::Const(Const::Bool(v))));
+        let (oa, ob) = (
+            || Operand::Copy(Place::local(a)),
+            || Operand::Copy(Place::local(b)),
+        );
+        let same = self.identical_values(oa(), ob(), t, span);
+        let differ = self.new_block();
+        let one = self.new_block();
+        self.terminate(Terminator::Branch {
+            cond: same,
+            then: one,
+            else_: differ,
+        });
+        self.switch_to(one);
+        self.terminate(ret(true));
+        self.switch_to(differ);
+        // Objects of a subclass: as that.
+        for st in subclass_instances(self.cx.program, t) {
+            let ia = self.rvalue_to_temp(Rvalue::InstanceOf(oa(), st.clone()), Ty::Bool, span);
+            let ib = self.rvalue_to_temp(Rvalue::InstanceOf(ob(), st.clone()), Ty::Bool, span);
+            let eq = Rvalue::Binary(mir::BinOp::Eq, ia.clone(), ib);
+            let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+            self.go_on_if(eq, no);
+            let other = self.new_block();
+            self.go_on_if(ia, other);
+            let x = self.rvalue_to_temp(Rvalue::Use(oa()), st.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(ob()), st.clone(), span);
+            let r = self.same(x, y, &st, span);
+            self.terminate(Terminator::Return(Some(r)));
+            self.switch_to(other);
+        }
+        // Being compared further up (a cycle): the same if it's with the same object.
+        let (ia, ib) = (self.ref_id(oa(), span), self.ref_id(ob(), span));
+        let enter = self.cx.core_fn("__sameEnter");
+        let seen = self.call_fn_value(enter, vec![ia, ib], Ty::INT, span);
+        let zero = Operand::Const(Const::Int(0, IntTy::I64));
+        let fresh = Rvalue::Binary(mir::BinOp::Eq, seen.clone(), zero.clone());
+        let fresh = self.rvalue_to_temp(fresh, Ty::Bool, span);
+        let cycle = self.new_block();
+        self.go_on_if(fresh, cycle);
+        let go = self.cur;
+        self.switch_to(cycle);
+        let ok = Rvalue::Binary(mir::BinOp::Gt, seen, zero);
+        let ok = self.rvalue_to_temp(ok, Ty::Bool, span);
+        self.terminate(Terminator::Return(Some(ok)));
+        self.switch_to(go);
+        let leave = self.new_block();
+        let p = self.cx.program;
+        let library = |s: StructId| {
+            let f = p.struct_def(s).name_span.file;
+            p.prelude_files.contains(&f) || p.std_files.contains(&f)
+        };
+        let mut from = 0;
+        let mut at = Some(sid);
+        while let Some(s) = at {
+            let def = p.struct_def(s);
+            at = def.base;
+            if !library(s) {
+                continue;
+            }
+            let lt = Ty::Class(
+                s,
+                def.name.as_str().into(),
+                self.cx.program.owner_args(t, s).into(),
+            );
+            let hook = def.method("__sameAs");
+            if hook.is_none()
+                && def.method("__debug").is_none()
+                && self.cx.to_string_method(s).is_none()
+            {
+                break;
+            }
+            from = def.fields.len();
+            let x = self.rvalue_to_temp(Rvalue::Use(oa()), lt.clone(), span);
+            let y = self.rvalue_to_temp(Rvalue::Use(ob()), lt.clone(), span);
+            let ok = match hook {
+                Some(m) => {
+                    let m = self.method_of(m, &lt);
+                    self.call_fn_value(m, vec![x, y], Ty::Bool, span)
+                }
+                None => {
+                    let x = self.debug_text(x, &lt, span);
+                    let y = self.debug_text(y, &lt, span);
+                    self.same(x, y, &Ty::Str, span)
+                }
+            };
+            self.go_on_if(ok, leave);
+            break;
+        }
+        let fields = self.same_fields(sid, args, from);
+        self.fields_same(&Place::local(a), &Place::local(b), &fields, leave, span);
+        let exit = self.cx.core_fn("__sameLeave");
+        self.call_fn_value(exit, Vec::new(), Ty::Void, span);
+        let yes = self.new_block();
+        self.terminate(Terminator::Goto(yes));
+        self.switch_to(leave);
+        self.call_fn_value(exit, Vec::new(), Ty::Void, span);
+        self.terminate(Terminator::Goto(no));
+        self.switch_to(yes);
+    }
+
+    /// `same_body` for `unknown`s: of the same type (by their tags), with the same value.
+    fn same_unknown(&mut self, a: Local, b: Local, no: BlockId, span: Span) {
+        let p = self.cx.program;
+        let u32t = Ty::Int(IntTy::U32);
+        let (ua, ub) = (
+            || Operand::Copy(Place::local(a)),
+            || Operand::Copy(Place::local(b)),
+        );
+        let ta = self.rvalue_to_temp(Rvalue::UnknownTag(ua()), u32t.clone(), span);
+        let tb = self.rvalue_to_temp(Rvalue::UnknownTag(ub()), u32t, span);
+        let eq = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), tb);
+        let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+        self.go_on_if(eq, no);
+        // (Tag 1: an object of a class that isn't generic, looked at as its topmost one.)
+        let mut cands: Vec<(u32, Ty)> = (0..p.structs.len())
+            .map(|i| StructId(i as u32))
+            .filter(|s| {
+                let d = p.struct_def(*s);
+                d.is_class && !d.is_interface && d.generics.is_empty() && d.base.is_none()
+            })
+            .map(|s| (1, p.struct_ty(s)))
+            .collect();
+        for x in self.cx.unknown_tags.clone() {
+            let k = self.cx.unknown_tag(&x);
+            cands.push((k, x));
+        }
+        for (k, held) in cands {
+            let k = Operand::Const(Const::Int(k as i128, IntTy::U32));
+            let is = Rvalue::Binary(mir::BinOp::Eq, ta.clone(), k.clone());
+            let is = self.rvalue_to_temp(is, Ty::Bool, span);
+            let other = self.new_block();
+            self.go_on_if(is, other);
+            let x = self.unknown_value(ua(), &held, span);
+            let y = self.unknown_value(ub(), &held, span);
+            if matches!(k, Operand::Const(Const::Int(1, _))) {
+                for v in [&x, &y] {
+                    let of = Rvalue::InstanceOf(Operand::Copy(v.clone()), held.clone());
+                    let of = self.rvalue_to_temp(of, Ty::Bool, span);
+                    self.go_on_if(of, other);
+                }
+            }
+            let r = self.same(Operand::Copy(x), Operand::Copy(y), &held, span);
+            self.terminate(Terminator::Return(Some(r)));
+            self.switch_to(other);
+        }
+        // Null, or objects of unrelated classes.
+        let zero = Operand::Const(Const::Int(0, IntTy::U32));
+        let null = Rvalue::Binary(mir::BinOp::Eq, ta, zero);
+        let null = self.rvalue_to_temp(null, Ty::Bool, span);
+        self.terminate(Terminator::Return(Some(null)));
+        let dead = self.new_block();
+        self.switch_to(dead);
+    }
+
     /// `Name { a: …, b: … }` (or `Name {}`) for the fields of the value at `place`.
     fn fields_debug(
         &mut self,
@@ -11139,6 +11493,7 @@ impl FnBuilder<'_, '_> {
                 let what = match name.as_str() {
                     "__jsonRead" => Synth::JsonRead(targs[0].clone()),
                     "__jsonWrite" => Synth::JsonWrite(targs[0].clone()),
+                    "__same" => Synth::Same(targs[0].erase()),
                     "__reflectType" | "__reflectTypeOf" => Synth::Info {
                         seen: targs[0].clone(),
                         of: targs[0].clone(),

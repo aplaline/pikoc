@@ -10,6 +10,7 @@ source_filename = "test.pi"
 %pikoc.SubtleCrypto = type {}
 
 @pikoc.global.__caseData = internal thread_local global ptr null
+@pikoc.global.__samePairs = internal thread_local global ptr null
 @pikoc.global.__genSent = internal thread_local global { i32, ptr } zeroinitializer
 @pikoc.global.__genThrow = internal thread_local global ptr null
 @pikoc.global.__genReturn = internal thread_local global i1 false
@@ -20,6 +21,7 @@ source_filename = "test.pi"
 @pikoc.global.__tracking = internal thread_local global i1 false
 @pikoc.global.__reactiveObjects = internal thread_local global i64 0
 @pikoc.global.__loop = internal thread_local global ptr null
+@pikoc.global.__onIdle = internal thread_local global { i1, { ptr, ptr } } zeroinitializer
 @pikoc.global.__lastJob = internal thread_local global i64 0
 @pikoc.global.__asyncPanicsReject = internal thread_local global i1 false
 @pikoc.global.__buffers = internal thread_local global ptr null
@@ -98,7 +100,7 @@ source_filename = "test.pi"
 @pikoc.layout.247 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.248 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.249 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
-@pikoc.layout.250 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
+@pikoc.layout.250 = private constant { i64, i32, i32, [1 x i32] } { i64 24, i32 1, i32 0, [1 x i32] [i32 -2147483632] }, align 8
 @pikoc.layout.251 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.252 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.253 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
@@ -113,7 +115,9 @@ source_filename = "test.pi"
 @pikoc.layout.262 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.263 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
 @pikoc.layout.264 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
-@pikoc.gc_globals = internal thread_local global { i64, [40 x { ptr, ptr, ptr }] } zeroinitializer
+@pikoc.layout.265 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
+@pikoc.layout.266 = private constant { i64, i32, i32, [1 x i32] } { i64 8, i32 1, i32 0, [1 x i32] zeroinitializer }, align 8
+@pikoc.gc_globals = internal thread_local global { i64, [42 x { ptr, ptr, ptr }] } zeroinitializer
 
 define internal i16 @pikoc.narrow(i64 %0) {
 start:
@@ -302,127 +306,133 @@ gc.continue:                                      ; preds = %gc.collect, %start
 
 define void @pikoc_entry() {
 start:
-  store i64 40, ptr @pikoc.gc_globals, align 4
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 0), align 8
-  store ptr @pikoc.layout.244, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 1), align 8
-  store ptr @pikoc.global.__caseData, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 0), align 8
-  store ptr @pikoc.layout, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 1), align 8
-  store ptr @pikoc.global.__genSent, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 0), align 8
-  store ptr @pikoc.layout.245, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 1), align 8
-  store ptr @pikoc.global.__genThrow, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 0), align 8
-  store ptr @pikoc.layout.246, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 1), align 8
-  store ptr @pikoc.global.__finalizationRegistries, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 0), align 8
-  store ptr @pikoc.layout.247, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 1), align 8
-  store ptr @pikoc.global.__reactivity, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 0), align 8
-  store ptr @pikoc.layout.248, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 1), align 8
-  store ptr @pikoc.global.__loop, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 0), align 8
-  store ptr @pikoc.layout.249, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 1), align 8
-  store ptr @pikoc.global.__buffers, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 0), align 8
-  store ptr @pikoc.layout.250, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 1), align 8
-  store ptr @pikoc.global.__encCache, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 0), align 8
-  store ptr @pikoc.layout.251, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 1), align 8
-  store ptr @pikoc.global.__bodies, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 0), align 8
-  store ptr @pikoc.layout.252, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 1), align 8
-  store ptr @pikoc.global.__pool, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 0), align 8
-  store ptr @pikoc.layout.253, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 1), align 8
-  store ptr @pikoc.global.__rCompiledCache, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 0), align 8
-  store ptr @pikoc.layout.254, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 1), align 8
-  store ptr @pikoc.global.__uniClasses, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 0), align 8
-  store ptr @pikoc.layout.255, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 1), align 8
-  store ptr @pikoc.global.__uniFolds, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 0), align 8
-  store ptr @pikoc.layout.256, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 1), align 8
-  store ptr @pikoc.global.__uniOrbits, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 0), align 8
-  store ptr @pikoc.layout.257, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 1), align 8
-  store ptr @pikoc.global.__uniData, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 0), align 8
-  store ptr @pikoc.layout.258, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 1), align 8
-  store ptr @pikoc.global.__idnaCache, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 0), align 8
-  store ptr @pikoc.layout.259, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 1), align 8
-  store ptr @pikoc.global.__zoneCache, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 0), align 8
-  store ptr @pikoc.layout.260, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 1), align 8
-  store ptr @pikoc.global.__intlCache, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 0), align 8
-  store ptr @pikoc.layout.261, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 1), align 8
-  store ptr @pikoc.global.__numData, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 0), align 8
-  store ptr @pikoc.layout.262, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 1), align 8
-  store ptr @pikoc.global.__mathRng, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 1), align 8
-  store ptr @pikoc.global.__ED25519_SPKI, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 1), align 8
-  store ptr @pikoc.global.__ED25519_PKCS8, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 1), align 8
-  store ptr @pikoc.global.__X25519_SPKI, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 1), align 8
-  store ptr @pikoc.global.__X25519_PKCS8, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 1), align 8
-  store ptr @pikoc.global.__P256_SPKI, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 0), align 8
-  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 1), align 8
-  store ptr @pikoc.global.__P384_SPKI, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo0, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo1, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo2, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo3, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo4, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo5, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo6, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo7, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo8, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo9, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo10, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo11, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo12, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 2), align 8
-  store ptr null, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 0), align 8
-  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 1), align 8
-  store ptr @pikoc.global.__typeInfo13, ptr getelementptr ({ i64, [40 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 2), align 8
+  store i64 42, ptr @pikoc.gc_globals, align 4
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 0), align 8
+  store ptr @pikoc.layout.244, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 1), align 8
+  store ptr @pikoc.global.__caseData, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 0, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 0), align 8
+  store ptr @pikoc.layout.245, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 1), align 8
+  store ptr @pikoc.global.__samePairs, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 1, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 0), align 8
+  store ptr @pikoc.layout, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 1), align 8
+  store ptr @pikoc.global.__genSent, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 2, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 0), align 8
+  store ptr @pikoc.layout.246, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 1), align 8
+  store ptr @pikoc.global.__genThrow, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 3, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 0), align 8
+  store ptr @pikoc.layout.247, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 1), align 8
+  store ptr @pikoc.global.__finalizationRegistries, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 4, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 0), align 8
+  store ptr @pikoc.layout.248, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 1), align 8
+  store ptr @pikoc.global.__reactivity, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 5, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 0), align 8
+  store ptr @pikoc.layout.249, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 1), align 8
+  store ptr @pikoc.global.__loop, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 6, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 0), align 8
+  store ptr @pikoc.layout.250, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 1), align 8
+  store ptr @pikoc.global.__onIdle, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 7, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 0), align 8
+  store ptr @pikoc.layout.251, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 1), align 8
+  store ptr @pikoc.global.__buffers, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 8, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 0), align 8
+  store ptr @pikoc.layout.252, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 1), align 8
+  store ptr @pikoc.global.__encCache, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 9, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 0), align 8
+  store ptr @pikoc.layout.253, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 1), align 8
+  store ptr @pikoc.global.__bodies, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 10, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 0), align 8
+  store ptr @pikoc.layout.254, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 1), align 8
+  store ptr @pikoc.global.__pool, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 11, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 0), align 8
+  store ptr @pikoc.layout.255, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 1), align 8
+  store ptr @pikoc.global.__rCompiledCache, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 12, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 0), align 8
+  store ptr @pikoc.layout.256, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 1), align 8
+  store ptr @pikoc.global.__uniClasses, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 13, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 0), align 8
+  store ptr @pikoc.layout.257, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 1), align 8
+  store ptr @pikoc.global.__uniFolds, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 14, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 0), align 8
+  store ptr @pikoc.layout.258, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 1), align 8
+  store ptr @pikoc.global.__uniOrbits, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 15, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 0), align 8
+  store ptr @pikoc.layout.259, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 1), align 8
+  store ptr @pikoc.global.__uniData, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 16, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 0), align 8
+  store ptr @pikoc.layout.260, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 1), align 8
+  store ptr @pikoc.global.__idnaCache, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 17, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 0), align 8
+  store ptr @pikoc.layout.261, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 1), align 8
+  store ptr @pikoc.global.__zoneCache, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 18, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 0), align 8
+  store ptr @pikoc.layout.262, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 1), align 8
+  store ptr @pikoc.global.__intlCache, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 19, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 0), align 8
+  store ptr @pikoc.layout.263, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 1), align 8
+  store ptr @pikoc.global.__numData, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 20, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 0), align 8
+  store ptr @pikoc.layout.264, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 1), align 8
+  store ptr @pikoc.global.__mathRng, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 21, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 1), align 8
+  store ptr @pikoc.global.__ED25519_SPKI, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 22, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 1), align 8
+  store ptr @pikoc.global.__ED25519_PKCS8, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 23, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 1), align 8
+  store ptr @pikoc.global.__X25519_SPKI, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 24, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 1), align 8
+  store ptr @pikoc.global.__X25519_PKCS8, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 25, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 1), align 8
+  store ptr @pikoc.global.__P256_SPKI, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 26, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 0), align 8
+  store ptr @pikoc.layout.265, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 1), align 8
+  store ptr @pikoc.global.__P384_SPKI, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 27, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo0, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 28, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo1, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 29, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo2, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 30, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo3, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 31, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo4, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 32, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo5, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 33, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo6, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 34, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo7, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 35, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo8, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 36, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo9, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 37, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo10, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 38, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo11, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 39, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 40, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 40, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo12, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 40, i32 2), align 8
+  store ptr null, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 41, i32 0), align 8
+  store ptr @pikoc.layout.266, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 41, i32 1), align 8
+  store ptr @pikoc.global.__typeInfo13, ptr getelementptr ({ i64, [42 x { ptr, ptr, ptr }] }, ptr @pikoc.gc_globals, i32 0, i32 1, i32 41, i32 2), align 8
   call void @pikoc_gc_set_globals(ptr @pikoc.gc_globals)
   %t1 = alloca %pikoc.Performance, align 8
   %t2 = alloca %pikoc.SubtleCrypto, align 8
@@ -481,6 +491,7 @@ bb4:                                              ; preds = %bb3
 
 bb5:                                              ; preds = %bb4
   store ptr null, ptr @pikoc.global.__caseData, align 8
+  store ptr null, ptr @pikoc.global.__samePairs, align 8
   store { i32, ptr } zeroinitializer, ptr %0, align 8
   %3 = load { i32, ptr }, ptr %0, align 8
   store { i32, ptr } %3, ptr @pikoc.global.__genSent, align 8
@@ -493,6 +504,7 @@ bb5:                                              ; preds = %bb4
   store i1 false, ptr @pikoc.global.__tracking, align 1
   store i64 0, ptr @pikoc.global.__reactiveObjects, align 4
   store ptr null, ptr @pikoc.global.__loop, align 8
+  store { i1, { ptr, ptr } } zeroinitializer, ptr @pikoc.global.__onIdle, align 8
   store i64 -1, ptr @pikoc.global.__lastJob, align 4
   store i1 false, ptr @pikoc.global.__asyncPanicsReject, align 1
   store ptr null, ptr @pikoc.global.__buffers, align 8

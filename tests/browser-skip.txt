@@ -17,6 +17,8 @@ run/test/async_panic  reads the environment (std/process isn't available in the 
 run/test/mocks  reads the environment (std/process isn't available in the browser)
 run/test/cases_timeouts  reads the environment (std/process isn't available in the browser)
 run/test/equality  reads the environment (std/process isn't available in the browser)
+run/test/equality_deep  reads the environment (std/process isn't available in the browser)
+run/test/never_settles  reads the environment (std/process isn't available in the browser)
 run/gc/buffers_sync_loop  measures resident memory through /proc (std/fs isn't available in the browser)
 run/collections/map_churn  measures resident memory through /proc (std/fs isn't available in the browser)
 run/ffi/fn_pointers   no signal or dlsym in the browser

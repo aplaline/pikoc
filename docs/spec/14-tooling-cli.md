@@ -90,9 +90,11 @@ isn't planned (a crash or `exit` ends only its own file).
   `__snapshots__/<file>.snap` next to the test file the first time and compared after that,
   per test and in order; a difference fails with both versions, and `pikoc test -u` stores
   them again. Values compare by
-  their debug form (a class by its string form), except that `toBe` on a class instance
-  (`expect<T extends object>`) tests identity, the same object (#70); `toEqual` compares its
-  fields.
+  what they hold (decision 416): elements, the fields of structs and classes (private ones too, and
+  whatever a `toString` says; objects of different classes differ), and the entries of maps and sets in
+  any order. `NaN` equals itself, a function equals only itself, and library classes compare as their
+  text shows them. `toBe` on a class instance (`expect<T extends object>`) tests identity, the same
+  object (#70).
 - Mocks (#70): `mock(impl)` takes a function of up to four parameters and returns a `Mock0` …
   `Mock4` that records each call's arguments (`calls`: the argument, or a tuple of them for two
   or more) and results (`results`). Its `fn` is the function to pass where one is expected
@@ -101,6 +103,8 @@ isn't planned (a crash or `exit` ends only its own file).
   `toHaveBeenCalled`, `toHaveBeenCalledTimes(n)`, `toHaveBeenCalledWith(args)` (some call),
   `toHaveBeenLastCalledWith(args)` and `toHaveReturnedWith(v)`, compared by debug form. A
   mock's `impl` can't throw (no `throws` on its type).
+- An async test or hook that's waiting for something nothing can settle any more fails (`never finished: …`),
+  and the tests after it still run, also with `pikoc run` (decision 416).
 - A failed expectation stops the test (in an async test, after an `await`, it's recorded and the
   test continues). A panic or an exception escaping the test fails it, and the file goes on
   (also a panic after an `await` in an async test, #70).

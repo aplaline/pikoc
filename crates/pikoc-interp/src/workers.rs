@@ -71,11 +71,15 @@ impl Encoder<'_> {
                 if Some(o.class) == self.buffer_class
                     && let Some(Sv::Int(h)) = fields.first()
                     && *h != 0
-                    && !self.transfer.contains(&(*h as i64))
                 {
+                    let mut handle = *h as i64;
                     let mut bufs = self.buffers.lock().expect("buffers");
-                    let copy = bufs.mem.get(&(*h as i64)).cloned().unwrap_or_default();
-                    fields[0] = Sv::Int(i128::from(bufs.add(copy)));
+                    if !self.transfer.contains(&handle) {
+                        let copy = bufs.mem.get(&handle).cloned().unwrap_or_default();
+                        handle = bufs.add(copy);
+                    }
+                    bufs.owners.remove(&handle);
+                    fields[0] = Sv::Int(i128::from(handle));
                 }
                 self.g.objs[i].1 = fields;
                 Sv::Obj(i)
@@ -270,6 +274,9 @@ pub struct IWorker {
 #[derive(Default)]
 pub struct Buffers {
     pub mem: HashMap<i64, Vec<u8>>,
+    /// The thread each buffer belongs to, which takes it along when it ends. None while it's in
+    /// a message.
+    owners: HashMap<i64, std::thread::ThreadId>,
     next: i64,
 }
 
@@ -278,7 +285,29 @@ impl Buffers {
         self.next += 1;
         let handle = self.next << 32;
         self.mem.insert(handle, bytes);
+        self.own(handle);
         handle
+    }
+
+    fn own(&mut self, handle: i64) {
+        self.owners.insert(handle, std::thread::current().id());
+    }
+
+    fn free(&mut self, handle: i64) {
+        self.mem.remove(&handle);
+        self.owners.remove(&handle);
+    }
+
+    /// This thread ends: its buffers go.
+    fn free_own(&mut self) {
+        let me = std::thread::current().id();
+        let Buffers { mem, owners, .. } = self;
+        owners.retain(|h, owner| {
+            if *owner == me {
+                mem.remove(h);
+            }
+            *owner != me
+        });
     }
 
     /// An address's buffer handle and byte position.
@@ -480,6 +509,7 @@ impl<'p, 'o> Interp<'p, 'o> {
                     p.msg = "internal interpreter error in a worker".into();
                     Err(p)
                 });
+                shared.buffers.lock().expect("buffers").free_own();
                 // `exit(code)` in a worker ends the whole program (#46): every thread stops at
                 // its next call, and the main one returns the code.
                 if let Err(Panic {
@@ -650,15 +680,18 @@ impl<'p, 'o> Interp<'p, 'o> {
             if let Some(Value::Int(h)) = o.fields.borrow().first()
                 && *h != 0
             {
-                self.shared
-                    .buffers
-                    .lock()
-                    .expect("buffers")
-                    .mem
-                    .remove(&(*h as i64));
+                self.shared.buffers.lock().expect("buffers").free(*h as i64);
             }
         }
-        kept.extend(objs.into_iter().filter(|o| Some(o.class) == buffer_class));
+        for o in objs.into_iter().filter(|o| Some(o.class) == buffer_class) {
+            if let Some(Value::Int(h)) = o.fields.borrow().first()
+                && *h != 0
+            {
+                let mut bufs = self.shared.buffers.lock().expect("buffers");
+                bufs.own(*h as i64);
+            }
+            kept.push(o);
+        }
         self.owned_buffers = kept;
     }
 
@@ -691,7 +724,7 @@ impl Interp<'_, '_> {
         Value::Int(i128::from(match op {
             1 => bufs.add(vec![0; a.max(0) as usize]),
             2 => {
-                bufs.mem.remove(&a);
+                bufs.free(a);
                 0
             }
             3 => {

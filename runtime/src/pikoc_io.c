@@ -1156,7 +1156,21 @@ static int remove_at(int dir, const char *name) {
     closedir(d);
     return unlinkat(dir, name, AT_REMOVEDIR);
 }
-static int remove_all(const char *path) { return remove_at(AT_FDCWD, path); }
+static int remove_all(char *path) {
+#if defined(__wasi__)
+    /* (WASI doesn't open `dir/` without following links.) */
+    for (size_t n = strlen(path); n > 1 && path[n - 1] == '/'; n--) path[n - 1] = 0;
+#endif
+    return remove_at(AT_FDCWD, path);
+}
+/* (WASI's libc takes an empty path for the current directory.) */
+static int make_one_dir(const char *path) {
+    if (!*path) {
+        errno = ENOENT;
+        return -1;
+    }
+    return mkdir(path, 0777);
+}
 
 static void watch_open(Job *j);
 #if PIKOC_IO_POSIX
@@ -1222,7 +1236,7 @@ static void run(Job *j) {
         return;
     }
     case 6: /* mkdir, a: recursive */
-        if ((j->a ? mkdir_all(j->s) : mkdir(j->s, 0777)) < 0) fail(j);
+        if ((j->a ? mkdir_all(j->s) : make_one_dir(j->s)) < 0) fail(j);
         return;
     case 7: { /* remove, a: recursive */
         struct stat st;
@@ -3283,12 +3297,40 @@ void pikoc_wasi_poll(int64_t ms) {
     free(todo);
 }
 
-/* Shutdown (op 120) and close (121) of socket `a`. */
+/* Fails the writes to socket `id`: the one waiting for the peer, and those queued behind it. */
+static void net_fail_writes(int64_t id, Sock *k) {
+    for (size_t i = 0; i < nwaiting;) {
+        Job *j = waiting[i];
+        if (j->a != id || j->op != 21) {
+            i++;
+            continue;
+        }
+        waiting[i] = waiting[--nwaiting];
+        wasi_io_poll_pollable_drop_own((wasi_io_poll_own_pollable_t){j->wasi_pollable});
+        j->wasi_pollable = -1;
+        errno = EPIPE;
+        fail(j);
+        state_free(j);
+        finish(j);
+    }
+    for (size_t i = 0; i < k->nqueued; i++) {
+        errno = EPIPE;
+        fail(k->queued[i]);
+        state_free(k->queued[i]);
+        finish(k->queued[i]);
+    }
+    k->nqueued = 0;
+    k->writer = NULL;
+}
+
+/* Shutdown (op 120; b = 3: both at once, also while a write waits) and close (121) of socket
+ * `a`. */
 static int64_t net_control(int64_t op, int64_t a, int64_t b) {
     Sock *k = sock_of(a);
     if (!k) return -1;
     if (op == 120) {
-        if (b != 0) pikoc_tls_close_notify((int)a);
+        if (b == 1 || b == 2) pikoc_tls_close_notify((int)a);
+        if (b == 3) net_fail_writes(a, k);
         if (!k->udp) {
             wasi_sockets_network_error_code_t e;
             wasi_sockets_tcp_method_tcp_socket_shutdown(

@@ -38,19 +38,23 @@ await ask("port", `GET / HTTP/1.1\r\nHost: x:${digits}\r\n\r\n`)
 println(`still there: ${(await fetch(`http://127.0.0.1:${port}/`)).status}`)
 await server.shutdown()
 
+async function outcome(url: string): Promise<string> {
+  try {
+    return await (await fetch(url)).text()
+  } catch (e) {
+    return e.name
+  }
+}
 async function answer(name: string, response: string): Promise<void> throws Error {
   const l = await listen(0)
-  const got = fetch(`http://127.0.0.1:${l.addr.port}/`)
+  // (Waiting for it from the start: it can fail before the server is done writing.)
+  const got = outcome(`http://127.0.0.1:${l.addr.port}/`)
   const c = await l.accept()
   if (c != null) {
     await c.read()
     await c.writeText(response)
   }
-  try {
-    println(`${name}: ${await (await got).text()}`)
-  } catch (e) {
-    println(`${name}: ${e.name}`)
-  }
+  println(`${name}: ${await got}`)
   c?.close()
   l.close()
 }

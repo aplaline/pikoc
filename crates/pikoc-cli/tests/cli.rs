@@ -81,3 +81,30 @@ fn one_program_runs_several_times_at_once() {
     }
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A build's intermediate files don't replace (and then remove) the user's: `main.o` next to
+/// `main.pi` can be their own C object.
+#[test]
+fn a_build_leaves_other_files_alone() {
+    let dir = std::env::temp_dir().join(format!("pikoc-build-beside-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("main.pi"), "println(\"built\")\n").unwrap();
+    for f in ["main.o", "app.o", "app.c"] {
+        std::fs::write(dir.join(f), "mine").unwrap();
+    }
+    for out in ["main", "app.v2"] {
+        let r = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+            .current_dir(&dir)
+            .args(["build", "main.pi", "-o", out])
+            .output()
+            .expect("run pikoc build");
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    }
+    for f in ["main.o", "app.o", "app.c"] {
+        assert_eq!(std::fs::read_to_string(dir.join(f)).unwrap(), "mine");
+    }
+    let left = std::fs::read_dir(&dir).unwrap().flatten();
+    let left: Vec<_> = left.map(|e| e.file_name().into_string().unwrap()).collect();
+    assert!(!left.iter().any(|n| n.contains(".pikoc.")), "{left:?}");
+    std::fs::remove_dir_all(&dir).ok();
+}

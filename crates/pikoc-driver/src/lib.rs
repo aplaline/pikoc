@@ -676,7 +676,7 @@ pub fn build_native(checked: &Checked, exe: &Path, opts: BuildOptions) -> Result
     if target.os == target::Os::Browser && browser::wasmgc_selected() {
         return browser::build_gc(mir, exe, &js_packages(&checked.sm));
     }
-    let obj = exe.with_extension("o");
+    let obj = beside(exe, "o");
     let notices = opts.notices.then(|| notices::notices_file(exe));
     let notices = notices.as_deref();
     {
@@ -780,6 +780,15 @@ pub fn build_native(checked: &Checked, exe: &Path, opts: BuildOptions) -> Result
     Ok(())
 }
 
+/// An intermediate file of building `out`, next to it: `<out>.pikoc.<ext>`. Its name is one that
+/// a user's file won't have (`main.o` can be their C object); it's the same in every build, as
+/// macOS executables name their object files.
+fn beside(out: &Path, ext: &str) -> PathBuf {
+    let mut name = out.file_name().unwrap_or_default().to_os_string();
+    name.push(format!(".pikoc.{ext}"));
+    out.with_file_name(name)
+}
+
 /// The C shims for externs that pass structs by value (decision 330), compiled to bitcode next
 /// to `out`, if there are any.
 fn c_shims(
@@ -790,7 +799,7 @@ fn c_shims(
     let Some(src) = cshim::source(mir) else {
         return Ok(None);
     };
-    let bc = out.with_extension("shims.bc");
+    let bc = beside(out, "shims.bc");
     cshim::compile(&src, target, &bc)?;
     Ok(Some(bc))
 }
@@ -914,7 +923,7 @@ pub fn build_library(
         std::fs::create_dir_all(dir)
             .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     }
-    let obj = out.with_extension("o");
+    let obj = beside(out, "o");
     let shims = c_shims(mir, target, out)?;
     pikoc_codegen::emit_object_with(
         mir,

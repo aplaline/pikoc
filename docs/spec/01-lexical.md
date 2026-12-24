@@ -129,7 +129,8 @@ An array or tuple shows its elements' string forms joined with commas, as JavaSc
 `toString()` or `Name (field = value, …)`). Its
 debug form `${obj:?}` is its `toString()` if it has one, else `Name { field: value, … }` with each
 field's debug form (`Name { … }` for an object already being shown), also inside arrays,
-nullables, structs and tuples (#11). `Map` and `Set` show their contents (`Map { "a" => 1 }`,
+nullables, structs and tuples (#11). A `Date`'s debug form is its `toISOString()`, which has the
+milliseconds; the library's internal fields aren't shown. `Map` and `Set` show their contents (`Map { "a" => 1 }`,
 `Set { 1 }`). A struct or class that implements the core interface
 `Formattable` (`format(spec: string): string`) formats itself: `${x}` calls `x.format("")` and
 `${x:spec}` calls `x.format("spec")` with the spec's text unchecked (any text up to the `}`, so

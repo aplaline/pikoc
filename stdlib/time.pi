@@ -1183,8 +1183,14 @@ function __zoneById(id: string): __Zone? {
       if (mm == null) return null
       m = mm
     }
-    if (!p.done() || h > 23 || m > 59) return null
-    const off = (h * 3600 + m * 60) * (if (id.startsWith("-")) -1 else 1)
+    let sec = 0
+    if (p.eat(":")) {
+      const ss = __isoDigits(p, 2)
+      if (ss == null) return null
+      sec = ss
+    }
+    if (!p.done() || h > 23 || m > 59 || sec > 59) return null
+    const off = (h * 3600 + m * 60 + sec) * (if (id.startsWith("-")) -1 else 1)
     const t = __offsetText(off)
     return __Zone.fixed(t, off, t)
   }
@@ -1633,16 +1639,25 @@ export class DateTime implements Formattable {
   /// println(dt.with({ month: 7, hour: 9 }))    // 2024-07-10T09:30:00+02:00[Europe/Warsaw]
   /// ```
   public with(f: DateTimeFields): DateTime {
-    DateTime.of(
-      f.year ?? this.year,
-      f.month ?? this.month,
-      f.day ?? this.day,
+    const y = f.year ?? this.year
+    const m = f.month ?? this.month
+    const d = f.day ?? this.day
+    // (A day past the month's end is its last one, as `PlainDate.with`.)
+    const last = if (m >= 1 && m <= 12) __daysInMonth(y, m) else 31
+    const made = DateTime.of(
+      y,
+      m,
+      if (d > last) last else d,
       f.hour ?? this.hour,
       f.minute ?? this.minute,
       f.second ?? this.second,
       f.nanosecond ?? this.nanosecond,
       this.zone
     )
+    // Where the clock shows a time twice, it stays in the same offset.
+    const off = this.offsetSeconds
+    const moved = new Instant(made.nanosecond, made.instant.__s + made.offsetSeconds - off)
+    return if (made.offsetSeconds != off && this.zone.offsetSecondsAt(moved) == off) new DateTime(moved, this.zone) else made
   }
 
   /// The same instant in another zone.

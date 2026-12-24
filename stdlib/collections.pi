@@ -47,6 +47,9 @@ export class Deque<T> implements Iterable<T> {
   /// println(d.length)   // 3
   /// ```
   public get length(): int { return this.front.length + this.back.length }
+
+  /// The debug form: the items in order, however they're split.
+  public __debug(): string { return `Deque ${this.toArray():?}` }
   /// Whether there are no elements.
   ///
   /// @example

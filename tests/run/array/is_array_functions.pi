@@ -1,0 +1,15 @@
+// `Array.isArray` and `typeof` tell a function that gives an array from an array of functions.
+// expect: false (i64) => i64[]
+// expect: true (() => i64)[]
+// expect: true (i64 | string)[] true (i64?)[]
+// expect: true false true false
+const f = (x: int): int[] => [x]
+const fs = [() => 1, () => 2]
+println(`${Array.isArray(f)} ${typeof f}`)
+println(`${Array.isArray(fs)} ${typeof fs}`)
+const us: (int | string)[] = [1, "a"]
+const ns: int?[] = [1, null]
+println(`${Array.isArray(us)} ${typeof us} ${Array.isArray(ns)} ${typeof ns}`)
+const u: unknown = fs
+const v: unknown = f
+println(`${Array.isArray(u)} ${Array.isArray(v)} ${Array.isArray([new Map<string, () => int[]>()])} ${Array.isArray("[]")}`)

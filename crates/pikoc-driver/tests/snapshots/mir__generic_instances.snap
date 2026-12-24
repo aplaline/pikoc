@@ -6,7 +6,7 @@ global @g0: __CaseData? // __caseData
 global @g1: unknown // __genSent
 global @g2: Error? // __genThrow
 global @g3: bool // __genReturn
-global @g4: () => bool[]? // __finalizationRegistries
+global @g4: (() => bool)[]? // __finalizationRegistries
 global @g5: i64 // __finalizedAtCycle
 global @g6: i64 // __stepsSinceFinalizers
 global @g7: __Reactivity? // __reactivity
@@ -116,7 +116,7 @@ fn <main>() -> void {
     @g1 = _0
     @g2 = const null<Error?>
     @g3 = const false
-    @g4 = const null<() => bool[]?>
+    @g4 = const null<(() => bool)[]?>
     @g5 = const -1_i64
     @g6 = const 0_i64
     @g7 = const null<__Reactivity?>

@@ -985,7 +985,22 @@ class Array {
   /// println(Array.isArray("x"))   // false
   /// ```
   public static isArray<T>(x: T): bool {
-    (typeof x).endsWith("[]")
+    const t = typeof x
+    if (!t.endsWith("[]")) return false
+    // (Not a function that gives an array: `() => int[]`, whose arrow isn't in parentheses.)
+    let depth = 0
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i]
+      if (c == '=' && t[i + 1] == '>') {
+        if (depth == 0) return false
+        i += 1
+      } else if (c == '(' || c == '[' || c == '{' || c == '<') {
+        depth += 1
+      } else if (c == ')' || c == ']' || c == '}' || c == '>') {
+        depth -= 1
+      }
+    }
+    return true
   }
 }
 

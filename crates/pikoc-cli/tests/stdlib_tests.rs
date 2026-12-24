@@ -119,6 +119,39 @@ fn snapshots_are_stored_compared_and_updated() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Two tests of the same name have snapshots of their own, and a name's line end doesn't break the
+/// snapshot file.
+#[test]
+fn snapshots_of_tests_with_odd_names() {
+    let dir = std::env::temp_dir().join(format!("pikoc-test-names-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("s.test.pi");
+    std::fs::write(
+        &file,
+        r#"import { test, expect } from "std/test"
+test("same", () => { expect("one").toMatchSnapshot() })
+test("same", () => { expect("two").toMatchSnapshot() })
+test("two\nlines", () => { expect("[a]\n\n  x\n[b 1]").toMatchSnapshot() })
+"#,
+    )
+    .unwrap();
+    let f = file.to_string_lossy().into_owned();
+    for run in ["stores", "compares"] {
+        let (ok, out) = pikoc_test(&["test", "--interp", &f]);
+        assert!(ok, "{run}: {out}");
+    }
+    let snap = dir.join("__snapshots__").join("s.test.pi.snap");
+    let text = std::fs::read_to_string(&snap).expect("a snapshot file");
+    assert!(
+        text.contains("[same 1]\n  one")
+            && text.contains("[same 2]\n  two")
+            && text.contains("[two\\nlines 1]\n  [a]"),
+        "{text}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `pikoc test --watch` re-runs only the test files a change affects: those that are, or
 /// import, a changed file (#70).
 #[test]

@@ -1,0 +1,13 @@
+// `BigInt.toNumber()` gives the nearest number (as JavaScript's `Number(n)`).
+// expect: -1e+60 9007199254740992 9007199254740996 123456789012345680000
+// expect: 0 -7 1000000000 Infinity -Infinity
+import { BigInt } from "std/math"
+const p = (s: string): string => {
+  try {
+    return `${BigInt.parse(s).toNumber()}`
+  } catch (e) {
+    return e.message
+  }
+}
+println(`${(-BigInt.of(10).pow(60)).toNumber()} ${p("9007199254740993")} ${p("9007199254740995")} ${p("123456789012345678901")}`)
+println(`${p("0")} ${p("-7")} ${p("1000000000")} ${BigInt.of(10).pow(400).toNumber()} ${BigInt.of(-10).pow(401).toNumber()}`)

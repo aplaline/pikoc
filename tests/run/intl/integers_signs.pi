@@ -1,0 +1,17 @@
+// Integers keep all their digits, and `exceptZero` goes by the rounded number (as Node).
+// expect: 9,007,199,254,740,993 9,223,372,036,854,775,807 -9,223,372,036,854,775,808
+// expect: 9.007.199.254.740.993 €9,007,199,254,740,993.00 900,719,925,474,099,300%
+// expect: 0 0 +1 -1 +0.4 0% 0
+// expect: 0 -1 1 0 -1.2M +NaN NaN
+import { NumberFormat } from "std/intl"
+const big = 9007199254740993
+const max = 9223372036854775807
+println(`${big.toLocaleString("en-US")} ${new NumberFormat("en").format(max)} ${(-max - 1).toLocaleString("en-US")}`)
+println(`${big.toLocaleString("de")} ${big.toLocaleString("en-US", { style: "currency", currency: "EUR" })} ${big.toLocaleString("en", { style: "percent" })}`)
+const f = new NumberFormat("en", { signDisplay: "exceptZero", maximumFractionDigits: 0 })
+const g = new NumberFormat("en", { signDisplay: "exceptZero" })
+const p = new NumberFormat("en", { signDisplay: "exceptZero", style: "percent" })
+println(`${f.format(0.4)} ${f.format(-0.4)} ${f.format(0.5)} ${f.format(-1)} ${g.format(0.4)} ${p.format(-0.004)} ${f.format(0)}`)
+const n = new NumberFormat("en", { signDisplay: "negative", maximumFractionDigits: 0 })
+const c = new NumberFormat("en", { signDisplay: "negative", notation: "compact" })
+println(`${n.format(-0.4)} ${n.format(-1)} ${n.format(1)} ${n.format(-0.0)} ${c.format(-1234567)} ${new NumberFormat("en", { signDisplay: "always" }).format(0.0 / 0.0)} ${f.format(0.0 / 0.0)}`)

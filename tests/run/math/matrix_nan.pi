@@ -1,0 +1,11 @@
+// A matrix with a NaN isn't close to anything (as the vectors').
+// expect: false false false false
+// expect: true true true true false
+import { Mat3, Mat3f, Mat4, Mat4f, Vec2, Vec2f, Vec3, Vec3f } from "std/math"
+const nan = 0.0 / 0.0
+const a = Mat4.scaling(Vec3 { x: nan, y: 1.0, z: 1.0 })
+const b = Mat3.scaling(Vec2 { x: nan, y: 1.0 })
+const c = Mat4f.scaling(Vec3f { x: nan as f32, y: 1.0, z: 1.0 })
+const d = Mat3f.scaling(Vec2f { x: nan as f32, y: 1.0 })
+println(`${a.approxEquals(Mat4.identity)} ${b.approxEquals(Mat3.identity)} ${c.approxEquals(Mat4f.identity)} ${d.approxEquals(Mat3f.identity)}`)
+println(`${Mat4.identity.approxEquals(Mat4.identity)} ${Mat3.identity.approxEquals(Mat3.identity)} ${Mat4f.identity.approxEquals(Mat4f.identity)} ${Mat3f.identity.approxEquals(Mat3f.identity)} ${Vec2 { x: nan, y: 0.0 }.approxEquals(Vec2 { x: 0.0, y: 0.0 })}`)

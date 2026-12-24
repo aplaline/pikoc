@@ -83,6 +83,8 @@ class __DateTimeFormat {
   public data: string[]
   public dataLocale: string
   public pattern: string = ""
+  /// The pattern for a value without a zone.
+  public plainPattern: string = ""
   /// The parts of the last `render` (for `formatToParts`, #385).
   public lastParts: DateTimeFormatPart[] = []
   public timeZone: string? = null
@@ -104,6 +106,8 @@ class __DateTimeFormat {
     this.dataLocale = r[1]
     this.data = __intlData(r[1])
     this.timeZone = o.timeZone
+    // (A plain date or time has no zone to name, whatever the options ask.)
+    this.plainPattern = this.choose(o, required, defaults).replace(" zzzz", "").replace(" z", "")
     this.timeZoneName = o.timeZoneName ?? ""
     this.pattern = this.choose(o, required, defaults)
   }
@@ -144,6 +148,9 @@ class __DateTimeFormat {
           let sk = __intlRepeat(h, width) + __intlRepeat("m", __intlCount(tp, "m"))
           if (tp.includes("s")) sk = sk + __intlRepeat("s", __intlCount(tp, "s"))
           tp = this.bySkeleton(sk) + zone
+        } else if (h == "K") {
+          // (The same clock counted from 0.)
+          tp = tp.replace("hh", "KK").replace("h", "K")
         }
       }
       if (di < 0) return tp
@@ -156,7 +163,8 @@ class __DateTimeFormat {
     let time = ""
     const wd = o.weekday ?? ""
     const mo = o.month ?? ""
-    const any = o.era != null || o.weekday != null || o.year != null || o.month != null ||
+    // (An era alone comes with the default date, as a zone's name does.)
+    const any = o.weekday != null || o.year != null || o.month != null ||
       o.day != null
     const anyTime = o.hour != null || o.minute != null || o.second != null ||
       o.fractionalSecondDigits != null
@@ -168,8 +176,10 @@ class __DateTimeFormat {
       if (defaults == "md") date = "Md"
       if (defaults == "time" || defaults == "all") time = `${this.hourLetter(o)}ms`
     }
+    if (o.era != null) {
+      date = (if (o.era == "long") "GGGG" else if (o.era == "narrow") "GGGGG" else "G") + date
+    }
     if (any || anyTime) {
-      if (o.era != null) date = date + (if (o.era == "long") "GGGG" else if (o.era == "narrow") "GGGGG" else "G")
       if (o.year != null) date = date + (if (o.year == "2-digit") "yy" else "y")
       if (o.month != null) {
         date = date + match (mo) {
@@ -194,8 +204,10 @@ class __DateTimeFormat {
       tp = __intlNarrow(tp, time)
       const i = tp.lastIndexOf("s")
       tp = tp.slice(0, i + 1) + this.data[153] + "SSS".slice(0, if (fd > 3) 3 else fd) + tp.slice(i + 1)
+    } else if (fd > 0 && time.length == 0) {
+      tp = "SSS".slice(0, if (fd > 3) 3 else fd)
     }
-    if (this.timeZoneName.length > 0 && tp.length > 0) tp = tp + " " + (if (this.timeZoneName == "long") "zzzz" else if (this.timeZoneName == "longOffset") "OOOO" else if (this.timeZoneName == "shortOffset") "O" else "z")
+    if (this.timeZoneName.length > 0) tp = (if (tp.length > 0) `${tp} ` else "") + (if (this.timeZoneName == "long") "zzzz" else if (this.timeZoneName == "longOffset") "OOOO" else if (this.timeZoneName == "shortOffset") "O" else "z")
     if (date.length == 0) return tp
     // A weekday with a time and nothing else: CLDR has `Ehm`-like skeletons.
     if (time.length > 0 && fd == 0 && this.timeZoneName.length == 0 &&
@@ -308,7 +320,7 @@ class __DateTimeFormat {
     zone: string,
     dst: bool
   ): string {
-    const p = this.pattern
+    const p = if (zone.length == 0) this.plainPattern else this.pattern
     const a = this.data
     const parts: DateTimeFormatPart[] = []
     // (Adjacent literal text is one part, as JavaScript gives it.)
@@ -345,9 +357,11 @@ class __DateTimeFormat {
       while (i + k < p.length && p[i + k] == c) k += 1
       i += k
       const twelve = if (h % 12 == 0) 12 else h % 12
+      // (The year of its era: the year 0 is 1 BC, -1 is 2 BC.)
+      const era = if (y <= 0) 1 - y else y
       const value = match (c) {
         'G' => a[(if (k == 4) 154 else if (k == 5) 156 else 150) + (if (y <= 0) 0 else 1)],
-        'y' => if (k == 2) __pad(__floorMod(y, 100), 2) else __pad(y, k),
+        'y' => if (k == 2) __pad(era % 100, 2) else __pad(era, k),
         'M' => __intlMonth(a, mo, k, 0),
         'L' => __intlMonth(a, mo, k, 36),
         'E' => __intlDay(a, dow, if (k < 3) 3 else k, 72),
@@ -502,14 +516,18 @@ function __intlGmt(loc: string, offset: int, long: bool): string {
   const abs = if (neg) -offset else offset
   const h = abs / 3600
   const m = (abs / 60) % 60
-  const text = if (long) `${sign}${__pad(h, 2)}:${__pad(m, 2)}` else if (m == 0) `${sign}${h}` else `${sign}${h}:${__pad(m, 2)}`
+  const s = abs % 60
+  // (Seconds, as local mean times have: `GMT-3:30:52`.)
+  const sec = if (s == 0) "" else `:${__pad(s, 2)}`
+  const text = if (long) `${sign}${__pad(h, 2)}:${__pad(m, 2)}${sec}` else if (m == 0 && s == 0) `${sign}${h}` else `${sign}${h}:${__pad(m, 2)}${sec}`
   return names[0].replace("{0}", text)
 }
 
 /// The zone's name in the locale: the zone's own, else its metazone's (`CET`, `Central European
 /// Standard Time`), else the GMT form.
 function __intlZone(loc: string, zone: string, offset: int, dst: bool, long: bool): string {
-  if (zone.length == 0) return __intlGmt(loc, offset, long)
+  // (A local mean time, as before zones were introduced, has no name.)
+  if (zone.length == 0 || offset % 900 != 0) return __intlGmt(loc, offset, long)
   const names = __intlZoneNames(loc)
   const id = if (zone == "UTC" || zone == "Etc/UTC" || zone == "Etc/GMT") "@Etc/UTC" else "@" + zone
   const col = (if (long) 1 else 3) + (if (dst) 1 else 0)

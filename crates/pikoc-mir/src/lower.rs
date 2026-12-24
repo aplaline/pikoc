@@ -8747,6 +8747,12 @@ impl FnBuilder<'_, '_> {
         let lit = |s: &str| Operand::Const(Const::Str(s.to_string()));
         match t {
             Ty::Class(sid, name, args) => {
+                // A library class whose string form leaves something out (`Date`: the
+                // milliseconds) or that has none has its own debug form.
+                if let Some(m) = self.cx.program.struct_def(*sid).method("__debug") {
+                    let m = self.method_of(m, t);
+                    return self.call_fn_value(m, vec![val()], Ty::Str, span);
+                }
                 // Its own string form, if it has one (`Map`, `Set`, user classes).
                 if self.cx.to_string_method(*sid).is_some() {
                     return self.show_value(val(), t, span, false);
@@ -8927,7 +8933,8 @@ impl FnBuilder<'_, '_> {
         let shown: Vec<(usize, &(String, Ty))> = fields
             .iter()
             .enumerate()
-            .filter(|(_, (_, t))| has_value(t))
+            // (`__` names are the library's internals: an error's captured addresses, say.)
+            .filter(|(_, (n, t))| has_value(t) && !n.starts_with("__"))
             .collect();
         // (An anonymous object's name is its field names: it shows as `{ a: 1 }`, #53.)
         let head = if name.starts_with('{') {

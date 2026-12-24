@@ -1,0 +1,3 @@
+// panic: groupDigits: groups need at least 1 digit
+import { groupDigits } from "std/fmt"
+println(groupDigits("1234", ",", 0))

@@ -1,0 +1,73 @@
+// `Date.parse` beyond ISO 8601 (as Node reads them, TZ=Europe/Warsaw, but for impossible times, which
+// are `NaN` here), and dates from numbers no date has.
+// expect: 2024: 1704067200000
+// expect: 2024-05: 1714521600000
+// expect: +002024: 1704067200000
+// expect: 2024-05-06: 1714953600000
+// expect: 2024-5: NaN
+// expect: 2024-02-30: NaN
+// expect: Tue, 10 Mar 2024 10:00:00 +0100: 1710061200000
+// expect: Tue, 10 Mar 2024 10:00:00 GMT: 1710064800000
+// expect: 10 Mar 2024 10:00 PM: 1710104400000
+// expect: Mar 10, 2024 10:00:00 PM: 1710104400000
+// expect: Mar 10, 2024 12:30:00 am: 1710027000000
+// expect: Sat Mar 09 2024 12:30:00 GMT+0100 (CET): 1709983800000
+// expect: Mar 10, 2024: 1710025200000
+// expect: Mar 10 2024 99:00: NaN
+// expect: Mar 10 2024 13:00 PM: NaN
+// expect: Tue, 10 Mar 2024 10:00:00 EST: 1710082800000
+// expect: Tue, 10 Mar 2024 10:00:00 PDT: 1710090000000
+// expect: Tue, 10 Mar 24 10:00:00 GMT: 1710064800000
+// expect: 10 Mar 95 10:00:00 GMT: 794829600000
+// expect: May 6, 2024 10:00:00 UTC+0200: 1714982400000
+// expect: May 6, 2024 10:00:00 UTC-05:30: 1715009400000
+// expect: : NaN
+// expect: hello: NaN
+// expect: 25 December 1995: 819846000000
+// expect: December 25 1995 GMT: 819849600000
+// expect: Wed Jan 01 0050 00:00:00 GMT+0000 (UTC): -60589296000000
+// expect: Mar 10 2024 24:00:00 GMT: 1710115200000
+// expect: Mar 10 2024 10:00:00 XYZ: NaN
+// expect: Mar 10 2024 10:60 GMT: NaN
+// expect: 32 Mar 2024: NaN
+// expect: Mar 10 2024 10:00:00 +9900: NaN
+// expect: NaN NaN NaN NaN
+// expect: 2020-01-01T10:40:00.000Z
+import { env } from "std/process"
+env.set("TZ", "Europe/Warsaw")
+const texts = [
+  "2024",
+  "2024-05",
+  "+002024",
+  "2024-05-06",
+  "2024-5",
+  "2024-02-30",
+  "Tue, 10 Mar 2024 10:00:00 +0100",
+  "Tue, 10 Mar 2024 10:00:00 GMT",
+  "10 Mar 2024 10:00 PM",
+  "Mar 10, 2024 10:00:00 PM",
+  "Mar 10, 2024 12:30:00 am",
+  "Sat Mar 09 2024 12:30:00 GMT+0100 (CET)",
+  "Mar 10, 2024",
+  "Mar 10 2024 99:00",
+  "Mar 10 2024 13:00 PM",
+  "Tue, 10 Mar 2024 10:00:00 EST",
+  "Tue, 10 Mar 2024 10:00:00 PDT",
+  "Tue, 10 Mar 24 10:00:00 GMT",
+  "10 Mar 95 10:00:00 GMT",
+  "May 6, 2024 10:00:00 UTC+0200",
+  "May 6, 2024 10:00:00 UTC-05:30",
+  "",
+  "hello",
+  "25 December 1995",
+  "December 25 1995 GMT",
+  "Wed Jan 01 0050 00:00:00 GMT+0000 (UTC)",
+  "Mar 10 2024 24:00:00 GMT",
+  "Mar 10 2024 10:00:00 XYZ",
+  "Mar 10 2024 10:60 GMT",
+  "32 Mar 2024",
+  "Mar 10 2024 10:00:00 +9900"
+]
+for (const s of texts) println(`${s}: ${Date.parse(s)}`)
+println(`${new Date(2020, 0, 1, 1e20).getTime()} ${new Date(2020, 0, 1, 0, 0, 0, 1e300).getTime()} ${new Date(1e20, 0).getTime()} ${new Date(2020, 0, 1, 0, -1e19).getTime()}`)
+println(new Date(Date.UTC(2020, 0, 1, 0, 0, 38400.9)).toISOString())

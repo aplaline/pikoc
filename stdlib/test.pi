@@ -96,7 +96,7 @@ class __Run {
   public inSync: bool = false
   /// The running test's full name, and how many snapshots it has taken (#70).
   public current: string = ""
-  public snapCount: int = 0
+  public snapCounts: Map<string, int> = new Map<string, int>()
   /// The file's snapshots (by `<test> <n>`), whether they changed, and whether this run
   /// updates them (`pikoc test -u`).
   public snaps: Map<string, string> = new Map<string, string>()
@@ -152,8 +152,12 @@ function __snapParse(text: string): Map<string, string> {
 /// updating) is kept; one that differs fails, with both.
 function __snapshot(text: string): void {
   const r = __run()
-  r.snapCount += 1
-  const key = `${r.current} ${r.snapCount}`
+  // (Counted per name for the whole file: two tests can have the same. A line end would end the
+  // key's line in the snapshot file.)
+  const name = r.current.replaceAll("\r", "\\r").replaceAll("\n", "\\n")
+  const n = (r.snapCounts.get(name) ?? 0) + 1
+  r.snapCounts.set(name, n)
+  const key = `${name} ${n}`
   const old = r.snaps.get(key)
   if (old == null || r.snapUpdate) {
     if (old != text) {
@@ -770,7 +774,6 @@ async function __runAll(): Promise<void> {
     }
     const start = performance.now()
     r.current = t.fullName
-    r.snapCount = 0
     if (r.failures.length == 0) {
       const sync = t.sync
       const async_ = t.async_
@@ -1376,7 +1379,8 @@ export class NumberExpect {
   /// ```
   public toBeCloseTo(expected: number, digits: int = 2): void {
     const tol = Math.pow(10.0, -(digits as f64)) / 2.0
-    this.__check(Math.abs(this.actual - expected) < tol, `to be close to ${expected} (±${tol})`)
+    // (Equal infinities are close too: their difference is NaN.)
+    this.__check(this.actual == expected || Math.abs(this.actual - expected) < tol, `to be close to ${expected} (±${tol})`)
   }
 }
 

@@ -1,0 +1,28 @@
+// Every way to read a map is tracked: its text, `forEach` and its JSON too.
+// expect: text Map { "a" => 1 }
+// expect: debug Map { "a" => 1 }
+// expect: forEach 1
+// expect: json {"a":1}
+// expect: empty Map {}
+// expect: text Map { "a" => 1, "b" => 2 }
+// expect: debug Map { "a" => 1, "b" => 2 }
+// expect: forEach 3
+// expect: json {"a":1,"b":2}
+// expect: empty Map { 1 => 2 }
+reactive unused = 0
+const m = new Map<string, int>([["a", 1]])
+const e = new Map<int, int>()
+watchEffect(() => println(`text ${m}`))
+watchEffect(() => println(`debug ${m:?}`))
+watchEffect(() => {
+  let n = 0
+  m.forEach((v, _k) => {
+    n += v
+  })
+  println(`forEach ${n}`)
+})
+watchEffect(() => println(`json ${JSON.stringify(m)}`))
+watchEffect(() => println(`empty ${e}`))
+m.set("b", 2)
+e.set(1, 2)
+unused += 1

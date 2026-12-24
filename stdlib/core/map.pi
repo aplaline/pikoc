@@ -318,6 +318,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
 
   /// The keys in insertion order, as an array (the compiler's JSON writer).
   public __keysArray(): K[] {
+    if (__reactivity_on()) __trackObject(this)
     const out: K[] = []
     for (const e of this.items) {
       if (e.live) {
@@ -329,6 +330,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
 
   /// The values in insertion order, as an array (the compiler's JSON writer).
   public __valuesArray(): V[] {
+    if (__reactivity_on()) __trackObject(this)
     const out: V[] = []
     for (const e of this.items) {
       if (e.live) {
@@ -407,6 +409,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
   public forEach<E extends Error>(
     f: (value: V, key: K, map: Map<K, V>) => void throws E
   ): void throws E {
+    if (__reactivity_on()) __trackObject(this)
     // (Live, as in JavaScript: entries added meanwhile are visited, deleted ones skipped.)
     const step = this.__cursor()
     let e = step()
@@ -425,6 +428,7 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
   /// println(m.toString())   // Map { "a" => 1, "b" => 2 }
   /// ```
   public toString(): string {
+    if (__reactivity_on()) __trackObject(this)
     if (this.count == 0) return "Map {}"
     let out = "Map { "
     let first = true

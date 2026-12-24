@@ -747,8 +747,8 @@ class Date {
   }
 
   /// Parses ISO 8601 (`2024-03-10`, `2024-03-10T12:30:00.5Z`, `…+01:00`; date-only forms are
-  /// UTC, date-times without an offset local) and `toString`/`toUTCString` output. `NaN`
-  /// when it can't.
+  /// UTC, date-times without an offset local), `toString`/`toUTCString` output and RFC 2822 dates
+  /// (`Tue, 10 Mar 2024 10:00:00 +0100`, also with `PM` or `EST`). `NaN` when it can't.
   ///
   /// @example
   /// ```ts
@@ -759,7 +759,12 @@ class Date {
   /// println(Date.parse("not a date"))                       // NaN
   /// ```
   public static parse(s: string): number {
-    const iso = __parseIso(s.trim())
+    // (`2024` and `2024-05` too: the first day.)
+    const t = s.trim()
+    const digits = if (t.startsWith("+") || t.startsWith("-")) t.slice(1) else t
+    const full = if (digits.length == t.length) 4 else 6
+    const short = if (digits.length == full) "-01-01" else if (digits.length == full + 3) "-01" else ""
+    const iso = __parseIso(t + short)
     if (iso != null) {
       const f = iso
       const wall = (__daysFromCivil(f.year, f.month, f.day) * 86400 + f.hour * 3600 + f.minute * 60 + f.second) * 1000 + f.nano / 1000000
@@ -796,7 +801,8 @@ class Date {
       (month as int) + 1,
       1
     ) as f64 + ((day as int) - 1) as f64
-    return days * 86400000.0 + ((h as int) as f64) * 3600000.0 + ((mi as int) as f64) * 60000.0 + ((s as int) as f64) * 1000.0 + ((ms as int) as f64)
+    // (Not as ints: any number can be given.)
+    return days * 86400000.0 + Math.trunc(h) * 3600000.0 + Math.trunc(mi) * 60000.0 + Math.trunc(s) * 1000.0 + Math.trunc(ms)
   }
 
   public static __clip(t: number): number {
@@ -1311,6 +1317,11 @@ class Date {
     if (this.t != this.t) "Invalid Date" else this.toDateString() + " " + this.toTimeString()
   }
 
+  /// The debug form (`${date:?}`): to the millisecond, as `toISOString()`.
+  public __debug(): string {
+    return if (this.t != this.t) "Invalid Date" else this.toISOString()
+  }
+
   /// `Sun, 10 Mar 2024 11:30:00 GMT`
   ///
   /// @example
@@ -1346,7 +1357,7 @@ class __IsoFields {
   constructor() {}
 }
 
-/// Parses `YYYY-MM-DD[THH:MM[:SS[.fff…]]][Z|±HH:MM][[Zone]]` (also `±YYYYYY` years and a space
+/// Parses `YYYY-MM-DD[THH:MM[:SS[.fff…]]][Z|±HH:MM[:SS]][[Zone]]` (also `±YYYYYY` years and a space
 /// instead of `T`); `null` if `s` isn't one.
 function __parseIso(s: string): __IsoFields? {
   const p = new __TzParser(s)
@@ -1412,8 +1423,16 @@ function __parseIso(s: string): __IsoFields? {
       p.eat(":")
       const om = __isoDigits(p, 2)
       if (om == null) return null
+      // (`toString` writes seconds where an offset has them: `+00:17:30`.)
+      let os = 0
+      if (p.eat(":")) {
+        const v = __isoDigits(p, 2)
+        if (v == null) return null
+        os = v
+      }
+      if (oh > 23 || om > 59 || os > 59) return null
       f.hasOffset = true
-      f.offset = (oh * 3600 + om * 60) * (if (neg) -1 else 1)
+      f.offset = (oh * 3600 + om * 60 + os) * (if (neg) -1 else 1)
     }
   }
   if (p.eat("[")) {
@@ -1438,53 +1457,104 @@ function __isoDigits(p: __TzParser, n: int): int? {
   return v
 }
 
-/// `toString`/`toUTCString`-style dates: `[Day,] Mon DD YYYY HH:MM:SS GMT±hhmm` or
-/// `[Day,] DD Mon YYYY HH:MM:SS GMT`. `NaN` otherwise.
+/// `toString`/`toUTCString`-style and RFC 2822 dates, as JavaScript engines read them:
+/// `[Day,] Mon DD YYYY` or `[Day,] DD Mon YYYY`, then `HH:MM[:SS]`, `AM` or `PM`, and a zone (`GMT`,
+/// `UTC`, `Z`, `EST` and the other US ones, `±hhmm`, `GMT±hhmm`), all optional. `NaN` for
+/// anything else in it.
 function __parseLegacyDate(s: string): number {
-  const words = s.replace(",", " ").split(" ").filter((w) => w.length > 0)
-  let i = 0
-  if (words.length > 0 && "SunMonTueWedThuFriSat".includes(words[0]) && words[0].length == 3) i = 1
-  if (words.length < i + 3) return 0.0 / 0.0
+  const nan = 0.0 / 0.0
+  // (`toString`'s zone name, in parentheses, says nothing new.)
+  let text = s
+  const open = text.indexOf("(")
+  if (open >= 0) {
+    if (!text.trimEnd().endsWith(")")) return nan
+    text = text.slice(0, open)
+  }
   let mon = -1
   let day = -1
-  const a = words[i]
-  const b = words[i + 1]
-  if ("JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(a) >= 0 && a.length == 3) {
-    mon = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(a) / 3
-    day = __smallInt(b)
-  } else if ("JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(b) >= 0 && b.length == 3) {
-    mon = "JanFebMarAprMayJunJulAugSepOctNovDec".indexOf(b) / 3
-    day = __smallInt(a)
-  }
-  const year = __smallInt(words[i + 2])
-  if (mon < 0 || day < 1 || year < 0) return 0.0 / 0.0
-  let h = 0
-  let mi = 0
-  let sec = 0
-  let utc = false
-  let off = 0
-  if (words.length > i + 3) {
-    const t = words[i + 3].split(":")
-    if (t.length < 2) return 0.0 / 0.0
-    h = __smallInt(t[0])
-    mi = __smallInt(t[1])
-    if (t.length > 2) sec = __smallInt(t[2])
-    if (h < 0 || mi < 0 || sec < 0) return 0.0 / 0.0
-    if (words.length > i + 4) {
-      const z = words[i + 4]
-      if (z == "GMT" || z == "UTC" || z == "Z") {
-        utc = true
-      } else if (z.startsWith("GMT") && z.length == 8) {
-        const hh = __smallInt(z.slice(4, 6))
-        const mm = __smallInt(z.slice(6, 8))
-        if (hh < 0 || mm < 0) return 0.0 / 0.0
-        utc = true
-        off = (hh * 60 + mm) * 60 * (if (z[3] == '-') -1 else 1)
+  let year = -1
+  let hasYear = false
+  let time: int[]? = null
+  let half = ""
+  let off: int? = null
+  for (const w of text.replaceAll(",", " ").split(" ")) {
+    if (w == "") continue
+    const low = w.toLowerCase()
+    const c = w[0]
+    if (w.includes(":") && c >= '0' && c <= '9') {
+      const t = w.split(":").map((x) => __smallInt(x))
+      if (time != null || t.length > 3 || t.some((x) => x < 0)) return nan
+      time = t
+    } else if (c >= '0' && c <= '9') {
+      const n = __smallInt(w)
+      if (n < 0) return nan
+      if (day < 0 && w.length <= 2) {
+        day = n
+      } else if (!hasYear) {
+        // (`24` is 2024 and `95` 1995; `0050` is the year 50.)
+        year = if (w.length > 2) n else if (n < 50) 2000 + n else 1900 + n
+        hasYear = true
+      } else {
+        return nan
       }
+    } else if (c == '-' && !hasYear) {
+      const n = __smallInt(w.slice(1))
+      if (n < 0) return nan
+      year = -n
+      hasYear = true
+    } else if (low == "am" || low == "pm") {
+      if (half != "") return nan
+      half = low
+    } else if (mon < 0 &&
+        __isNameStart(
+          low,
+          "january february march april may june july august september october november december"
+        )) {
+      mon = "janfebmaraprmayjunjulaugsepoctnovdec".indexOf(low.slice(0, 3)) / 3
+    } else if (!__isNameStart(low, "sunday monday tuesday wednesday thursday friday saturday")) {
+      const z = __legacyOffset(low)
+      if (z == null || (off != null && !(off == 0 && (c == '+' || c == '-')))) return nan
+      off = z
     }
   }
-  const wall = ((__daysFromCivil(year, mon + 1, day) * 86400 + h * 3600 + mi * 60 + sec) * 1000) as f64
-  if (utc) wall - (off * 1000) as f64 else Date.__localToUtc(wall)
+  if (mon < 0 || day < 1 || day > 31 || !hasYear) return nan
+  let wall = __daysFromCivil(year, mon + 1, day) * 86400
+  if (time != null) {
+    let h = time[0]
+    const mi = if (time.length > 1) time[1] else 0
+    const sec = if (time.length > 2) time[2] else 0
+    if (half != "") {
+      if (h < 1 || h > 12) return nan
+      h = h % 12 + (if (half == "pm") 12 else 0)
+    }
+    if (h > 24 || mi > 59 || sec > 59 || (h == 24 && (mi != 0 || sec != 0))) return nan
+    wall += h * 3600 + mi * 60 + sec
+  } else if (half != "") {
+    return nan
+  }
+  const ms = (wall * 1000) as f64
+  Date.__clip(if (off != null) ms - (off * 1000) as f64 else Date.__localToUtc(ms))
+}
+
+/// Whether `w` is one of `names`, or the first three letters or more of it.
+function __isNameStart(w: string, names: string): bool {
+  if (w.length < 3) return false
+  return names.split(" ").some((n) => n.startsWith(w))
+}
+
+/// The offset in seconds of a zone in a date's text (lowercase): `gmt`, `est`, `+0100`,
+/// `utc-05:00`, … or `null`.
+function __legacyOffset(z: string): int? {
+  if (z == "gmt" || z == "utc" || z == "ut" || z == "z") return 0
+  const us = "edt est cdt cst mdt mst pdt pst".split(" ").indexOf(z)
+  if (us >= 0) return -(us / 2 + 4 + us % 2) * 3600
+  const at = if (z.startsWith("gmt") || z.startsWith("utc")) 3 else 0
+  if (z.length <= at || (z[at] != '+' && z[at] != '-')) return null
+  const digits = z.slice(at + 1).replace(":", "")
+  const n = __smallInt(digits)
+  if (n < 0 || digits.length != 4 || n / 100 > 23 || n % 100 > 59) return null
+  const off = (n / 100) * 3600 + (n % 100) * 60
+  return if (z[at] == '-') -off else off
 }
 
 /// A non-negative decimal number, or -1.

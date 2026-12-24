@@ -1,0 +1,41 @@
+// `Intl.DateTimeFormat`: a zone, an era or fractional seconds alone, and years before 1 (as Node).
+// expect: 1/1/1970, GMT+1 | 1970/1/1 GMT+1 | 1, GMT+1 | January 1 at GMT+1
+// expect: 000 | 1/1/1970 AD | 西暦1970/1/1
+// expect: 2 BC | January 1, 2 Before Christ | 1/1/2 | 01/01/02 | 1 BC
+// expect: GMT-0:44:30 | GMT+01:24 | 0:59 AM
+// expect: 3/1/2024 | 3/1/2024, 10:00:00 AM | 10:00:00 AM
+import { DateTimeFormat, DateTimeFormatOptions } from "std/intl"
+import { PlainDate, PlainDateTime, PlainTime } from "std/time"
+function f(l: string, o: DateTimeFormatOptions, t: number = 0.0): string {
+  return new DateTimeFormat(l, o).format(new Date(t))
+}
+const z = "Europe/Warsaw"
+println([
+  f("en", { timeZoneName: "short", timeZone: z }),
+  f("ja", { timeZoneName: "short", timeZone: z }),
+  f("en", { day: "numeric", timeZoneName: "short", timeZone: z }),
+  f("en", { month: "long", day: "numeric", timeZoneName: "short", timeZone: z }),
+].join(" | "))
+println([
+  f("en", { fractionalSecondDigits: 3, timeZone: z }),
+  f("en", { era: "short", timeZone: z }),
+  f("ja", { era: "short", timeZone: z }),
+].join(" | "))
+const old = -62198755200000.0
+println([
+  f("en", { year: "numeric", era: "short", timeZone: z }, old),
+  f("en", { year: "numeric", month: "long", day: "numeric", era: "long", timeZone: z }, old),
+  f("en", { timeZone: z }, old),
+  f("en", { year: "2-digit", month: "2-digit", day: "2-digit", timeZone: z }, old),
+  f("en", { year: "numeric", era: "short", timeZone: z }, -62150000000000.0),
+].join(" | "))
+println([
+  f("en", { hour: "numeric", timeZoneName: "short", timeZone: "Africa/Monrovia" }).slice(6),
+  f("en", { hour: "numeric", timeZoneName: "long", timeZone: z }, old).slice(5),
+  f("en", { timeStyle: "short", hourCycle: "h11", timeZone: z }, 1711843199999.0),
+].join(" | "))
+println([
+  PlainDate.of(2024, 3, 1).toLocaleString("en", { timeZoneName: "short" }),
+  PlainDateTime.of(2024, 3, 1, 10, 0).toLocaleString("en", { timeZoneName: "short" }),
+  PlainTime.of(10, 0).toLocaleString("en", { timeStyle: "long" }),
+].join(" | "))

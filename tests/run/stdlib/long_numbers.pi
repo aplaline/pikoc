@@ -1,0 +1,10 @@
+// Numbers with more digits than fit a small buffer.
+// expect: 1e+199 0.3333333333333333 Infinity -Infinity
+// expect: 1e+199 0.3333333333333333
+// expect: true 1
+const big = "1" + "0".repeat(199)
+const third = "0." + "3".repeat(300)
+const huge = "1" + "0".repeat(400)
+println(`${number.parse(big)} ${number.parse(third)} ${number.parse(huge)} ${Number("-" + huge)}`)
+println(`${JSON.parse<number>(big)} ${JSON.parse<number>(third)}`)
+println(`${Number.isNaN(Number("1".repeat(200) + "x"))} ${parseFloat("1." + "0".repeat(200))}`)

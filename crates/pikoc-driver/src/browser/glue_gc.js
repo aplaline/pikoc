@@ -621,7 +621,7 @@ export default async function init(options = {}) {
     parse_f64(r) {
       // As C's `strtod` over the whole text (`pikoc_parse_f64`).
       const t = str(r);
-      if (t.length === 0 || t.length >= 128) return NaN;
+      if (t.length === 0) return NaN;
       const m = /^[\t\n\v\f\r ]*([+-]?)(?:(inf(?:inity)?)|(nan)|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?))$/i.exec(t);
       if (!m) return NaN;
       if (m[2]) return m[1] === "-" ? -Infinity : Infinity;

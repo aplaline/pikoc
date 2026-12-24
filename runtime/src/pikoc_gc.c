@@ -1538,3 +1538,66 @@ int64_t pikoc_gc_stat(int64_t which) {
     default: return 0;
     }
 }
+
+/* ---------------------------------------------------------------- the end of a thread */
+
+/* A worker's thread ends: its heap goes, with every table and list. (Nothing else points into
+ * it: messages are copies, and I/O jobs have their own memory.) */
+void pikoc_gc_thread_end(void) {
+    phase = IDLE;
+    globals = NULL;
+    pikoc_gc_top = NULL;
+    /* The received buffers no message took away again. (Those the program made itself aren't
+     * known here: one whose finalization callback has run may still be in an unswept block.) */
+    for (size_t i = 0; i < owned_buffers.len; i++) {
+        int64_t h;
+        memcpy(&h, (char *)(owned_buffers.items[i] + 1) + 8, sizeof h);
+        if (h) pikoc_buf_op(2, h, 0, 0);
+    }
+    while (arena_depth > 0) {
+        for (Block *b = arena_chunks[--arena_depth]; b;) {
+            Block *next = b->next;
+            free(b->cards);
+            free(b->first);
+            block_free(b);
+            b = next;
+        }
+    }
+    for (Block *b = all_blocks; b;) {
+        Block *next = b->next;
+        if (b->cell == 0) free(b->cards);
+        block_free(b);
+        b = next;
+    }
+    for (Block *b = spare; b;) {
+        Block *next = b->next;
+        block_free(b);
+        b = next;
+    }
+    all_blocks = spare = sweep_cursor = NULL;
+    nspare = 0;
+    memset(classes, 0, sizeof classes);
+    if (block_table) {
+        for (size_t i = 0; i < (size_t)1 << ROOT_BITS; i++) free(block_table[i]);
+        free(block_table);
+        block_table = NULL;
+    }
+    Stack *stacks[] = {&young_objects, &weak_objects,   &weak_young,    &weak_written,
+                       &young_ephemerons, &old_ephemerons, &owned_buffers, &young_stack,
+                       &remembered};
+    for (size_t i = 0; i < sizeof stacks / sizeof stacks[0]; i++) {
+        free(stacks[i]->items);
+        *stacks[i] = (Stack){NULL, 0, 0};
+    }
+    free(moved.items);
+    free(grey.items);
+    free(dirty.items);
+    free(arena_dirty.items);
+    free(pins);
+    moved.items = NULL;
+    grey.items = NULL;
+    dirty.items = arena_dirty.items = NULL;
+    pins = NULL;
+    moved.len = moved.cap = grey.len = grey.cap = dirty.len = dirty.cap = 0;
+    arena_dirty.len = arena_dirty.cap = npins = cappins = 0;
+}

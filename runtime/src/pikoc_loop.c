@@ -5,6 +5,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "pikoc_rt.h"
 
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -30,9 +31,22 @@ int64_t pikoc_clock_ms(void) {
 #endif
 }
 
+#if defined(__APPLE__) || defined(__linux__) || defined(_WIN32)
+/* What else this thread has to release when it ends (the I/O queue, once there is one: naming
+ * its function here would link all of the I/O into every program). */
+static _Thread_local void (*at_thread_end)(void);
+
+void pikoc_loop_at_thread_end(void (*f)(void)) { at_thread_end = f; }
+#else
+void pikoc_loop_at_thread_end(void (*f)(void)) { (void)f; }
+#endif
+
 #if defined(__APPLE__) || defined(__linux__)
-/* Per thread: the poller its event loop waits on, and how other threads wake it. */
+/* Per thread: the poller its event loop waits on, and how other threads wake it. Whoever may
+ * wake it (its parent, its workers, its I/O jobs) holds a reference, so that its descriptors
+ * aren't closed, and their numbers used for something else, before the last of them is done. */
 typedef struct {
+    _Atomic int refs;
     int poller;
 #if defined(__linux__)
     int efd;
@@ -44,6 +58,7 @@ static Waker *get_waker(void) {
     if (!waker) {
         waker = calloc(1, sizeof *waker);
         if (!waker) abort();
+        waker->refs = 1;
 #if defined(__APPLE__)
         waker->poller = kqueue();
         struct kevent ev;
@@ -72,6 +87,30 @@ static int get_poller(void) { return get_waker()->poller; }
 
 void *pikoc_loop_waker(void) { return get_waker(); }
 
+void *pikoc_loop_waker_retain(void *w) {
+    if (w) atomic_fetch_add(&((Waker *)w)->refs, 1);
+    return w;
+}
+
+void pikoc_loop_waker_release(void *w) {
+    Waker *k = w;
+    if (!k || atomic_fetch_sub(&k->refs, 1) != 1) return;
+    close(k->poller);
+#if defined(__linux__)
+    close(k->efd);
+#endif
+    free(k);
+}
+
+/* The thread ends: its own reference goes. */
+void pikoc_loop_thread_end(void) {
+    if (at_thread_end) at_thread_end();
+    at_thread_end = NULL;
+    Waker *k = waker;
+    waker = NULL;
+    pikoc_loop_waker_release(k);
+}
+
 /* Wakes the thread whose loop waits on `w` (from any thread). */
 void pikoc_loop_wake(void *w) {
     Waker *k = w;
@@ -86,30 +125,61 @@ void pikoc_loop_wake(void *w) {
 #endif
 }
 #elif defined(_WIN32)
-/* Per thread: an I/O completion port; waking posts a completion packet to it. */
-static _Thread_local HANDLE port;
+/* Per thread: an I/O completion port; waking posts a completion packet to it. (Counted as the
+ * other systems' wakers.) */
+typedef struct {
+    _Atomic int refs;
+    HANDLE port;
+} Waker;
+static _Thread_local Waker *waker;
 
-static HANDLE get_port(void) {
-    if (!port) {
-        port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
-        if (!port) {
+static Waker *get_waker(void) {
+    if (!waker) {
+        waker = calloc(1, sizeof *waker);
+        if (!waker) abort();
+        waker->refs = 1;
+        waker->port = CreateIoCompletionPort(INVALID_HANDLE_VALUE, NULL, 0, 1);
+        if (!waker->port) {
             fflush(stdout);
             fprintf(stderr, "fatal: event loop: CreateIoCompletionPort failed (%lu)\n",
                     (unsigned long)GetLastError());
             abort();
         }
     }
-    return port;
+    return waker;
 }
 
-void *pikoc_loop_waker(void) { return get_port(); }
+void *pikoc_loop_waker(void) { return get_waker(); }
+
+void *pikoc_loop_waker_retain(void *w) {
+    if (w) atomic_fetch_add(&((Waker *)w)->refs, 1);
+    return w;
+}
+
+void pikoc_loop_waker_release(void *w) {
+    Waker *k = w;
+    if (!k || atomic_fetch_sub(&k->refs, 1) != 1) return;
+    CloseHandle(k->port);
+    free(k);
+}
+
+void pikoc_loop_thread_end(void) {
+    if (at_thread_end) at_thread_end();
+    at_thread_end = NULL;
+    Waker *k = waker;
+    waker = NULL;
+    pikoc_loop_waker_release(k);
+}
 
 void pikoc_loop_wake(void *w) {
-    if (w) (void)PostQueuedCompletionStatus((HANDLE)w, 0, 0, NULL);
+    if (w) (void)PostQueuedCompletionStatus(((Waker *)w)->port, 0, 0, NULL);
 }
 #else
 void *pikoc_loop_waker(void) { return NULL; }
 void pikoc_loop_wake(void *w) { (void)w; }
+void *pikoc_loop_waker_retain(void *w) { return w; }
+void pikoc_loop_waker_release(void *w) { (void)w; }
+void pikoc_loop_thread_end(void) {}
 #endif
 
 /* `ms` < 0: until woken. */
@@ -140,7 +210,7 @@ void pikoc_loop_wait(int64_t ms) {
     ULONG_PTR key;
     OVERLAPPED *ov;
     DWORD timeout = ms < 0 ? INFINITE : ms >= INFINITE ? INFINITE - 1 : (DWORD)ms;
-    (void)GetQueuedCompletionStatus(get_port(), &n, &key, &ov, timeout);
+    (void)GetQueuedCompletionStatus(get_waker()->port, &n, &key, &ov, timeout);
 #else
     struct timespec t = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
     if (ms > 0) nanosleep(&t, NULL);

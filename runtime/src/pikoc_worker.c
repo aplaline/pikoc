@@ -29,7 +29,11 @@ __attribute__((weak)) void pikoc_worker_main(int32_t k) { (void)k; }
 /* pikoc_gc.c / pikoc_loop.c */
 void *pikoc_gc_find_object(const void *p, int64_t *size, const PikocLayout **layout);
 void *pikoc_loop_waker(void);
+void *pikoc_loop_waker_retain(void *waker);
+void pikoc_loop_waker_release(void *waker);
 void pikoc_loop_wake(void *waker);
+void pikoc_loop_thread_end(void);
+void pikoc_gc_thread_end(void);
 
 enum { MSG_DATA = 0, MSG_ERROR = 1, MSG_EXIT = 2 };
 
@@ -46,23 +50,19 @@ typedef struct {
 } Chan;
 
 typedef struct Thread {
+    _Atomic int refs; /* the worker itself, and its parent until it knows that it's gone */
     int32_t entry;
-    pthread_t th;
     Chan to_worker, to_parent;
-    void *waker;        /* the worker's event loop */
-    void *parent_waker; /* the parent's */
+    void *parent_waker; /* the parent's event loop (a reference) */
     _Atomic int terminate;
-    _Atomic(int32_t *) requested; /* the worker's `pikoc_gc_requested` (to interrupt it) */
-    _Atomic int started;
+    /* Under `mu`, for the parent; both NULL before the worker started and after it ended: */
+    pthread_mutex_t mu;
+    void *waker;        /* the worker's event loop */
+    int32_t *requested; /* its `pikoc_gc_requested` (to interrupt it) */
     /* Seen by the parent only: */
-    int live;  /* not exited or terminated (as far as the parent knows) */
+    int64_t handle;
     int unref; /* doesn't keep the parent's loop running (an idle inline worker) */
 } Thread;
-
-/* Handles are indices + 1 into this table (shared by all threads). */
-#define MAX_WORKERS 4096
-static Thread *table[MAX_WORKERS];
-static _Atomic int nthreads;
 
 /* This thread as a worker (NULL in the main thread), and how its code ends. */
 static _Thread_local Thread *self_thread;
@@ -88,6 +88,25 @@ static void chan_push(Chan *c, int kind, char *data, size_t len) {
     }
     c->tail = m;
     pthread_mutex_unlock(&c->mu);
+}
+
+static void chan_free(Chan *c) {
+    for (Msg *m = c->head; m;) {
+        Msg *next = m->next;
+        free(m->data);
+        free(m);
+        m = next;
+    }
+    pthread_mutex_destroy(&c->mu);
+}
+
+static void thread_release(Thread *t) {
+    if (atomic_fetch_sub(&t->refs, 1) != 1) return;
+    chan_free(&t->to_worker);
+    chan_free(&t->to_parent);
+    pikoc_loop_waker_release(t->parent_waker);
+    pthread_mutex_destroy(&t->mu);
+    free(t);
 }
 
 static Msg *chan_peek(Chan *c) {
@@ -330,9 +349,39 @@ static void decode(const char *buf, void *slot, int64_t size, const PikocLayout 
 
 /* ---------------------------------------------------------------- threads */
 
+/* The workers this thread started that haven't ended (as far as it knows), by handle: a number
+ * that isn't used again. */
+static _Atomic int64_t last_handle;
+static _Thread_local Thread **children;
+static _Thread_local size_t nchildren, capchildren;
+
+/* The worker with handle `h`, or NULL when it's gone. */
 static Thread *thread_of(int64_t h) {
-    if (h < 1 || h > atomic_load(&nthreads)) return NULL;
-    return table[h - 1];
+    size_t lo = 0, hi = nchildren;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (children[mid]->handle < h) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < nchildren && children[lo]->handle == h ? children[lo] : NULL;
+}
+
+/* Worker `t` is gone (or was told to end): this thread has nothing more to do with it. */
+static void forget(Thread *t) {
+    size_t i = 0;
+    while (children[i] != t) i++;
+    memmove(&children[i], &children[i + 1], (nchildren - i - 1) * sizeof *children);
+    nchildren--;
+    thread_release(t);
+}
+
+static void terminate(Thread *t) {
+    atomic_store(&t->terminate, 1);
+    pthread_mutex_lock(&t->mu);
+    if (t->requested) __atomic_store_n(t->requested, 1, __ATOMIC_RELAXED);
+    pikoc_loop_wake(t->waker);
+    pthread_mutex_unlock(&t->mu);
+    forget(t);
 }
 
 static void *thread_main(void *arg) {
@@ -340,10 +389,10 @@ static void *thread_main(void *arg) {
     self_thread = t;
     extern void pikoc_lib_ready(void);
     pikoc_lib_ready(); /* (its module instance is the worker's own) */
+    pthread_mutex_lock(&t->mu); /* (before the first inbox check: see post) */
     t->waker = pikoc_loop_waker();
-    atomic_store(&t->requested, &pikoc_gc_requested);
-    atomic_store(&t->started, 1);
-    atomic_thread_fence(memory_order_seq_cst); /* before the first inbox check (see post) */
+    t->requested = &pikoc_gc_requested;
+    pthread_mutex_unlock(&t->mu);
     if (pikoc_setjmp(worker_exit) == 0) {
         pikoc_worker_main(t->entry);
     }
@@ -352,7 +401,19 @@ static void *thread_main(void *arg) {
         chan_push(&t->to_parent, MSG_EXIT, NULL, 0);
         pikoc_loop_wake(t->parent_waker);
     }
-    atomic_store(&t->requested, NULL);
+    pthread_mutex_lock(&t->mu);
+    t->waker = NULL;
+    t->requested = NULL;
+    pthread_mutex_unlock(&t->mu);
+    /* The workers it started have nobody to talk to: they end too. */
+    while (nchildren > 0) terminate(children[nchildren - 1]);
+    free(children);
+    children = NULL;
+    capchildren = 0;
+    self_thread = NULL;
+    thread_release(t);
+    pikoc_gc_thread_end();
+    pikoc_loop_thread_end();
     return NULL;
 }
 
@@ -380,61 +441,51 @@ void pikoc_worker_check(void) {
 static int64_t spawn(int32_t entry) {
     Thread *t = calloc(1, sizeof *t);
     if (!t) abort();
+    t->refs = 2;
     t->entry = entry;
+    pthread_mutex_init(&t->mu, NULL);
     chan_init(&t->to_worker);
     chan_init(&t->to_parent);
-    t->parent_waker = pikoc_loop_waker();
-    t->live = 1;
-    int i = atomic_fetch_add(&nthreads, 1);
-    if (i >= MAX_WORKERS) {
-        fflush(stdout);
-        fputs("fatal: too many workers\n", stderr);
-        abort();
+    t->parent_waker = pikoc_loop_waker_retain(pikoc_loop_waker());
+    t->handle = atomic_fetch_add(&last_handle, 1) + 1;
+    if (nchildren == capchildren) {
+        capchildren = capchildren ? capchildren * 2 : 8;
+        children = realloc(children, capchildren * sizeof *children);
+        if (!children) abort();
     }
-    table[i] = t;
+    children[nchildren++] = t;
+    int64_t handle = t->handle;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, (size_t)64 << 20);
-    if (pthread_create(&t->th, &attr, thread_main, t) != 0) {
+    pthread_t th;
+    if (pthread_create(&th, &attr, thread_main, t) != 0) {
         fflush(stdout);
         perror("fatal: worker thread");
         abort();
     }
     pthread_attr_destroy(&attr);
-    pthread_detach(t->th);
-    return i + 1;
+    pthread_detach(th);
+    return handle;
 }
 
 /* The channel messages for this thread arrive on from `h` (0: the parent). */
 static Chan *inbox(int64_t h) {
     if (h == 0) return self_thread ? &self_thread->to_worker : NULL;
     Thread *t = thread_of(h);
-    return t && t->live ? &t->to_parent : NULL;
+    return t ? &t->to_parent : NULL;
 }
-
-/* The workers this thread started, and whether its own inbox has something. */
-static _Thread_local int64_t *children;
-static _Thread_local size_t nchildren, capchildren;
 
 int64_t pikoc_worker_op(int64_t op, int64_t arg) {
     switch (op) {
-    case 1: { /* spawn worker module `arg` */
-        int64_t h = spawn((int32_t)arg);
-        if (nchildren == capchildren) {
-            capchildren = capchildren ? capchildren * 2 : 8;
-            children = realloc(children, capchildren * sizeof *children);
-            if (!children) abort();
-        }
-        children[nchildren++] = h;
-        return h;
-    }
+    case 1: /* spawn worker module `arg` */
+        return spawn((int32_t)arg);
     case 2: { /* a channel with a message waiting (0: from the parent), or -1 */
         pikoc_worker_check();
         Chan *own = inbox(0);
         if (own && chan_peek(own)) return 0;
         for (size_t i = 0; i < nchildren; i++) {
-            Chan *c = inbox(children[i]);
-            if (c && chan_peek(c)) return children[i];
+            if (chan_peek(&children[i]->to_parent)) return children[i]->handle;
         }
         return -1;
     }
@@ -445,22 +496,15 @@ int64_t pikoc_worker_op(int64_t op, int64_t arg) {
     }
     case 4: { /* terminate worker `arg` */
         Thread *t = thread_of(arg);
-        if (!t || !t->live) return 0;
-        t->live = 0;
-        atomic_store(&t->terminate, 1);
-        int32_t *req = atomic_load(&t->requested);
-        if (req) __atomic_store_n(req, 1, __ATOMIC_RELAXED);
-        if (atomic_load(&t->started)) pikoc_loop_wake(t->waker);
+        if (!t) return 0;
+        terminate(t);
         return 1;
     }
     case 5: { /* drop channel `arg`'s next message (an exit: the worker is gone) */
         Chan *c = inbox(arg);
         Msg *m = c ? chan_pop(c) : NULL;
         if (m) {
-            if (m->kind != MSG_DATA && arg != 0) {
-                Thread *t = thread_of(arg);
-                if (t) t->live = 0;
-            }
+            if (m->kind != MSG_DATA && arg != 0) forget(thread_of(arg));
             free(m->data);
             free(m);
         }
@@ -469,8 +513,7 @@ int64_t pikoc_worker_op(int64_t op, int64_t arg) {
     case 6: { /* the live workers this thread started */
         int64_t n = 0;
         for (size_t i = 0; i < nchildren; i++) {
-            Thread *t = thread_of(children[i]);
-            if (t && t->live && !t->unref) n++;
+            if (!children[i]->unref) n++;
         }
         return n;
     }
@@ -508,7 +551,7 @@ void pikoc_worker_post(int64_t h, const void *slot, int64_t size, const PikocLay
         c = &self_thread->to_parent;
     } else {
         t = thread_of(h);
-        if (!t || !t->live) return;
+        if (!t) return;
         c = &t->to_worker;
     }
     size_t len;
@@ -518,13 +561,13 @@ void pikoc_worker_post(int64_t h, const void *slot, int64_t size, const PikocLay
         pikoc_loop_wake(self_thread->parent_waker);
         return;
     }
-    /* A worker that hasn't started yet reads its inbox once its loop starts. `started` must be
+    /* A worker that hasn't started yet reads its inbox once its loop starts. `waker` must be
      * read *after* the push (and the worker sets it before its first inbox check): otherwise
      * the worker can start, find the inbox empty and sleep between our check and the push,
-     * and nothing wakes it (a lost wakeup that hung run/workers/transfer). `started` is set
-     * after `waker`. */
-    atomic_thread_fence(memory_order_seq_cst);
-    if (atomic_load(&t->started)) pikoc_loop_wake(t->waker);
+     * and nothing wakes it (a lost wakeup that hung run/workers/transfer). */
+    pthread_mutex_lock(&t->mu);
+    pikoc_loop_wake(t->waker);
+    pthread_mutex_unlock(&t->mu);
 }
 
 void pikoc_worker_take(int64_t h, void *slot, int64_t size, const PikocLayout *layout) {
@@ -545,7 +588,7 @@ PikocStr *pikoc_worker_error(int64_t h) {
     Msg *m = c ? chan_pop(c) : NULL;
     if (!m) return pikoc_str_new("", 0);
     Thread *t = thread_of(h);
-    if (t) t->live = 0;
+    if (t) forget(t);
     PikocStr *s = pikoc_str_new(m->data ? m->data : "", (int64_t)m->len);
     free(m->data);
     free(m);

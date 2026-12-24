@@ -68,7 +68,7 @@ self.onmessage = (job: Job) => {
 ```
 - `Worker<In, Out>` is typed by the message types it receives and sends.
 - A panic in a worker ends that worker and is delivered to `onerror`.
-- `w.terminate()` stops a worker.
+- `w.terminate()` stops a worker. The workers a worker started end with it, however it ends.
 - The module path is a string literal written in `new Worker<…>("…")` (the compiler builds the
   worker module into the program). A worker thread runs the library modules' top-level code
   (its own instances), then its module's, then its own event loop. `self.onmessage = (m: T) => …`

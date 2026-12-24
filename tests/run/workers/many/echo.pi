@@ -1,0 +1,15 @@
+import { self } from "std/worker"
+
+self.onmessage = (m: string) => {
+  if (m == "busy") {
+    let n = 0
+    while (true) n = (n + 1) % 1000
+  } else if (m == "timer") {
+    setTimeout(() => { self.postMessage("late") }, 100000)
+  } else if (m == "nest") {
+    const w = new Worker((x: int): int => x + 1)
+    w.call(6).then((x: int) => { self.postMessage(`nested ${x}`) })
+  } else if (m == "end") {
+    self.close()
+  }
+}

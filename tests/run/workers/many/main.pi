@@ -1,0 +1,43 @@
+// A program can start any number of workers: what one used is released when it ends (the 4096th
+// ended the program, and each kept a poller and its heap).
+// expect: 4200 workers answered 8822100
+// expect: 200 terminated
+// expect: 60 nested
+let sum = 0
+for (let round = 0; round < 84; round++) {
+  const all: Promise<int>[] = []
+  for (let i = 1; i <= 50; i++) {
+    const w = new Worker((x: int): int => {
+      const xs: int[] = []
+      for (let k = 0; k < 100; k++) xs.push(x + k)
+      return xs[0]
+    })
+    const n = round * 50 + i
+    all.push(w.call(n).finally(() => { w.terminate() }))
+  }
+  for (const x of await Promise.all(all)) sum += x
+}
+println(`4200 workers answered ${sum}`)
+
+// Terminated while starting, busy or waiting for a timer.
+let ended = 0
+for (let i = 0; i < 200; i++) {
+  const w = new Worker<string, string>("./echo")
+  w.postMessage(if (i % 3 == 0) "busy" else if (i % 3 == 1) "timer" else "nothing")
+  if (i % 5 == 0) await new Promise<void>((resolve) => { setTimeout(() => { resolve() }, 1) })
+  w.terminate()
+  ended += 1
+}
+println(`${ended} terminated`)
+
+// Workers whose own workers are still there when they end.
+let nested = 0
+for (let i = 0; i < 60; i++) {
+  const w = new Worker<string, string>("./echo")
+  const answer = Promise.withResolvers<string, never>()
+  w.onmessage = (m: string) => { answer.resolve(m) }
+  w.postMessage("nest")
+  if (await answer.promise == "nested 7") nested += 1
+  if (i % 2 == 0) w.terminate() else w.postMessage("end")
+}
+println(`${nested} nested`)

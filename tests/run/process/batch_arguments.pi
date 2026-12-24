@@ -1,0 +1,26 @@
+// On Windows `cmd.exe` runs batch files: an argument can't start another command, and one that
+// can't be passed safely is refused. (Elsewhere there are no batch files.)
+// expect: safe true
+// expect: refused true
+import { Command } from "std/process"
+import { platform } from "std/os"
+import { writeText } from "std/fs"
+
+let safe = true
+let refused = true
+if (platform == "windows") {
+  const bat = ".\\show.bat"
+  await writeText(bat, "@echo off\r\necho [%~1]\r\n")
+  const out = await new Command(bat, ["a&echo injected"]).output()
+  safe = !out.stdout.split("\n").some((l) => l.startsWith("injected"))
+  for (const bad of ["a\"&echo injected", "%PATH%", "a\nb"]) {
+    try {
+      await new Command(bat, [bad]).output()
+      refused = false
+    } catch (e) {
+      // Refused.
+    }
+  }
+}
+println(`safe ${safe}`)
+println(`refused ${refused}`)

@@ -144,7 +144,8 @@ there. Decision 260.
 ### External processes
 One cross-platform API runs wherever the platform supports processes, which is every native
 target. Arguments are passed as an array, never through a shell, so there are no quoting
-differences between Windows and POSIX.
+differences between Windows and POSIX. (Windows runs `.bat` and `.cmd` files with `cmd.exe`: an
+argument for one that can't be passed safely, with a `"`, a `%` or a line end, is an error.)
 ```ts
 import { Command } from "std/process"
 

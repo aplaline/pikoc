@@ -61,6 +61,9 @@ int ioctl(int fd, unsigned long request, ...);
 
 void *pikoc_loop_waker(void);
 void pikoc_loop_wake(void *waker);
+void *pikoc_loop_waker_retain(void *waker);
+void pikoc_loop_waker_release(void *waker);
+void pikoc_loop_at_thread_end(void (*f)(void));
 
 enum {
     K_NOT_FOUND = 1,
@@ -106,32 +109,52 @@ typedef struct Queue {
     int64_t pending; /* submitted, not yet polled (only the owner changes it) */
     Job *taken;      /* polled, not yet freed */
     int64_t next_id;
+    int orphan; /* its thread ended (under `lock`; then `finish` counts `pending`) */
 } Queue;
 
 static _Thread_local Queue *my_queue;
+static void io_thread_end(void);
 
 static Queue *queue(void) {
     if (!my_queue) {
         my_queue = calloc(1, sizeof *my_queue);
         if (!my_queue) abort();
         pthread_mutex_init(&my_queue->lock, NULL);
-        my_queue->waker = pikoc_loop_waker();
+        my_queue->waker = pikoc_loop_waker_retain(pikoc_loop_waker());
         my_queue->next_id = 1;
+        pikoc_loop_at_thread_end(io_thread_end);
     }
     return my_queue;
 }
+
+static void job_free(Job *j) {
+    free(j->s);
+    free(j->t);
+    free(j->text);
+    free(j);
+}
+
+static void queue_free(Queue *q);
 
 /* Hands a finished job to the thread that submitted it (and wakes its loop). */
 static void finish(Job *j) {
     j->next = NULL;
     Queue *q = j->owner;
     pthread_mutex_lock(&q->lock);
+    if (q->orphan) {
+        /* (A worker that ended meanwhile: nobody takes the result.) */
+        int last = --q->pending == 0;
+        pthread_mutex_unlock(&q->lock);
+        job_free(j);
+        if (last) queue_free(q);
+        return;
+    }
     if (q->tail) q->tail->next = j;
     else q->head = j;
     q->tail = j;
-    void *w = q->waker;
+    /* (Under the lock: the thread may end, and its queue go, as soon as it's released.) */
+    pikoc_loop_wake(q->waker);
     pthread_mutex_unlock(&q->lock);
-    pikoc_loop_wake(w);
 }
 
 /* A control operation's result, polled already (read with 102/103/`__io_text`, freed with
@@ -280,6 +303,22 @@ typedef struct Cancel {
 
 static pthread_mutex_t cancel_lock = PTHREAD_MUTEX_INITIALIZER;
 static Cancel *cancels;
+
+/* Queue `q` goes: so do the cancels waiting for reads of it that never registered (another queue
+ * may get its address). */
+static void cancel_forget(Queue *q) {
+    pthread_mutex_lock(&cancel_lock);
+    for (Cancel **at = &cancels; *at;) {
+        Cancel *c = *at;
+        if (c->q == q) {
+            *at = c->next;
+            free(c);
+        } else {
+            at = &c->next;
+        }
+    }
+    pthread_mutex_unlock(&cancel_lock);
+}
 
 /* The entry for job `id` of queue `q` (under `cancel_lock`), or NULL. */
 static Cancel **cancel_find(Queue *q, int64_t id) {
@@ -4138,6 +4177,27 @@ static void quote_arg(Str *s, const char *arg) {
     str_add(s, "\"", 1);
 }
 
+/* Whether `prog` is a batch file, which Windows runs with `cmd.exe` (trailing dots and spaces
+ * aren't part of a file's name). */
+static int is_batch(const char *prog) {
+    size_t n = strlen(prog);
+    while (n > 0 && (prog[n - 1] == '.' || prog[n - 1] == ' ')) n--;
+    return n >= 4 && (_strnicmp(prog + n - 4, ".bat", 4) == 0 || _strnicmp(prog + n - 4, ".cmd", 4) == 0);
+}
+
+/* `arg` for a batch file: `cmd.exe` reads the command line too, and takes `&`, `|`, `<`, … outside
+ * of quotes as its own. 0 for one that no quotes protect (a quote, a variable, a line end). */
+static int quote_batch_arg(Str *s, const char *arg) {
+    if (strpbrk(arg, "\"%\r\n")) return 0;
+    size_t slashes = 0;
+    for (size_t n = strlen(arg); slashes < n && arg[n - 1 - slashes] == '\\';) slashes++;
+    str_add(s, "\"", 1);
+    str_add(s, arg, strlen(arg));
+    for (size_t i = 0; i < slashes; i++) str_add(s, "\\", 1);
+    str_add(s, "\"", 1);
+    return 1;
+}
+
 /* Whether environment entry `e` ("NAME=value") is for `name` (`nlen` bytes, up to '='),
  * ignoring case as Windows does. */
 static int same_var(const wchar_t *e, const wchar_t *name, size_t nlen) {
@@ -4200,11 +4260,21 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
     while (k < nf) fields[k++] = "";
     Str cl = {0};
     quote_arg(&cl, prog);
+    int batch = is_batch(prog);
     for (int64_t i = 0; i < argc; i++) {
         str_add(&cl, " ", 1);
         const char *a = fields[1 + i];
-        if (modes & 128) str_add(&cl, a, strlen(a));
-        else quote_arg(&cl, a);
+        if (modes & 128) {
+            str_add(&cl, a, strlen(a));
+        } else if (!batch) {
+            quote_arg(&cl, a);
+        } else if (!quote_batch_arg(&cl, a)) {
+            free(cl.p);
+            free(fields);
+            errno = EINVAL;
+            fail(j);
+            return;
+        }
     }
     wchar_t *cmdline = wide(cl.p);
     free(cl.p);
@@ -5667,10 +5737,7 @@ int64_t pikoc_io(int64_t op, int64_t a, int64_t b, int64_t c, const PikocStr *s,
         Job *j = *p;
         if (!j) return 0;
         *p = j->next;
-        free(j->s);
-        free(j->t);
-        free(j->text);
-        free(j);
+        job_free(j);
         return 0;
     }
     default: return os_op(q, op, a, b, c, s, t);
@@ -5705,4 +5772,41 @@ PikocStr *pikoc_io_text(int64_t id) {
         return r;
     }
     return pikoc_str_new(j->text, (int64_t)j->text_len);
+}
+
+/* ---------------------------------------------------------------- the end of a thread */
+
+/* A queue whose thread ended and whose jobs are all done. */
+static void queue_free(Queue *q) {
+#if !defined(__wasi__)
+    cancel_forget(q);
+#endif
+    for (Job *j = q->taken; j;) {
+        Job *next = j->next;
+        job_free(j);
+        j = next;
+    }
+    pikoc_loop_waker_release(q->waker);
+    pthread_mutex_destroy(&q->lock);
+    free(q);
+}
+
+/* A worker's thread ends: the results waiting for it go, and its queue with them, or with the
+ * last job still running. */
+static void io_thread_end(void) {
+    Queue *q = my_queue;
+    if (!q) return;
+    my_queue = NULL;
+    pthread_mutex_lock(&q->lock);
+    for (Job *j = q->head; j;) {
+        Job *next = j->next;
+        job_free(j);
+        q->pending--;
+        j = next;
+    }
+    q->head = q->tail = NULL;
+    q->orphan = 1;
+    int done = q->pending == 0;
+    pthread_mutex_unlock(&q->lock);
+    if (done) queue_free(q);
 }

@@ -275,11 +275,20 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
 }
 
 async function __acceptAll(server: HttpServer): Promise<void> {
-  try {
-    for await (const conn of server.__listener) {
+  while (true) {
+    try {
+      const conn = await server.__listener.accept()
+      if (conn == null) break
       __serveConn(server, conn);
+    } catch (e) {
+      // (No descriptor left, or a client that went away at once: the next one may do. The
+      // pause keeps a lasting failure from spinning.)
+      if (server.__closing) break
+      const pause = new Promise<void>()
+      setTimeout(() => pause.__resolve(), 50)
+      await pause
     }
-  } catch (e) {}
+  }
   server.__accepting = false
   server.__ended()
 }

@@ -20020,7 +20020,7 @@
               "code": "import { serve } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const url = new URL(req.url)\n  if (url.pathname == \"/hello\") {\n    return new Response(`hello, ${url.searchParams.get(\"name\") ?? \"world\"}`)\n  }\n  return new Response(\"not found\", { status: 404 })\n})\nconst base = `http://127.0.0.1:${server.addr.port}`\nprintln(await (await fetch(`${base}/hello?name=pikoc`)).text())   // hello, pikoc\nprintln((await fetch(`${base}/nope`)).status)                    // 404\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:306",
+          "source": "http.pi:315",
           "members": []
         },
         {
@@ -20034,7 +20034,7 @@
               "code": "import { serve, upgradeWebSocket } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const up = upgradeWebSocket(req)\n  up.socket.onmessage = (e) => up.socket.send(e.data)   // echo\n  return up.response\n})\nconst done = Promise.withResolvers<bool, Error>()\nconst ws = new WebSocket(`ws://127.0.0.1:${server.addr.port}/`)\nws.onopen = (e) => ws.send(\"hello\")\nws.onmessage = (e) => {\n  println(`echo: ${e.data}`)   // echo: hello\n  ws.close()\n}\nws.onclose = (e) => done.resolve(true)\nawait done.promise\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:351",
+          "source": "http.pi:360",
           "members": [
             {
               "name": "socket",
@@ -20042,7 +20042,7 @@
               "signature": "socket: WebSocket",
               "doc": "<p>The server's end of the connection, usable once <code>response</code> has been sent.</p>\n",
               "examples": [],
-              "source": "http.pi:353",
+              "source": "http.pi:362",
               "members": []
             },
             {
@@ -20051,7 +20051,7 @@
               "signature": "response: Response",
               "doc": "<p>The <code>101 Switching Protocols</code> response to return from the handler.</p>\n",
               "examples": [],
-              "source": "http.pi:355",
+              "source": "http.pi:364",
               "members": []
             }
           ]
@@ -20067,7 +20067,7 @@
               "code": "import { serve, upgradeWebSocket } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const up = try? upgradeWebSocket(req)   // throws a TypeError for a plain request\n  if (up == null) {\n    return new Response(\"WebSocket only\", { status: 400 })\n  }\n  const socket = up.socket\n  socket.onmessage = (e) => socket.send(`got ${e.data}`)\n  return up.response\n})\nconst res = await fetch(`http://127.0.0.1:${server.addr.port}/`)\nprintln(`${res.status} ${await res.text()}`)   // 400 WebSocket only\nconst done = Promise.withResolvers<bool, Error>()\nconst ws = new WebSocket(`ws://127.0.0.1:${server.addr.port}/`)\nws.onopen = (e) => ws.send(\"hi\")\nws.onmessage = (e) => {\n  println(e.data)   // got hi\n  ws.close()\n}\nws.onclose = (e) => done.resolve(true)\nawait done.promise\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:388",
+          "source": "http.pi:397",
           "members": []
         }
       ]

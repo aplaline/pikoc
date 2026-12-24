@@ -5426,7 +5426,7 @@ impl FnBuilder<'_, '_> {
             ExprKind::Object { fields, .. } => {
                 let (sid, order) = self.cx.types.objects[&e.id].clone();
                 let nfields = self.cx.program.struct_def(sid).fields.len();
-                let mut ops: Vec<Option<Operand>> = vec![None; nfields.max(order.len())];
+                let mut ops: Vec<Option<Operand>> = vec![None; nfields];
                 // Evaluate in source order, store in declaration order; a spread sets every
                 // field, and later entries win.
                 for (f, slot) in fields.iter().zip(&order) {

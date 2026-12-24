@@ -16,3 +16,9 @@ struct Pair {
 
 size_t strlen(const char *s);
 void *memset(void *p, int c, size_t n);
+
+/* Several dimensions: two rows of three. */
+struct Grid {
+    int cells[2][3];
+};
+

@@ -593,17 +593,50 @@ impl Gen {
             let ty = self.field_type(&t, known)?;
             out.push((pikoc_field(name), ty));
         }
-        (!out.is_empty()).then_some(out)
+        (!out.is_empty() && self.same_layout(d, &out)).then_some(out)
+    }
+
+    /// Whether pikoc lays `fields` out as C does the struct `d` (not a packed or an over-aligned
+    /// one).
+    fn same_layout(&self, d: &Value, fields: &[(String, String)]) -> bool {
+        let attrs = |d: &Value| {
+            d["inner"].as_array().is_some_and(|i| {
+                i.iter().any(|a| {
+                    matches!(
+                        a["kind"].as_str(),
+                        Some("PackedAttr" | "AlignedAttr" | "MaxFieldAlignmentAttr")
+                    )
+                })
+            })
+        };
+        let plain = !attrs(d) && !d["inner"].as_array().into_iter().flatten().any(attrs);
+        // (An unnamed struct's layout isn't found, nor the size of one in it.)
+        let Some(lay) = d["name"].as_str().and_then(|n| self.layouts.get(n)) else {
+            return plain;
+        };
+        let (mut pos, mut align) = (0u64, 1u64);
+        for (i, (_, ty)) in fields.iter().enumerate() {
+            let Some((size, al)) = self.size_align(ty) else {
+                return plain;
+            };
+            pos = pos.next_multiple_of(al);
+            if lay.fields.get(i).is_none_or(|f| f.offset != pos) {
+                return false;
+            }
+            pos += size;
+            align = align.max(al);
+        }
+        lay.fields.len() == fields.len()
+            && lay.align == align
+            && lay.size == pos.next_multiple_of(align)
     }
 
     fn field_type(&self, t: &str, known: &BTreeSet<String>) -> Option<String> {
         let t = clean(t);
         // A fixed array.
-        if let Some(open) = t.rfind('[')
-            && t.ends_with(']')
-        {
-            let n: u64 = t[open + 1..t.len() - 1].trim().parse().ok()?;
-            let elem = self.field_type(&t[..open], known)?;
+        if t.ends_with(']') {
+            let (n, elem) = peel_array(&t)?;
+            let elem = self.field_type(&elem, known)?;
             return Some(format!("[{elem}; {n}]"));
         }
         match self.map(&t, false, known) {
@@ -620,7 +653,7 @@ impl Gen {
         let prim = match ty {
             "i8" | "u8" | "bool" => Some(1),
             "i16" | "u16" => Some(2),
-            "i32" | "u32" | "f32" => Some(4),
+            "i32" | "u32" | "f32" | "c_int" => Some(4),
             "i64" | "u64" | "f64" => Some(8),
             "isize" | "usize" => Some(p),
             _ => None,
@@ -857,13 +890,12 @@ impl Gen {
             return CTy::Void;
         }
         // Arrays as parameters are pointers.
-        if let Some(open) = t.rfind('[')
-            && t.ends_with(']')
-        {
-            return match self.map(&t[..open], false, known) {
-                CTy::Ty(s) => CTy::Ty(format!("ptr<{s}>")),
-                _ => CTy::Ty("ptr<void>".into()),
-            };
+        if t.ends_with(']') {
+            let elem = t
+                .find('[')
+                .zip(t.find(']'))
+                .and_then(|(o, c)| self.field_type(&format!("{}{}", &t[..o], &t[c + 1..]), known));
+            return CTy::Ty(format!("ptr<{}>", elem.as_deref().unwrap_or("void")));
         }
         if let Some(inner) = t.strip_suffix('*') {
             // (Qualifiers after the last `*` belong to the pointer: `const char *restrict`.)
@@ -994,6 +1026,17 @@ impl Gen {
         }
         out
     }
+}
+
+/// `int[2][3]`: the length, 2, and the type of its elements, `int[3]` (`None` for pointers to
+/// arrays and such, and without a length).
+fn peel_array(t: &str) -> Option<(u64, String)> {
+    let (open, close) = (t.find('[')?, t.find(']')?);
+    if t.contains('(') {
+        return None;
+    }
+    let n = t.get(open + 1..close)?.trim().parse().ok()?;
+    Some((n, format!("{}{}", t[..open].trim_end(), &t[close + 1..])))
 }
 
 /// A clang type with qualifiers dropped (`const`, `volatile`, `restrict`, nullability) and
@@ -1204,18 +1247,80 @@ fn macro_function(name: &str, params: &str, body: &str) -> Option<String> {
     ))
 }
 
+/// The text of a C string literal (`None` for several of them, `"a" "b"`, and for bytes that
+/// aren't ASCII).
+fn unescape(body: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut it = body.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '"' {
+            return None;
+        }
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let code = match it.next()? {
+            'n' => 10,
+            't' => 9,
+            'r' => 13,
+            'a' => 7,
+            'b' => 8,
+            'f' => 12,
+            'v' => 11,
+            'e' => 27,
+            c @ ('\\' | '"' | '\'' | '?') => c as u32,
+            c @ '0'..='7' => {
+                let mut n = c.to_digit(8)?;
+                for _ in 0..2 {
+                    let Some(d) = it.peek().and_then(|c| c.to_digit(8)) else {
+                        break;
+                    };
+                    n = n * 8 + d;
+                    it.next();
+                }
+                n
+            }
+            'x' => {
+                let mut n = it.next()?.to_digit(16)?;
+                while let Some(d) = it.peek().and_then(|c| c.to_digit(16)) {
+                    n = n.checked_mul(16)? + d;
+                    it.next();
+                }
+                n
+            }
+            _ => return None,
+        };
+        out.push(char::from_u32(code).filter(char::is_ascii)?);
+    }
+    Some(out)
+}
+
+/// `text` as a pikoc string literal.
+fn string_literal(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            '\n' => out.push_str("\\n"),
+            c if c.is_control() => {
+                let _ = write!(out, "\\u{{{:x}}}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
 /// A macro's value as a pikoc literal and its type.
 fn literal(v: &str) -> Option<(String, String)> {
     let mut v = v.trim();
     while let Some(inner) = v.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
         v = inner.trim();
     }
-    if v.starts_with('"') && v.ends_with('"') && v.len() >= 2 && !v[1..v.len() - 1].contains('"') {
-        let body = &v[1..v.len() - 1];
-        if body.contains('\\') && !body.contains("\\n") {
-            return None;
-        }
-        return Some(("string".into(), v.to_string()));
+    if let Some(body) = v.strip_prefix('"').and_then(|b| b.strip_suffix('"')) {
+        return Some(("string".into(), string_literal(&unescape(body)?)));
     }
     let (neg, digits) = match v.strip_prefix('-') {
         Some(d) => (true, d.trim()),
@@ -1383,6 +1488,14 @@ mod tests {
             literal("\"1.3.1\""),
             Some(("string".into(), "\"1.3.1\"".into()))
         );
+        // C's escapes, which aren't all pikoc's.
+        let s = |v: &str| literal(v).map(|(_, l)| l);
+        assert_eq!(
+            s(r#""a\n\033[0m\x41\"\\\?\0""#).as_deref(),
+            Some(r#""a\n\u{1b}[0mA\"\\?\u{0}""#)
+        );
+        assert_eq!(s(r#""a" "b""#), None);
+        assert_eq!(s(r#""\xff""#), None);
         assert_eq!(literal("FOO"), None);
         assert_eq!(literal("(1 << 3)"), None);
     }

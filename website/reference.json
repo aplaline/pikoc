@@ -27913,7 +27913,7 @@
     {
       "name": "std/reflect",
       "id": "std-reflect",
-      "about": "<p><code>std/reflect</code>: runtime reflection (spec §11.3).</p>\n<p>const t = reflect.typeOf(user)          // the runtime class of <code>user</code>\nfor (const f of t.fields) println(<code>${f.name}: ${f.type.name} = ${f.show(user)}</code>)\nconst age = t.field(\"age\")!.get<int>(user)</p>\n<p>Metadata is generated only for the types that reach <code>reflect.typeOf</code>.</p>\n",
+      "about": "<p><code>std/reflect</code>: runtime reflection (spec §11.3).</p>\n<p>const t = reflect.typeOf(user)          // the runtime class of <code>user</code>\nfor (const f of t.fields) println(<code>${f.name}: ${f.type.name} = ${f.show(user)}</code>)\nconst age = t.field(\"age\")!.get&lt;int&gt;(user)</p>\n<p>Metadata is generated only for the types that reach <code>reflect.typeOf</code>.</p>\n",
       "items": [
         {
           "name": "reflect",

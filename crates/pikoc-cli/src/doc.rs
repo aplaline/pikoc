@@ -770,10 +770,55 @@ fn esc(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
+/// A doc comment as HTML. HTML in it is shown as text (a package's comments mustn't run scripts
+/// on the page, and `Map<K, V>` isn't a tag), and links go to web pages, addresses and other
+/// places of the site only.
 fn markdown(md: &str) -> String {
+    use pulldown_cmark::{Event, Tag};
+    let events = pulldown_cmark::Parser::new(md).map(|e| match e {
+        Event::Html(t) | Event::InlineHtml(t) => Event::Text(t),
+        Event::Start(Tag::Link {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) if !safe_url(&dest_url) => Event::Start(Tag::Link {
+            link_type,
+            dest_url: "".into(),
+            title,
+            id,
+        }),
+        Event::Start(Tag::Image {
+            link_type,
+            dest_url,
+            title,
+            id,
+        }) if !safe_url(&dest_url) => Event::Start(Tag::Image {
+            link_type,
+            dest_url: "".into(),
+            title,
+            id,
+        }),
+        e => e,
+    });
     let mut html = String::new();
-    pulldown_cmark::html::push_html(&mut html, pulldown_cmark::Parser::new(md));
+    pulldown_cmark::html::push_html(&mut html, events);
     html
+}
+
+/// Whether `url` is relative or of a scheme that only opens a page or a mail.
+fn safe_url(url: &str) -> bool {
+    // (Browsers skip these in front of a scheme and inside it.)
+    let url: String = url
+        .chars()
+        .filter(|c| !c.is_control() && !c.is_whitespace())
+        .collect();
+    match url.find([':', '/', '?', '#']) {
+        Some(i) if url[i..].starts_with(':') => {
+            ["http", "https", "mailto"].contains(&url[..i].to_ascii_lowercase().as_str())
+        }
+        _ => true,
+    }
 }
 
 /// A signature as HTML, its type names linked to their pages (`links`: name → URL).
@@ -907,5 +952,41 @@ fn item_html(out: &mut String, i: &Item, links: &BTreeMap<String, String>, h: &s
             item_html(out, m, links, "h3");
         }
         out.push_str("</div>\n");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn doc_comments_cant_bring_html_or_scripts() {
+        assert_eq!(
+            markdown("Adds <img src=x onerror=alert(1)> to Map<K, V>: `a<b`, *b*"),
+            "<p>Adds &lt;img src=x onerror=alert(1)&gt; to Map&lt;K, V&gt;: <code>a&lt;b</code>, <em>b</em></p>\n"
+        );
+        assert!(!markdown("<script>\nalert(1)\n</script>").contains("<script"));
+        for bad in [
+            "javascript:alert(2)",
+            "JavaScript:x",
+            "data:text/html,x",
+            "java&#10;script:x",
+        ] {
+            let html = markdown(&format!("[c]({bad}) ![i]({bad})"));
+            assert!(
+                !html.contains("script:") && !html.contains("data:"),
+                "{html}"
+            );
+        }
+        for good in [
+            "https://a.b/c?d=e:f",
+            "mailto:a@b.c",
+            "io.html#read",
+            "#x:y",
+            "/a:b",
+        ] {
+            let html = markdown(&format!("[c]({good})"));
+            assert!(html.contains(&format!("href=\"{good}\"")), "{html}");
+        }
     }
 }

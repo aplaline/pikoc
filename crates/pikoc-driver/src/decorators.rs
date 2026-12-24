@@ -729,7 +729,12 @@ fn descriptor(sm: &SourceMap, d: &ast::Decl, target: Target, id: usize) -> Strin
 fn free_idents(sm: &SourceMap, s: Span) -> Vec<String> {
     use pikoc_syntax::token::{Kw, Punct};
     let (tokens, _) = pikoc_syntax::lex(s.file, &text(sm, s));
-    let kinds: Vec<&TokenKind> = tokens.iter().map(|t| &t.kind).collect();
+    // (Parameters may be on lines of their own.)
+    let kinds: Vec<&TokenKind> = tokens
+        .iter()
+        .map(|t| &t.kind)
+        .filter(|k| !matches!(k, TokenKind::Newline))
+        .collect();
     let mut bound: HashSet<String> = HashSet::new();
     // The names in a parameter list, `(a: T, b)`, from its `(` at `open`.
     let params = |open: usize, bound: &mut HashSet<String>| {

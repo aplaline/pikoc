@@ -1,0 +1,56 @@
+// What's known about a variable lasts through calls that can't change it, and can be found out
+// again after one that may have.
+// expect: 3 3
+// expect: abc!
+// expect: 2 1
+// expect: again 5
+// expect: waited x
+// expect: param given
+let shared: string? = "abc"
+const log: string[] = []
+function reset(): void { shared = null }
+if (shared != null) {
+  // (Built-in functions and methods don't assign it.)
+  log.push(shared)
+  println(`${shared.length} ${Math.max(1, shared.length)}`)
+  println(shared.concat("!"))
+}
+reset()
+function count(xs: int[], limit: int?): int {
+  let n = 0
+  let most = limit
+  xs.forEach((x) => { n += x })
+  // (Nothing but this function assigns `most`.)
+  if (most == null) most = 1
+  if (most != null) {
+    reset()
+    return most
+  }
+  return n
+}
+println(`${count([1], 2)} ${count([1], null)}`)
+function again(): string {
+  let x: int? = 4
+  const bump = () => { x = (x ?? 0) + 1 }
+  if (x != null) {
+    bump()
+    if (x != null) return `again ${x}`
+  }
+  return "none"
+}
+println(again())
+async function wait(p: string?): Promise<string> {
+  let x = p
+  if (p == null) return "nothing"
+  if (x == null) return "nothing"
+  await Promise.resolve(1)
+  return `waited ${x} ${p}`.slice(0, 8)
+}
+println(await wait("x"))
+async function param(p: string?): Promise<string> {
+  if (p == null) p = "given"
+  if (p == null) return "nothing"
+  await Promise.resolve(1)
+  return `param ${p}`
+}
+println(await param(null))

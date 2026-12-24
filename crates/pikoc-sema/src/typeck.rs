@@ -262,6 +262,7 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
             formattables: HashMap::new(),
         },
         narrow: Vec::new(),
+        shared: crate::shared::shared_vars(program),
         readonly_cells: HashSet::new(),
         unsafe_depth: 0,
         inherit_unsafe: false,
@@ -399,6 +400,8 @@ struct Checker<'p> {
     /// Flow-sensitive narrowing: scopes mapping variables to the type they're known to have
     /// (`T` for a `T?` binding after `x != null`).
     narrow: Vec<HashMap<Var, Ty>>,
+    /// Per function, the variables that calls can change (see `shared`).
+    shared: Vec<HashSet<Var>>,
     /// `const`s initialized with a read-only `computed(getter)`: assigning them is E0357.
     readonly_cells: HashSet<Var>,
     /// Inside `unsafe { }` blocks or an `unsafe function` (spec §9.5) when non-zero.
@@ -1048,8 +1051,120 @@ impl<'p> Checker<'p> {
         }
     }
 
-    /// Before a loop: narrowings of variables the loop assigns don't hold on later iterations.
+    /// The current function's variables that a call can change.
+    fn shared(&self) -> &HashSet<Var> {
+        &self.shared[self.stack.last().expect("inside a function").id.0 as usize]
+    }
+
+    /// After a call: other code may have assigned the variables it shares with this function.
+    fn forget_shared(&mut self) {
+        let (narrow, shared) = (
+            &mut self.narrow,
+            &self.shared[self.stack.last().expect("inside a function").id.0 as usize],
+        );
+        for s in narrow {
+            s.retain(|v, _| !shared.contains(v));
+        }
+    }
+
+    /// Leaves out what `e`, evaluated after these facts were established, may have changed.
+    fn still_true(&self, mut facts: Known, e: &Expr) -> Known {
+        if facts.is_empty() {
+            return facts;
+        }
+        let mut vars = Vec::new();
+        e.assigned_vars(&mut vars);
+        let shared = self.shared();
+        let runs = facts.iter().any(|(v, _)| shared.contains(v)) && self.runs_code_within(e);
+        facts.retain(|(v, _)| !vars.contains(v) && !(runs && shared.contains(v)));
+        facts
+    }
+
+    fn runs_code_within(&self, e: &Expr) -> bool {
+        let mut any = self.runs_code(e);
+        e.for_each_child(&mut |c| any = any || self.runs_code_within(c));
+        any
+    }
+
+    /// Whether evaluating `e` itself (checked already; not its parts) can run code of the program
+    /// that assigns variables: calls, and what calls a method without looking like it. Not the
+    /// built-in functions and methods that only look at plain values.
+    fn runs_code(&self, e: &Expr) -> bool {
+        let core = |f: Span| self.program.prelude_files.contains(&f.file);
+        let calls_back = |args: &[Expr]| args.iter().any(|a| !self.plain(self.types.expr(a.id)));
+        match &e.kind {
+            ExprKind::Call { callee, args, .. } => match &callee.kind {
+                ExprKind::Builtin(_) => calls_back(args),
+                ExprKind::Fn(f) => !core(self.program.func(*f).span) || calls_back(args),
+                ExprKind::Overloaded(fs) => {
+                    !fs.iter().all(|f| core(self.program.func(*f).span)) || calls_back(args)
+                }
+                ExprKind::Member { object, name, .. } => match self.types.expr(object.id) {
+                    Ty::Array(_) if matches!(&**name, "push" | "pop" | "shift" | "unshift") => {
+                        false
+                    }
+                    t if self.plain(t) => calls_back(args),
+                    Ty::Array(t) | Ty::Fixed(t, _) => !self.plain(t) || calls_back(args),
+                    // (Its keys are hashed and compared.)
+                    Ty::Class(c, _, ts) if self.program.is_core_map(*c) => {
+                        !ts.first().is_some_and(|k| self.plain(k))
+                            || args.iter().any(|a| {
+                                matches!(self.types.expr(a.id), Ty::Fn(..))
+                                    || matches!(a.kind, ExprKind::Closure(_))
+                            })
+                    }
+                    _ => true,
+                },
+                _ => true,
+            },
+            ExprKind::New { class, args, .. } => {
+                !core(self.program.struct_def(*class).name_span) || calls_back(args)
+            }
+            ExprKind::CtorCall { .. } | ExprKind::SuperCall { .. } | ExprKind::Yield(_) => true,
+            ExprKind::Var(_) => self.types.cell_reads.contains_key(&e.id),
+            ExprKind::Member { .. } => {
+                self.types.getters.contains_key(&e.id) || self.types.cell_reads.contains_key(&e.id)
+            }
+            ExprKind::Assign { target, .. } | ExprKind::IncDec { target, .. } => {
+                self.types.op_calls.contains_key(&e.id)
+                    || self.types.reactive_writes.contains(&e.id)
+                    || matches!(target, Target::Field { id, .. }
+                        if self.types.setters.contains_key(id))
+            }
+            ExprKind::Unary(..) | ExprKind::Index { .. } => self.types.op_calls.contains_key(&e.id),
+            ExprKind::Binary(_, l, r) => {
+                let (l, r) = (self.types.expr(l.id), self.types.expr(r.id));
+                self.types.op_calls.contains_key(&e.id)
+                    || (*l != Ty::Null && *r != Ty::Null && !(self.plain(l) && self.plain(r)))
+            }
+            ExprKind::Template { parts, .. } => parts
+                .iter()
+                .any(|p| !self.plain(self.types.expr(p.expr.id))),
+            ExprKind::ForOf { iter, .. } => !matches!(
+                self.types.expr(iter.id),
+                Ty::Range(_) | Ty::Array(_) | Ty::Fixed(..) | Ty::FixedN(..) | Ty::Str
+            ),
+            _ => false,
+        }
+    }
+
+    /// Whether values of `t` have no methods of their own: numbers, strings and such.
+    #[allow(clippy::only_used_in_recursion)]
+    fn plain(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::Char | Ty::Str | Ty::Null | Ty::Range(_) => {
+                true
+            }
+            Ty::Lits(b, _) | Ty::Nullable(b) | Ty::Immutable(b) => self.plain(b),
+            Ty::Union(_, ms) => ms.iter().all(|m| self.plain(m)),
+            _ => false,
+        }
+    }
+
+    /// Before a loop: narrowings of variables the loop assigns don't hold on later iterations,
+    /// nor do those of variables a call in it can change (whether it has one isn't known yet).
     fn forget_assigned(&mut self, exprs: &[&Expr]) {
+        self.forget_shared();
         let mut vars = Vec::new();
         for e in exprs {
             e.assigned_vars(&mut vars);
@@ -1286,7 +1401,11 @@ impl<'p> Checker<'p> {
             ExprKind::Binary(BinOp::And, l, r) => {
                 let (a, b) = (self.facts(l), self.facts(r));
                 Facts {
-                    when_true: a.when_true.into_iter().chain(b.when_true).collect(),
+                    when_true: self
+                        .still_true(a.when_true, r)
+                        .into_iter()
+                        .chain(b.when_true)
+                        .collect(),
                     when_false: Vec::new(),
                 }
             }
@@ -1294,7 +1413,11 @@ impl<'p> Checker<'p> {
                 let (a, b) = (self.facts(l), self.facts(r));
                 Facts {
                     when_true: Vec::new(),
-                    when_false: a.when_false.into_iter().chain(b.when_false).collect(),
+                    when_false: self
+                        .still_true(a.when_false, r)
+                        .into_iter()
+                        .chain(b.when_false)
+                        .collect(),
                 }
             }
             _ => Facts::default(),
@@ -1914,9 +2037,13 @@ impl<'p> Checker<'p> {
             .as_ref()
             .is_some_and(|x| *self.types.expr(x.id) == Ty::Never);
         let facts = self.facts(cond);
+        // (The branch that goes on may have changed them again.)
         let known = match (then_exits, else_exits) {
-            (true, false) => facts.when_false,
-            (false, true) => facts.when_true,
+            (true, false) => match else_ {
+                Some(x) => self.still_true(facts.when_false, x),
+                None => facts.when_false,
+            },
+            (false, true) => self.still_true(facts.when_true, then),
             _ => return,
         };
         let scope = self.narrow.last_mut().expect("block scope");
@@ -2062,7 +2189,11 @@ impl<'p> Checker<'p> {
             _ => t,
         };
         let t = self.set(e, t);
-        self.read_cell(e, t, want)
+        let t = self.read_cell(e, t, want);
+        if !self.shared().is_empty() && self.runs_code(e) {
+            self.forget_shared();
+        }
+        t
     }
 
     /// `T` for a `Reactive<T>` (spec §16), outside the core library (where it's an ordinary

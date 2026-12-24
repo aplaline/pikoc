@@ -81,7 +81,10 @@ reads the entry for `"name"` (`V?`: `null` when it's missing, as JavaScript's `u
 
 Narrowing is flow-sensitive and applies to variables: after `if (x == null) return`, or inside
 `if (x != null && …)`, `x` has type `T`. Assigning the variable ends the narrowing, and so does a
-loop that assigns it. `a?.b.c()` is `null` as a whole when `a` is null. A null prints as `null`
+loop that assigns it. When a closure assigns the variable, or any function does for a top-level
+`let`, a call ends it too, since the call may run that code (so does an `await`, and a loop);
+built-in functions and methods on plain values don't. Copy the variable to a `const` to keep what's
+known. `a?.b.c()` is `null` as a whole when `a` is null. A null prints as `null`
 (decision 184).
 
 ## 2.5 Unions and literal types

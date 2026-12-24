@@ -6,6 +6,7 @@ pub mod format;
 pub mod hir;
 pub mod regex;
 pub mod resolve;
+mod shared;
 pub mod throws;
 pub mod ty;
 pub mod typeck;

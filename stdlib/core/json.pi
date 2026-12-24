@@ -730,6 +730,14 @@ class __JsonReader {
     return v
   }
 
+  /// Refuses a value nested in more than 1024 others (what `stringify` writes at most): reading one takes stack for each, and a text
+  /// of nothing but `[` would run out of it, which ends the program.
+  tooDeep(): bool {
+    if (firsts.length < 1024) return false
+    syntax("nested more than 1024 deep")
+    return true
+  }
+
   /// Starts reading an array (`false` if it isn't one).
   public beginArray(type: string): bool {
     ws()
@@ -740,6 +748,7 @@ class __JsonReader {
       mismatch(type)
       return false
     }
+    if (tooDeep()) return false
     pos += 1
     firsts.push(true)
     return true
@@ -777,6 +786,7 @@ class __JsonReader {
       mismatch(type)
       return false
     }
+    if (tooDeep()) return false
     pos += 1
     firsts.push(true)
     return true

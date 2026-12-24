@@ -428,7 +428,8 @@ it into a `T` through the JSON machinery (`@json.name` applies; dates are string
 `toml.stringify(tree)` writes plain keys, then `[tables]` and `[[arrays of tables]]` with
 dotted headers, and `toml.stringify<T>(value)` does the same for a struct or map (nulls left
 out). A key or table defined twice, an inline table extended later, leading zeros, a bad
-escape or an unclosed string is a `SyntaxError` with its line. `utf16.encode(text, {
+escape, an unclosed string or arrays and inline tables more than 250 deep is a `SyntaxError` with
+its line. `utf16.encode(text, {
 littleEndian = true, bom = false })` and `utf16.decode(bytes, littleEndian = true)` (a byte
 order mark decides; unpaired surrogates and an odd last byte decode as U+FFFD).
 
@@ -652,7 +653,8 @@ and lookbehind (`(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)`), classes (`[a-z]`,
 repeated group are reset at each repetition and an iteration that matches nothing ends the
 loop, as in JavaScript. The matcher backtracks; a match that resumes over 100 000 paths (plus
 100 per code point of the input) at one start position throws a `RangeError` (unchecked), naming catastrophic backtracking
-(#62: nested quantifiers such as `(a+)+` on a near miss), instead of running for hours. Flags: `g` (global), `i` (case-insensitive), `m`
+(#62: nested quantifiers such as `(a+)+` on a near miss), instead of running for hours. Groups and
+classes nested more than 250 deep are a `SyntaxError`. Flags: `g` (global), `i` (case-insensitive), `m`
 (`^`/`$` at line ends), `s` (`.` matches line ends), `y` (sticky), `u`, `v`, `d` (match indices).
 With `u` or `v` (#62): Unicode property escapes `\p{…}`/`\P{…}` (Unicode 16.0: a General_Category
 value, short or long (`\p{L}`, `\p{Lu}`, `\p{Letter}`, `\p{gc=Lu}`), a binary property

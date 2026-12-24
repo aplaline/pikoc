@@ -370,6 +370,7 @@ class __RParser {
   public maxBackref: int = 0
   source: string
   flags: string
+  depth: int = 0
 
   constructor(source: string, flags: string) {
     this.source = source
@@ -422,8 +423,10 @@ class __RParser {
   }
 
   alternation(): __RNode throws SyntaxError {
+    this.enter()
     const first = this.sequence()
     if (this.peek() != 124) {
+      this.depth -= 1
       return first
     }
     const alt = new __RNode(4)
@@ -431,7 +434,15 @@ class __RParser {
     while (this.eat(124)) {
       alt.kids.push(this.sequence())
     }
+    this.depth -= 1
     return alt
+  }
+
+  /// Another group or class within the ones being read. Each takes stack (here, and compiling and
+  /// matching it): a pattern of nothing but `(` would run out of it, which ends the program.
+  enter(): void throws SyntaxError {
+    this.depth += 1
+    if (this.depth > 250) this.fail("Nested more than 250 deep")
   }
 
   sequence(): __RNode throws SyntaxError {
@@ -922,7 +933,9 @@ class __RParser {
     if (c == 91) {
       this.i += 1
       const neg = this.eat(94)
+      this.enter()
       const inner = this.classSetContents()
+      this.depth -= 1
       if (!neg) return inner
       if (inner.strs.length > 0) this.fail("Negated character class may contain strings")
       const out = new __RSet()

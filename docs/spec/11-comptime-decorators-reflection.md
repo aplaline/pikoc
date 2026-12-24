@@ -199,7 +199,7 @@ Field renaming and other options are set with decorators (`@json.name("user_id")
   itself). Problems: `expected u16, got "x"` (strings and numbers as written, otherwise `an
   object`, `an array`, `the end of the text`) and `missing field 'host'`. Text that isn't
   JSON gives `invalid JSON at <line>:<column>: <what>` (`expected ',' or '}'`, `unterminated
-  string`, `unexpected text after the value`).
+  string`, `unexpected text after the value`, `nested more than 1024 deep`).
 - **`stringify(value, indent = 0)`** writes compact JSON, or with `indent > 0` one member or
   element per line indented by that many spaces per level, with `": "` after keys (as
   JavaScript's `JSON.stringify(v, null, indent)`): keys in field order, `null` for null values (and for

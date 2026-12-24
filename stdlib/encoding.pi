@@ -317,6 +317,7 @@ class __TomlParser {
   public cs: string[] = []
   public i: int = 0
   public line: int = 1
+  depth: int = 0
   public root: Map<string, TomlValue> = new Map<string, TomlValue>()
   // Tables defined by a header (`[a.b]`), and arrays of tables, by their dotted path.
   public defined: Set<string> = new Set<string>()
@@ -499,6 +500,15 @@ class __TomlParser {
   }
 
   public value(): TomlValue throws SyntaxError {
+    this.depth += 1
+    // (Each takes stack: a text of nothing but `[` would run out of it, which ends the program.)
+    if (this.depth > 250) throw this.fail("nested more than 250 deep")
+    const v = this.innerValue()
+    this.depth -= 1
+    return v
+  }
+
+  innerValue(): TomlValue throws SyntaxError {
     const c = this.peek()
     if (c == "\"") {
       if (this.peek(1) == "\"" && this.peek(2) == "\"") return TomlValue.Str(this.multilineBasic())

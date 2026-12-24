@@ -8628,7 +8628,7 @@
               "code": "const date = /(\\d{4})-(\\d{2})-(\\d{2})/\nprintln(date.test(\"on 2024-03-10\"))   // true\nconst m = date.exec(\"on 2024-03-10\")\nif (m != null) {\n  println(m[1])                       // 2024\n}\nconst word = new RegExp(\"\\\\bcat\\\\b\", \"i\")\nprintln(word.test(\"A Cat sat\"))       // true"
             }
           ],
-          "source": "core/regex.pi:1580",
+          "source": "core/regex.pi:1593",
           "members": [
             {
               "name": "source",
@@ -8636,7 +8636,7 @@
               "signature": "public readonly source: string",
               "doc": "<p>The pattern's text (<code>\"(?:)\"</code> for an empty pattern).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1582",
+              "source": "core/regex.pi:1595",
               "members": []
             },
             {
@@ -8645,7 +8645,7 @@
               "signature": "public readonly flags: string",
               "doc": "<p>The flags, in canonical order (<code>\"dgimsuvy\"</code>).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1584",
+              "source": "core/regex.pi:1597",
               "members": []
             },
             {
@@ -8654,7 +8654,7 @@
               "signature": "public lastIndex: int = 0",
               "doc": "<p>Where the next <code>exec</code> or <code>test</code> starts with the <code>g</code> or <code>y</code> flag, in code points; other regexes\nignore it.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1587",
+              "source": "core/regex.pi:1600",
               "members": []
             },
             {
@@ -8668,7 +8668,7 @@
                   "code": "const re = new RegExp(\"^[a-z]+\\\\d*$\", \"i\")\nprintln(re)                 // /^[a-z]+\\d*$/i\nprintln(re.test(\"Abc12\"))   // true\ntry {\n  const bad = new RegExp(\"a\", \"gg\")\n  println(bad)\n} catch (e: SyntaxError) {\n  println(e.message)        // Invalid flags supplied to RegExp constructor 'gg'\n}"
                 }
               ],
-              "source": "core/regex.pi:1609",
+              "source": "core/regex.pi:1622",
               "members": []
             },
             {
@@ -8682,7 +8682,7 @@
                   "code": "const re = /a+/g\nprintln(new RegExp(re))         // /a+/g\nprintln(new RegExp(re, \"i\"))    // /a+/i"
                 }
               ],
-              "source": "core/regex.pi:1629",
+              "source": "core/regex.pi:1642",
               "members": []
             },
             {
@@ -8696,7 +8696,7 @@
                   "code": "println(/o/g.global)   // true\nprintln(/o/.global)    // false"
                 }
               ],
-              "source": "core/regex.pi:1717",
+              "source": "core/regex.pi:1730",
               "members": []
             },
             {
@@ -8710,7 +8710,7 @@
                   "code": "const re = /hello/i\nprintln(re.ignoreCase)      // true\nprintln(re.test(\"HeLLo\"))   // true"
                 }
               ],
-              "source": "core/regex.pi:1726",
+              "source": "core/regex.pi:1739",
               "members": []
             },
             {
@@ -8724,7 +8724,7 @@
                   "code": "const re = /^b/m\nprintln(re.multiline)        // true\nprintln(re.test(\"a\\nb\"))     // true"
                 }
               ],
-              "source": "core/regex.pi:1735",
+              "source": "core/regex.pi:1748",
               "members": []
             },
             {
@@ -8738,7 +8738,7 @@
                   "code": "const re = /a.b/s\nprintln(re.dotAll)          // true\nprintln(re.test(\"a\\nb\"))    // true"
                 }
               ],
-              "source": "core/regex.pi:1744",
+              "source": "core/regex.pi:1757",
               "members": []
             },
             {
@@ -8752,7 +8752,7 @@
                   "code": "println(/x/u.unicode)   // true\nprintln(/x/.unicode)    // false"
                 }
               ],
-              "source": "core/regex.pi:1752",
+              "source": "core/regex.pi:1765",
               "members": []
             },
             {
@@ -8766,7 +8766,7 @@
                   "code": "const re = /\\d/y\nprintln(re.sticky)      // true\nprintln(re.test(\"a1\"))  // false\nre.lastIndex = 1\nprintln(re.test(\"a1\"))  // true"
                 }
               ],
-              "source": "core/regex.pi:1763",
+              "source": "core/regex.pi:1776",
               "members": []
             },
             {
@@ -8780,7 +8780,7 @@
                   "code": "println(/x/d.hasIndices)   // true\nprintln(/x/.hasIndices)    // false"
                 }
               ],
-              "source": "core/regex.pi:1771",
+              "source": "core/regex.pi:1784",
               "members": []
             },
             {
@@ -8794,7 +8794,7 @@
                   "code": "const re = /(\\w+)=(\\d+)/g\nconst s = \"a=1 b=22\"\nlet m = re.exec(s)\nwhile (m != null) {\n  println(`${m[1]} -> ${m[2]} at ${m.index}`)\n  m = re.exec(s)\n}\n// Prints:\n// a -> 1 at 0\n// b -> 22 at 4"
                 }
               ],
-              "source": "core/regex.pi:1846",
+              "source": "core/regex.pi:1859",
               "members": []
             },
             {
@@ -8808,7 +8808,7 @@
                   "code": "const digits = /^\\d+$/\nprintln(digits.test(\"123\"))   // true\nprintln(digits.test(\"12a\"))   // false"
                 }
               ],
-              "source": "core/regex.pi:1871",
+              "source": "core/regex.pi:1884",
               "members": []
             },
             {
@@ -8822,7 +8822,7 @@
                   "code": "const re = new RegExp(\"a/b\", \"gi\")\nprintln(re.toString())   // /a\\/b/gi\nprintln(re.source)       // a\\/b\nprintln(re.flags)        // gi"
                 }
               ],
-              "source": "core/regex.pi:1884",
+              "source": "core/regex.pi:1897",
               "members": []
             }
           ]
@@ -8838,7 +8838,7 @@
               "code": "const m = /(\\d+)-(\\d+)?/d.exec(\"id 12-\")\nif (m != null) {\n  const ix = m.indices\n  if (ix != null) {\n    println(`${ix.length} ${ix[0]:?} ${ix[1]:?} ${ix[2]:?}`)   // 3 [3, 6] [3, 5] null\n  }\n}"
             }
           ],
-          "source": "core/regex.pi:1392",
+          "source": "core/regex.pi:1405",
           "members": [
             {
               "name": "groups",
@@ -8846,7 +8846,7 @@
               "signature": "public readonly groups: Map<string, [int, int]?>?",
               "doc": "<p>The named groups' positions by name, or <code>null</code> when the pattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1395",
+              "source": "core/regex.pi:1408",
               "members": []
             },
             {
@@ -8860,7 +8860,7 @@
                   "code": "// They usually come from a `d`-flag match; they can also be built directly.\nconst ix = new RegExpIndices([[0, 2], null], null)\nprintln(`${ix[0]:?} ${ix[1]:?}`)   // [0, 2] null"
                 }
               ],
-              "source": "core/regex.pi:1405",
+              "source": "core/regex.pi:1418",
               "members": []
             },
             {
@@ -8874,7 +8874,7 @@
                   "code": "const m = /(a)(b)?/d.exec(\"a\")\nprintln(m?.indices?.length)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1417",
+              "source": "core/regex.pi:1430",
               "members": []
             }
           ]
@@ -8890,7 +8890,7 @@
               "code": "const m = /(?<year>\\d{4})-(\\d{2})/.exec(\"due 2024-03\")\nif (m != null) {\n  println(m[0])                       // 2024-03\n  println(m[2])                       // 03\n  println(m.index)                    // 4\n  println(m.groups?.get(\"year\"))      // 2024\n}"
             }
           ],
-          "source": "core/regex.pi:1440",
+          "source": "core/regex.pi:1453",
           "members": [
             {
               "name": "index",
@@ -8898,7 +8898,7 @@
               "signature": "public readonly index: int",
               "doc": "<p>Where the match starts in <code>input</code>, in code points (-1 for a <code>g</code>-flag <code>string.match</code> result).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1443",
+              "source": "core/regex.pi:1456",
               "members": []
             },
             {
@@ -8907,7 +8907,7 @@
               "signature": "public readonly input: string",
               "doc": "<p>The string that was searched.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1445",
+              "source": "core/regex.pi:1458",
               "members": []
             },
             {
@@ -8916,7 +8916,7 @@
               "signature": "public readonly groups: Map<string, string?>?",
               "doc": "<p>The named groups' texts by name (<code>null</code> for one that didn't take part), or <code>null</code> when the\npattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1448",
+              "source": "core/regex.pi:1461",
               "members": []
             },
             {
@@ -8930,7 +8930,7 @@
                   "code": "const m = /a(?<b>b+)/d.exec(\"xabb\")\nif (m != null) {\n  println(`${m.indices?.[0]:?} ${m.indices?.[1]:?}`)    // [1, 4] [2, 4]\n  println(`${m.indices?.groups?.get(\"b\"):?}`)           // [2, 4]\n}"
                 }
               ],
-              "source": "core/regex.pi:1460",
+              "source": "core/regex.pi:1473",
               "members": []
             },
             {
@@ -8944,7 +8944,7 @@
                   "code": "// Matches usually come from `exec` or `string.match`; one can also be built directly.\nconst m = new RegExpMatch([\"ab\", \"b\"], 3, \"xxxab\", null)\nprintln(m[0])      // ab\nprintln(m.index)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1471",
+              "source": "core/regex.pi:1484",
               "members": []
             },
             {
@@ -8958,7 +8958,7 @@
                   "code": "const m = /(\\w+)@(\\w+)/.exec(\"mail ann@home\")\nif (m != null) {\n  println(m.length)   // 3\n}"
                 }
               ],
-              "source": "core/regex.pi:1487",
+              "source": "core/regex.pi:1500",
               "members": []
             },
             {
@@ -8972,7 +8972,7 @@
                   "code": "const m = /(\\d+)x(\\d+)?/.exec(\"size 640x\")\nif (m != null) {\n  const parts = m.toArray()\n  println(parts.length)                               // 3\n  println(parts.map(s => s ?? \"(none)\").join(\", \"))   // 640x, 640, (none)\n}"
                 }
               ],
-              "source": "core/regex.pi:1506",
+              "source": "core/regex.pi:1519",
               "members": []
             },
             {
@@ -8986,7 +8986,7 @@
                   "code": "const m = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(\"2024-03-10\")\nif (m != null) {\n  for (const part of m) {\n    println(part)\n  }\n}\n// Prints:\n// 2024-03-10\n// 2024\n// 03\n// 10"
                 }
               ],
-              "source": "core/regex.pi:1526",
+              "source": "core/regex.pi:1539",
               "members": []
             }
           ]
@@ -18539,7 +18539,7 @@
               "code": "import { utf16 } from \"std/encoding\"\n\nprintln(utf16.encode(\"a\", { littleEndian: false, bom: true }).length)   // 4"
             }
           ],
-          "source": "encoding.pi:897",
+          "source": "encoding.pi:907",
           "members": [
             {
               "name": "littleEndian",
@@ -18547,7 +18547,7 @@
               "signature": "littleEndian?: bool",
               "doc": "",
               "examples": [],
-              "source": "encoding.pi:898",
+              "source": "encoding.pi:908",
               "members": []
             },
             {
@@ -18556,7 +18556,7 @@
               "signature": "bom?: bool",
               "doc": "",
               "examples": [],
-              "source": "encoding.pi:899",
+              "source": "encoding.pi:909",
               "members": []
             }
           ]
@@ -18572,7 +18572,7 @@
               "code": "import { utf16 } from \"std/encoding\"\n\nconst b = utf16.encode(\"hé😀\")\nprintln(b.length)            // 8\nprintln(utf16.decode(b))     // hé😀"
             }
           ],
-          "source": "encoding.pi:913",
+          "source": "encoding.pi:923",
           "members": [
             {
               "name": "constructor",
@@ -18585,7 +18585,7 @@
                   "code": "import { Utf16 } from \"std/encoding\"\n\nprintln(new Utf16().decode(new Utf16().encode(\"x\")))   // x"
                 }
               ],
-              "source": "encoding.pi:922",
+              "source": "encoding.pi:932",
               "members": []
             },
             {
@@ -18599,7 +18599,7 @@
                   "code": "import { utf16 } from \"std/encoding\"\n\nprintln(new Hex().encode(utf16.encode(\"A\", { littleEndian: false })))   // 0041"
                 }
               ],
-              "source": "encoding.pi:932",
+              "source": "encoding.pi:942",
               "members": []
             },
             {
@@ -18613,7 +18613,7 @@
                   "code": "import { utf16 } from \"std/encoding\"\n\nprintln(utf16.decode(Uint8Array.from([0xFE, 0xFF, 0x00, 0x41])))   // A"
                 }
               ],
-              "source": "encoding.pi:965",
+              "source": "encoding.pi:975",
               "members": []
             }
           ]
@@ -18624,7 +18624,7 @@
           "signature": "const utf16",
           "doc": "<p>The UTF-16 codec.</p>\n",
           "examples": [],
-          "source": "encoding.pi:998",
+          "source": "encoding.pi:1008",
           "members": []
         },
         {
@@ -28301,7 +28301,7 @@
               "code": "const date = /(\\d{4})-(\\d{2})-(\\d{2})/\nprintln(date.test(\"on 2024-03-10\"))   // true\nconst m = date.exec(\"on 2024-03-10\")\nif (m != null) {\n  println(m[1])                       // 2024\n}\nconst word = new RegExp(\"\\\\bcat\\\\b\", \"i\")\nprintln(word.test(\"A Cat sat\"))       // true"
             }
           ],
-          "source": "core/regex.pi:1580",
+          "source": "core/regex.pi:1593",
           "members": [
             {
               "name": "source",
@@ -28309,7 +28309,7 @@
               "signature": "public readonly source: string",
               "doc": "<p>The pattern's text (<code>\"(?:)\"</code> for an empty pattern).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1582",
+              "source": "core/regex.pi:1595",
               "members": []
             },
             {
@@ -28318,7 +28318,7 @@
               "signature": "public readonly flags: string",
               "doc": "<p>The flags, in canonical order (<code>\"dgimsuvy\"</code>).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1584",
+              "source": "core/regex.pi:1597",
               "members": []
             },
             {
@@ -28327,7 +28327,7 @@
               "signature": "public lastIndex: int = 0",
               "doc": "<p>Where the next <code>exec</code> or <code>test</code> starts with the <code>g</code> or <code>y</code> flag, in code points; other regexes\nignore it.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1587",
+              "source": "core/regex.pi:1600",
               "members": []
             },
             {
@@ -28341,7 +28341,7 @@
                   "code": "const re = new RegExp(\"^[a-z]+\\\\d*$\", \"i\")\nprintln(re)                 // /^[a-z]+\\d*$/i\nprintln(re.test(\"Abc12\"))   // true\ntry {\n  const bad = new RegExp(\"a\", \"gg\")\n  println(bad)\n} catch (e: SyntaxError) {\n  println(e.message)        // Invalid flags supplied to RegExp constructor 'gg'\n}"
                 }
               ],
-              "source": "core/regex.pi:1609",
+              "source": "core/regex.pi:1622",
               "members": []
             },
             {
@@ -28355,7 +28355,7 @@
                   "code": "const re = /a+/g\nprintln(new RegExp(re))         // /a+/g\nprintln(new RegExp(re, \"i\"))    // /a+/i"
                 }
               ],
-              "source": "core/regex.pi:1629",
+              "source": "core/regex.pi:1642",
               "members": []
             },
             {
@@ -28369,7 +28369,7 @@
                   "code": "println(/o/g.global)   // true\nprintln(/o/.global)    // false"
                 }
               ],
-              "source": "core/regex.pi:1717",
+              "source": "core/regex.pi:1730",
               "members": []
             },
             {
@@ -28383,7 +28383,7 @@
                   "code": "const re = /hello/i\nprintln(re.ignoreCase)      // true\nprintln(re.test(\"HeLLo\"))   // true"
                 }
               ],
-              "source": "core/regex.pi:1726",
+              "source": "core/regex.pi:1739",
               "members": []
             },
             {
@@ -28397,7 +28397,7 @@
                   "code": "const re = /^b/m\nprintln(re.multiline)        // true\nprintln(re.test(\"a\\nb\"))     // true"
                 }
               ],
-              "source": "core/regex.pi:1735",
+              "source": "core/regex.pi:1748",
               "members": []
             },
             {
@@ -28411,7 +28411,7 @@
                   "code": "const re = /a.b/s\nprintln(re.dotAll)          // true\nprintln(re.test(\"a\\nb\"))    // true"
                 }
               ],
-              "source": "core/regex.pi:1744",
+              "source": "core/regex.pi:1757",
               "members": []
             },
             {
@@ -28425,7 +28425,7 @@
                   "code": "println(/x/u.unicode)   // true\nprintln(/x/.unicode)    // false"
                 }
               ],
-              "source": "core/regex.pi:1752",
+              "source": "core/regex.pi:1765",
               "members": []
             },
             {
@@ -28439,7 +28439,7 @@
                   "code": "const re = /\\d/y\nprintln(re.sticky)      // true\nprintln(re.test(\"a1\"))  // false\nre.lastIndex = 1\nprintln(re.test(\"a1\"))  // true"
                 }
               ],
-              "source": "core/regex.pi:1763",
+              "source": "core/regex.pi:1776",
               "members": []
             },
             {
@@ -28453,7 +28453,7 @@
                   "code": "println(/x/d.hasIndices)   // true\nprintln(/x/.hasIndices)    // false"
                 }
               ],
-              "source": "core/regex.pi:1771",
+              "source": "core/regex.pi:1784",
               "members": []
             },
             {
@@ -28467,7 +28467,7 @@
                   "code": "const re = /(\\w+)=(\\d+)/g\nconst s = \"a=1 b=22\"\nlet m = re.exec(s)\nwhile (m != null) {\n  println(`${m[1]} -> ${m[2]} at ${m.index}`)\n  m = re.exec(s)\n}\n// Prints:\n// a -> 1 at 0\n// b -> 22 at 4"
                 }
               ],
-              "source": "core/regex.pi:1846",
+              "source": "core/regex.pi:1859",
               "members": []
             },
             {
@@ -28481,7 +28481,7 @@
                   "code": "const digits = /^\\d+$/\nprintln(digits.test(\"123\"))   // true\nprintln(digits.test(\"12a\"))   // false"
                 }
               ],
-              "source": "core/regex.pi:1871",
+              "source": "core/regex.pi:1884",
               "members": []
             },
             {
@@ -28495,7 +28495,7 @@
                   "code": "const re = new RegExp(\"a/b\", \"gi\")\nprintln(re.toString())   // /a\\/b/gi\nprintln(re.source)       // a\\/b\nprintln(re.flags)        // gi"
                 }
               ],
-              "source": "core/regex.pi:1884",
+              "source": "core/regex.pi:1897",
               "members": []
             }
           ]
@@ -28511,7 +28511,7 @@
               "code": "const m = /(\\d+)-(\\d+)?/d.exec(\"id 12-\")\nif (m != null) {\n  const ix = m.indices\n  if (ix != null) {\n    println(`${ix.length} ${ix[0]:?} ${ix[1]:?} ${ix[2]:?}`)   // 3 [3, 6] [3, 5] null\n  }\n}"
             }
           ],
-          "source": "core/regex.pi:1392",
+          "source": "core/regex.pi:1405",
           "members": [
             {
               "name": "groups",
@@ -28519,7 +28519,7 @@
               "signature": "public readonly groups: Map<string, [int, int]?>?",
               "doc": "<p>The named groups' positions by name, or <code>null</code> when the pattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1395",
+              "source": "core/regex.pi:1408",
               "members": []
             },
             {
@@ -28533,7 +28533,7 @@
                   "code": "// They usually come from a `d`-flag match; they can also be built directly.\nconst ix = new RegExpIndices([[0, 2], null], null)\nprintln(`${ix[0]:?} ${ix[1]:?}`)   // [0, 2] null"
                 }
               ],
-              "source": "core/regex.pi:1405",
+              "source": "core/regex.pi:1418",
               "members": []
             },
             {
@@ -28547,7 +28547,7 @@
                   "code": "const m = /(a)(b)?/d.exec(\"a\")\nprintln(m?.indices?.length)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1417",
+              "source": "core/regex.pi:1430",
               "members": []
             }
           ]
@@ -28563,7 +28563,7 @@
               "code": "const m = /(?<year>\\d{4})-(\\d{2})/.exec(\"due 2024-03\")\nif (m != null) {\n  println(m[0])                       // 2024-03\n  println(m[2])                       // 03\n  println(m.index)                    // 4\n  println(m.groups?.get(\"year\"))      // 2024\n}"
             }
           ],
-          "source": "core/regex.pi:1440",
+          "source": "core/regex.pi:1453",
           "members": [
             {
               "name": "index",
@@ -28571,7 +28571,7 @@
               "signature": "public readonly index: int",
               "doc": "<p>Where the match starts in <code>input</code>, in code points (-1 for a <code>g</code>-flag <code>string.match</code> result).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1443",
+              "source": "core/regex.pi:1456",
               "members": []
             },
             {
@@ -28580,7 +28580,7 @@
               "signature": "public readonly input: string",
               "doc": "<p>The string that was searched.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1445",
+              "source": "core/regex.pi:1458",
               "members": []
             },
             {
@@ -28589,7 +28589,7 @@
               "signature": "public readonly groups: Map<string, string?>?",
               "doc": "<p>The named groups' texts by name (<code>null</code> for one that didn't take part), or <code>null</code> when the\npattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1448",
+              "source": "core/regex.pi:1461",
               "members": []
             },
             {
@@ -28603,7 +28603,7 @@
                   "code": "const m = /a(?<b>b+)/d.exec(\"xabb\")\nif (m != null) {\n  println(`${m.indices?.[0]:?} ${m.indices?.[1]:?}`)    // [1, 4] [2, 4]\n  println(`${m.indices?.groups?.get(\"b\"):?}`)           // [2, 4]\n}"
                 }
               ],
-              "source": "core/regex.pi:1460",
+              "source": "core/regex.pi:1473",
               "members": []
             },
             {
@@ -28617,7 +28617,7 @@
                   "code": "// Matches usually come from `exec` or `string.match`; one can also be built directly.\nconst m = new RegExpMatch([\"ab\", \"b\"], 3, \"xxxab\", null)\nprintln(m[0])      // ab\nprintln(m.index)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1471",
+              "source": "core/regex.pi:1484",
               "members": []
             },
             {
@@ -28631,7 +28631,7 @@
                   "code": "const m = /(\\w+)@(\\w+)/.exec(\"mail ann@home\")\nif (m != null) {\n  println(m.length)   // 3\n}"
                 }
               ],
-              "source": "core/regex.pi:1487",
+              "source": "core/regex.pi:1500",
               "members": []
             },
             {
@@ -28645,7 +28645,7 @@
                   "code": "const m = /(\\d+)x(\\d+)?/.exec(\"size 640x\")\nif (m != null) {\n  const parts = m.toArray()\n  println(parts.length)                               // 3\n  println(parts.map(s => s ?? \"(none)\").join(\", \"))   // 640x, 640, (none)\n}"
                 }
               ],
-              "source": "core/regex.pi:1506",
+              "source": "core/regex.pi:1519",
               "members": []
             },
             {
@@ -28659,7 +28659,7 @@
                   "code": "const m = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(\"2024-03-10\")\nif (m != null) {\n  for (const part of m) {\n    println(part)\n  }\n}\n// Prints:\n// 2024-03-10\n// 2024\n// 03\n// 10"
                 }
               ],
-              "source": "core/regex.pi:1526",
+              "source": "core/regex.pi:1539",
               "members": []
             }
           ]

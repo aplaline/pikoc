@@ -1133,6 +1133,20 @@ function __parseHead(text: string): __HttpHead throws TypeError {
   return head
 }
 
+/// Checks what goes into a message's head: a line end in a value (from a query parameter, say)
+/// would add headers, or a whole message, of its own.
+function __checkHead(start: string, headers: Headers): void throws TypeError {
+  if (__breaksLine(start)) throw new TypeError("a line end or NUL in an HTTP start line")
+  for (const [k, v] of headers.__raw()) {
+    if (!__isToken(k)) throw new TypeError(`bad HTTP header name: ${k:?}`)
+    if (__breaksLine(v)) throw new TypeError(`a line end or NUL in the HTTP header ${k}`)
+  }
+}
+
+function __breaksLine(s: string): bool {
+  return s.includes("\r") || s.includes("\n") || s.includes("\u{0}")
+}
+
 /// Writes a head and `msg`'s body (`Content-Length` when known, else chunked; `noBody`:
 /// headers only).
 async function __writeMessage(conn: Conn, start: string, extra: [string, string][], msg: __Body,
@@ -1316,6 +1330,8 @@ async function __exchange(
     const noLength = req.__bytes == null && req.__stream == null &&
       (req.method == "GET" || req.method == "HEAD")
     const target = `${u.pathname}${u.search}`
+    if (!__isToken(req.method)) throw new TypeError(`fetch: bad method: ${req.method:?}`)
+    __checkHead(target, req.headers)
     const r = new __HttpReader(c)
     try {
       if (noLength) {

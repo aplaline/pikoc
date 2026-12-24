@@ -246,6 +246,12 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
         res = __plain(400)
         keepAlive = false
       }
+      try {
+        __checkHead(res.statusText, res.headers)
+      } catch (e) {
+        // (The handler's mistake, not the client's.)
+        res = __plain(500)
+      }
       const ws = res.__upgrade
       if (ws != null) {
         // The connection is the WebSocket's from here on.

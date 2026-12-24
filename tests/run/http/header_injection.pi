@@ -1,0 +1,44 @@
+// A line end in a header, the status text, a method or a WebSocket protocol is refused: it would
+// add headers, or a whole message, of the attacker's own.
+// expect: plain value: 200 x-name=pikoc
+// expect: value: 500 pwn=null
+// expect: name: 500 pwn=null
+// expect: status text: 500 pwn=null
+// expect: request header: TypeError: a line end or NUL in the HTTP header x-a
+// expect: request method: TypeError: fetch: bad method: "GET / HTTP/1.1\r\nX: "
+// expect: protocol: TypeError: WebSocket: bad protocol: "a\r\nx: y"
+import { serve } from "std/http"
+
+const evil = "a\r\nPwn: 1\r\n\r\nevil"
+const server = await serve({ port: 0 }, async (req) => {
+  const u = new URL(req.url)
+  const v = u.searchParams.get("v") ?? ""
+  if (u.pathname == "/name") return new Response("body", { headers: new Headers([[v, "x"]]) })
+  if (u.pathname == "/status") return new Response("body", { statusText: v })
+  return new Response("body", { headers: { "x-name": v } })
+})
+const base = `http://127.0.0.1:${server.addr.port}`
+
+const ok = await fetch(`${base}/?v=pikoc`)
+println(`plain value: ${ok.status} x-name=${ok.headers.get("x-name")}`)
+for (const [name, path] of [["value", ""], ["name", "name"], ["status text", "status"]]) {
+  const res = await fetch(`${base}/${path}?v=${encodeURIComponent(evil)}`)
+  println(`${name}: ${res.status} pwn=${res.headers.get("pwn")}`)
+}
+try {
+  await fetch(base, { headers: { "x-a": evil } })
+} catch (e) {
+  println(`request header: ${e.name}: ${e.message}`)
+}
+try {
+  await fetch(base, { method: "GET / HTTP/1.1\r\nX: " })
+} catch (e) {
+  println(`request method: ${e.name}: ${e.message}`)
+}
+try {
+  const ws = new WebSocket(base, ["a\r\nx: y"])
+  ws.close()
+} catch (e) {
+  println(`protocol: ${e.name}: ${e.message}`)
+}
+await server.shutdown()

@@ -925,6 +925,9 @@ class WebSocket extends EventTarget {
       this.client = false
       return
     }
+    for (const p of protocols) {
+      if (!__isToken(p)) throw new TypeError(`WebSocket: bad protocol: ${p:?}`)
+    }
     const u = new URL(url)
     this.tls = u.protocol == "wss:" || u.protocol == "https:"
     if (u.protocol != "ws:" && u.protocol != "http:" && !this.tls) {

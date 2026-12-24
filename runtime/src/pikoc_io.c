@@ -1006,7 +1006,7 @@ static void watch_close(int64_t id) {
 
 /* The whole file at `path` (malloc'd), or NULL with errno set. */
 static char *read_all(const char *path, size_t *len) {
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return NULL;
     struct stat st;
     if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
@@ -1152,7 +1152,7 @@ static void run(Job *j) {
     }
     case 3:   /* writeText (t), a: append */
     case 4: { /* writeBytes (t holds the bytes) */
-        int fd = open(j->s, O_WRONLY | O_CREAT | (j->a ? O_APPEND : O_TRUNC), 0666);
+        int fd = open(j->s, O_WRONLY | O_CREAT | O_CLOEXEC | (j->a ? O_APPEND : O_TRUNC), 0666);
         if (fd < 0) {
             fail(j);
             return;
@@ -1319,7 +1319,7 @@ static void run(Job *j) {
     }
     case 10: { /* open: a = flags (1 read, 2 write, 4 append, 8 create, 16 truncate, 32 new) */
         int f = j->a;
-        int mode = (f & 1) && (f & 6) ? O_RDWR : (f & 6) ? O_WRONLY : O_RDONLY;
+        int mode = O_CLOEXEC | ((f & 1) && (f & 6) ? O_RDWR : (f & 6) ? O_WRONLY : O_RDONLY);
         if (f & 4) mode |= O_APPEND;
         if (f & 8) mode |= O_CREAT;
         if (f & 16) mode |= O_TRUNC;
@@ -1532,6 +1532,8 @@ static const char *watch_name_os(Watcher *w) { (void)w; return "polling"; }
 static void wake_open(Watcher *w) {
     int p[2];
     if (pipe(p) < 0) abort();
+    fcntl(p[0], F_SETFD, FD_CLOEXEC);
+    fcntl(p[1], F_SETFD, FD_CLOEXEC);
     w->wake[0] = p[0];
     w->wake[1] = p[1];
 }
@@ -1699,6 +1701,8 @@ static void watch_init_os(Watcher *w) {
         free(f);
         return;
     }
+    fcntl(f->pipe[0], F_SETFD, FD_CLOEXEC);
+    fcntl(f->pipe[1], F_SETFD, FD_CLOEXEC);
     f->nreal = strlen(f->real);
     fcntl(f->pipe[0], F_SETFL, O_NONBLOCK);
     fcntl(f->pipe[1], F_SETFL, O_NONBLOCK);

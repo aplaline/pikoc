@@ -1980,6 +1980,28 @@ impl Cx<'_> {
             .position(|(f, a)| *f == id && *a == subst)
         {
             Some(i) => FnId((base + i) as u32),
+            None if subst
+                .iter()
+                .flat_map(|(_, args)| args)
+                .any(pikoc_sema::expansive::too_big) =>
+            {
+                let f = self.program.func(id);
+                if self.reported.insert((f.name_span.start, f.name_span.end)) {
+                    self.diags.push(
+                        Diagnostic::error(
+                            codes::ENDLESS_GENERIC,
+                            format!("`{}` would need endlessly many versions of itself", f.name),
+                        )
+                        .primary(
+                            f.name_span,
+                            "it gets to itself with a bigger type each time",
+                        )
+                        .note("a generic function is compiled once per set of type arguments")
+                        .help("call it with the same type arguments, or take an `unknown`"),
+                    );
+                }
+                id
+            }
             None => {
                 self.instances.push((id, subst));
                 FnId((base + self.instances.len() - 1) as u32)

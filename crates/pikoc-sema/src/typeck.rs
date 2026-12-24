@@ -312,6 +312,7 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
     c.check_overrides();
     c.check_enum_impls();
     c.types.early_uses = crate::early::early_uses(program);
+    c.diags.extend(crate::expansive::check(program));
     if !c
         .diags
         .iter()

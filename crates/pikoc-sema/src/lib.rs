@@ -2,6 +2,7 @@
 
 pub mod early;
 pub mod exhaust;
+pub mod expansive;
 pub mod format;
 pub mod hir;
 pub mod regex;

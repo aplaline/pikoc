@@ -1,0 +1,16 @@
+// Generic types and functions that use themselves with other type arguments, but only so many.
+// expect: 1 2 a
+// expect: 3
+class Node<T> {
+  public next: Node<T>? = null
+  public other: Node<T?>? = null
+  public swap: Pair<T, T[]>? = null
+  constructor(public v: T) {}
+}
+class Pair<A, B> { constructor(public a: A, public b: B, public flip: Pair<B, A>? = null) {} }
+const n = new Node(1)
+n.next = new Node(2)
+const p = new Pair(1, "a", new Pair("a", 1))
+println(`${n.v} ${n.next!.v} ${p.flip!.a}`)
+function depth<T>(x: T, n: int): int { return if (n == 0) 0 else 1 + depth<T>(x, n - 1) }
+println(depth("x", 3))

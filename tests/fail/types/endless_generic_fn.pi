@@ -1,0 +1,13 @@
+// error: E0360
+// error: E0360
+// A function that gets to itself with a bigger type argument each time. (The compiler never
+// finished.)
+class Box<T> { constructor(public v: T) {} }
+function f<T>(x: T, n: int): int {
+  return if (n == 0) 0 else f(new Box(x), n - 1)
+}
+function pair<T>(x: T, n: int): int {
+  const both: [T, T] = [x, x]
+  return if (n == 0) 0 else pair(both, n - 1)
+}
+println(f(1, 3) + pair(1, 2))

@@ -1,0 +1,11 @@
+// error: E0360
+// error: E0360
+// error: E0360
+// Types that need a bigger instance of themselves for each instance. (The compiler ran out of
+// stack.)
+class A<T> { public n: A<A<T>>? = null }
+class Left<T> { public r: Right<T[]>? = null }
+class Right<T> { public l: Left<T>? = null }
+enum Opt<T> { None, Some(value: T[], next: Opt<[T, T]>[]) }
+const a = new A<int>()
+println(a.n == null)

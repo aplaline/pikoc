@@ -55,6 +55,10 @@ fn locked<T>(url: &str, f: impl FnOnce() -> Result<T, String>) -> Result<T, Stri
 /// The mirror of `url` in the cache, cloned or updated (`update`: fetch new refs; needs the
 /// network).
 fn mirror(url: &str, update: bool) -> Result<PathBuf, String> {
+    // (A manifest's URL must not be read as an option of git's, `--upload-pack=…`.)
+    if url.starts_with('-') {
+        return Err(format!("`{url}` isn't a git URL"));
+    }
     let dir = repo_dir(url).join("mirror");
     if !dir.join("HEAD").exists() {
         std::fs::create_dir_all(dir.parent().expect("parent")).map_err(|e| e.to_string())?;
@@ -62,6 +66,7 @@ fn mirror(url: &str, update: bool) -> Result<PathBuf, String> {
             "clone",
             "--quiet",
             "--mirror",
+            "--",
             url,
             &dir.display().to_string(),
         ])?;
@@ -129,9 +134,21 @@ pub fn describe(pin: &crate::packages::GitPin) -> String {
     }
 }
 
+/// Whether `s` is a full commit ID (SHA-1 or SHA-256, in hex).
+fn is_commit(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The checkout of `commit` in the cache: made from the mirror (cloning it if `fetch` allows,
 /// when the cache has neither), or `None` when it isn't cached and fetching isn't allowed.
 pub fn checkout(url: &str, commit: &str, fetch: bool) -> Result<Option<PathBuf>, String> {
+    // It names a directory in the cache and comes from `project.lock`, which may be anyone's:
+    // a path in its place would check out over (and first remove) a directory elsewhere.
+    if !is_commit(commit) {
+        return Err(format!(
+            "`{commit}` (the commit of {url} in project.lock) isn't a commit ID"
+        ));
+    }
     let dir = repo_dir(url).join(commit);
     if dir.join(".pikoc-checkout").exists() {
         return Ok(Some(dir));
@@ -188,14 +205,22 @@ fn checkout_unlocked(url: &str, commit: &str, fetch: bool) -> Result<Option<Path
 }
 
 /// A package directory's content hash (`sha256:…`): its files sorted by path, without `.git`,
-/// the cache's marker and the lockfile.
+/// the cache's marker and the lockfile. A symbolic link counts as a file holding its target's
+/// path (what git stores, and checks out where there are no links): following it could leave the
+/// package or never end.
 pub fn content_hash(dir: &Path) -> Result<String, String> {
     let mut files = Vec::new();
     collect(dir, dir, &mut files).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
     files.sort();
     let mut h = Sha256::new();
     for rel in files {
-        let bytes = std::fs::read(dir.join(&rel)).map_err(|e| e.to_string())?;
+        let path = dir.join(&rel);
+        let bytes = if path.is_symlink() {
+            let target = std::fs::read_link(&path).map_err(|e| e.to_string())?;
+            target.to_string_lossy().replace('\\', "/").into_bytes()
+        } else {
+            std::fs::read(&path).map_err(|e| e.to_string())?
+        };
         h.update(rel.as_bytes());
         h.update([0]);
         h.update((bytes.len() as u64).to_le_bytes());
@@ -207,7 +232,8 @@ pub fn content_hash(dir: &Path) -> Result<String, String> {
 
 fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     for e in std::fs::read_dir(dir)? {
-        let p = e?.path();
+        let e = e?;
+        let p = e.path();
         let name = p
             .file_name()
             .unwrap_or_default()
@@ -216,7 +242,7 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()
         if name == ".git" || name == ".pikoc-checkout" || name == "project.lock" {
             continue;
         }
-        if p.is_dir() {
+        if e.file_type()?.is_dir() {
             collect(root, &p, out)?;
         } else {
             let rel = p
@@ -228,4 +254,33 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<String>) -> std::io::Result<()
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_url_is_not_an_option() {
+        let e = mirror("--upload-pack=false", true).unwrap_err();
+        assert!(e.contains("isn't a git URL"), "{e}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_hash_does_not_follow_links() {
+        let dir = std::env::temp_dir().join(format!("pikoc-hash-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (links, files) = (dir.join("links"), dir.join("files"));
+        std::fs::create_dir_all(&links).unwrap();
+        std::fs::create_dir_all(&files).unwrap();
+        // Links to the package itself (followed, they multiply without end) and to nothing.
+        for (name, target) in [("a", "."), ("b", "."), ("gone", "no/such")] {
+            std::os::unix::fs::symlink(target, links.join(name)).unwrap();
+            // The same package, checked out without symbolic links.
+            std::fs::write(files.join(name), target).unwrap();
+        }
+        assert_eq!(content_hash(&links).unwrap(), content_hash(&files).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

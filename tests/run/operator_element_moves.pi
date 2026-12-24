@@ -1,0 +1,38 @@
+// An operand that changes the array an operator's left operand is in: the operator had a pointer
+// into the array's old storage, and `vs[1] += w` wrote past the end of a shorter array.
+// expect: V { x: 1001, s: "oner" } 0
+// expect: true
+// expect: V { x: 12, s: "ab" } 2
+// expect: 7 9
+// panic: index out of bounds
+struct V {
+  x: int
+  s: string
+  operator +(o: V): V { return V { x: this.x + o.x, s: this.s + o.s } }
+  equals(o: V): bool { return this.x == o.x }
+}
+let vs = [V { x: 1, s: "one" }, V { x: 2, s: "two" }]
+function grow(): V {
+  for (let i = 0; i < 5000; i++) vs.push(V { x: i, s: `g${i}` })
+  vs[0] = V { x: 50, s: "changed" }
+  while (vs.length > 0) vs.pop()
+  return V { x: 1000, s: "r" }
+}
+const r = vs[0] + grow()
+println(`${r:?} ${vs.length}`)
+vs = [V { x: 3, s: "" }]
+println(vs[0] == { vs = []; V { x: 3, s: "z" } })
+vs = [V { x: 2, s: "a" }]
+vs[0] += { vs.push(V { x: 9, s: "" }); V { x: 10, s: "b" } }
+println(`${vs[0]:?} ${vs.length}`)
+struct Grid {
+  cells: int[]
+  operator [](i: int): int { return this.cells[i] }
+  operator []=(i: int, v: int): void { this.cells = [v, v + 2] }
+}
+const grids = [Grid { cells: [0, 0] }]
+grids[0][1] = 7
+println(`${grids[0][0]} ${grids[0][1]}`)
+vs = [V { x: 1, s: "" }, V { x: 2, s: "" }]
+vs[1] += { vs.pop(); V { x: 10, s: "" } }
+println("not reached")

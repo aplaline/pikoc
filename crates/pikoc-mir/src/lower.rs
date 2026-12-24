@@ -5190,11 +5190,20 @@ impl FnBuilder<'_, '_> {
                 let place = self.target_place(target, &mut checks, e.span);
                 self.emit_checks(&checks);
                 let t = self.place_ty(&place);
-                let recv = self.receiver(&place, &t, e.span);
+                // (On a copy: evaluating `w` may change `v`, or move an array's elements.)
+                let old = Place::local(self.temp(t.clone()));
+                self.assign(
+                    old.clone(),
+                    Rvalue::Use(Operand::Copy(place.clone())),
+                    e.span,
+                );
+                let recv = self.receiver(&old, &t, e.span);
                 let mut ops = vec![recv];
                 let rest = self.call_operands(e, m, std::slice::from_ref(&**value));
                 ops.extend(rest);
                 let v = self.call_fn_value(m, ops, t, e.span);
+                // (And the array may have shrunk.)
+                self.emit_checks(&checks);
                 self.assign(place, Rvalue::Use(v), e.span);
                 Operand::Const(Const::Void)
             }
@@ -9437,14 +9446,23 @@ impl FnBuilder<'_, '_> {
     fn user_call(&mut self, e: &Expr, m: FnId, object: &Expr, args: &[&Expr], ty: Ty) -> Operand {
         let t = self.ty_of(object);
         let place = self.place_of(object);
-        let recv = self.receiver(&place, &t, e.span);
+        // (`vs[0] + grow()`: an array's element is copied, as for a method.)
+        let (recv, back) = match t {
+            Ty::Class(..) => (Operand::Copy(place), None),
+            _ => self.struct_receiver(place, &t, e.span),
+        };
         let mut ops = vec![recv];
         for a in args {
             let v = self.expr(a);
             ops.push(v);
         }
         let m = self.method_target(e, m);
-        self.call_fn_value(m, ops, ty, e.span)
+        let v = self.call_fn_value(m, ops, ty, e.span);
+        // An operand to its right may have changed the element: its value stays, then.
+        if !self.read_early.contains(&object.id) || matches!(e.kind, ExprKind::Assign { .. }) {
+            self.write_back(back, e.span);
+        }
+        v
     }
 
     /// `a.equals(b)`, `a.compareTo(b)`, `a.hashCode()` derived field by field.

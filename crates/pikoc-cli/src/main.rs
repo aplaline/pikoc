@@ -592,12 +592,15 @@ impl TestRun {
             }
         }
         output.push_str(&stderr);
-        let ok = counts.is_some_and(|c| c.1 == 0) && (out.status.success() || counts.is_some());
+        let ok = out.status.success() && counts.is_some_and(|c| c.1 == 0);
+        let status = out.status.code().map_or("signal".into(), |c| c.to_string());
         if counts.is_none() && !self.bench {
             // A crash, a compile error, or a file without tests.
+            output.push_str(&format!("(the file didn't finish: exit status {status})\n"));
+        } else if counts.is_some_and(|c| c.1 == 0) && !out.status.success() {
+            // (A timer that a test left panicked, say.)
             output.push_str(&format!(
-                "(the file didn't finish: exit status {})\n",
-                out.status.code().map_or("signal".into(), |c| c.to_string())
+                "(the file failed after its tests: exit status {status})\n"
             ));
         }
         FileResult {

@@ -108,3 +108,28 @@ fn a_build_leaves_other_files_alone() {
     assert!(!left.iter().any(|n| n.contains(".pikoc.")), "{left:?}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A test file whose program crashes after its tests passed (here in a timer one left) fails.
+#[test]
+fn a_crash_after_the_tests_fails_the_file() {
+    let dir = std::env::temp_dir().join(format!("pikoc-late-crash-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("a.test.pi"),
+        "import { test, expect } from \"std/test\"\ntest(\"t\", () => {\n  setTimeout(() => { panic(\"late\") }, 100)\n  expect(1).toBe(1)\n})\n",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+        .args(["test", "--interp"])
+        .arg(&dir)
+        .output()
+        .expect("run pikoc test");
+    std::fs::remove_dir_all(&dir).ok();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(!out.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("failed after its tests: exit status 101")
+            && stdout.contains("files: 0 passed, 1 failed"),
+        "{stdout}"
+    );
+}

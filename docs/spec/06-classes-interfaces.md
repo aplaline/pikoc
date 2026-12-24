@@ -82,6 +82,10 @@ class Circle implements Shape {
   `class Cell<T> implements Box<T>`: each instance (`Cell<int>`, `Cell<string>`) has its own
   itable. A generic interface's default methods work as other defaults: each implementation
   gets an instance for its type arguments.
+- Instances of a generic class with different type arguments are different types: a `Map<string,
+  Dog>` isn't a `Map<string, Animal>`, which any animal could be put into. Only what just gives out
+  values gives out subclasses too: a `Promise<Dog>`, `Iterator<Dog>` or `AsyncIterator<Dog>` is a
+  `Promise<Animal>` and so on, and `Promise<T, never>` fits where `Promise<T, Error>` is expected.
 - A class can extend a generic class with type arguments, `class IntBox extends Box<int>` or
   `class Cell<T> extends Box<T>` (#51): inherited fields and methods see them, `super(…)` and
   `super.method()` call the base's instance, and an `IntBox` is a `Box<int>` (not a

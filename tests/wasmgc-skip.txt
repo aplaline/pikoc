@@ -9,3 +9,4 @@ run/gc/roots         dumps the pikoc collector's roots (the host collects WasmGC
 run/gc/weak          JavaScript's weak references clear only after the job that made them (tests/browser/weak.pi covers it)
 run/gc/ephemerons    as run/gc/weak: WeakMap entries go between jobs (tests/browser/weak.pi)
 run/gc/finalization  as run/gc/weak: callbacks run after a later job's collection (tests/browser/weak.pi)
+run/generic_variance_objects  each instance of a generic class is a WasmGC type of its own: a `Promise<Dog>` used as a `Promise<Animal>` traps

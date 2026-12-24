@@ -608,6 +608,14 @@ impl Program {
         d.name == "Map" && self.prelude_files.contains(&d.name_span.file)
     }
 
+    /// Whether `sid` is one of the core library's classes that only give out values of their type
+    /// parameters.
+    pub fn only_gives(&self, sid: StructId) -> bool {
+        let d = &self.structs[sid.0 as usize];
+        matches!(&*d.name, "Promise" | "Iterator" | "AsyncIterator")
+            && self.prelude_files.contains(&d.name_span.file)
+    }
+
     /// `K` and `V` when `t` is a core `Map<K, V>`.
     pub fn map_args<'a>(&self, t: &'a Ty) -> Option<(&'a Ty, &'a Ty)> {
         match t {

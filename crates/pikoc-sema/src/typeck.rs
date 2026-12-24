@@ -924,16 +924,17 @@ impl<'p> Checker<'p> {
                     })
                 })
             }
-            // The same class: each pair of type arguments the same, or both classes or `never`
-            // (lenient, as before: `Promise<T, never>` and `Promise<T, Error>` mix); not
-            // `Map<string, string>` where `Map<string, int>` is expected.
+            // The same class: the same type arguments (`Map<string, Dog>` isn't a `Map<string,
+            // Animal>`, which any animal can be put into), or `never` (`Promise<T, never>` where
+            // `Promise<T, Error>` is expected). What only hands out its `T`s may hand out
+            // subclasses: `Promise<Dog>` is a `Promise<Animal>`.
             (Ty::Class(a, _, xs), Ty::Class(b, _, ys)) if a == b => {
-                let loose = |t: &Ty| matches!(t, Ty::Class(..) | Ty::Never);
+                let gives = self.program.only_gives(*a);
                 xs.len() == ys.len()
                     && xs
                         .iter()
                         .zip(ys.iter())
-                        .all(|(x, y)| x == y || loose(x) && loose(y))
+                        .all(|(x, y)| x == y || *x == Ty::Never || (gives && self.upcasts(x, y)))
             }
             // (A generic base with the arguments the subclass gives it, #51.)
             (Ty::Class(a, _, xs), Ty::Class(b, _, ys)) => {
@@ -4886,7 +4887,7 @@ impl<'p> Checker<'p> {
                 }
                 // The first element that isn't an untyped literal decides the type, so
                 // `[1, x]` takes `x`'s type; all literals: `int`, or `number` with a float.
-                let elem = match elems.iter().find(|x| !untyped_lit(x)) {
+                let mut elem = match elems.iter().find(|x| !untyped_lit(x)) {
                     Some(x) => self.infer(x),
                     None if elems.iter().any(is_float_lit) => Ty::NUMBER,
                     None => Ty::INT,
@@ -4896,6 +4897,15 @@ impl<'p> Checker<'p> {
                         self.infer(x);
                     }
                     return Ty::Error;
+                }
+                // (Of promises, one that may reject: it takes those that never do.)
+                if matches!(&elem, Ty::Class(_, _, args) if args.contains(&Ty::Never)) {
+                    for x in elems {
+                        let t = self.infer(x);
+                        if t != elem && self.upcasts(&elem, &t) {
+                            elem = t;
+                        }
+                    }
                 }
                 let want = Expect::new(elem.clone());
                 for x in elems {

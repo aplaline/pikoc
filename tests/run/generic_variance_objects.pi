@@ -1,0 +1,8 @@
+// A `Promise<Dog>` is a `Promise<Animal>`: it only gives out values.
+// expect: Rex true
+class Animal {}
+class Dog extends Animal { public name: string = "Rex" }
+async function dog(): Promise<Dog> { new Dog() }
+const p: Promise<Animal> = dog()
+const a = await p
+if (a instanceof Dog) println(`${a.name} ${a instanceof Dog}`)

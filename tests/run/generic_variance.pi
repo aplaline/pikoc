@@ -1,0 +1,5 @@
+// What only gives out values may give out subclasses.
+// expect: 1 rejected
+async function one(): Promise<int> { 1 }
+const both = await Promise.allSettled([one(), Promise.reject<int>(new Error("no"))])
+println(`${both[0].value ?? 0} ${both[1].status}`)

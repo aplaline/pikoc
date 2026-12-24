@@ -998,3 +998,9 @@ fn fixes_of_default_imports() {
         );
     }
 }
+
+#[test]
+fn bigint_literals_use_the_import() {
+    let text = "import { BigInt } from \"std/math\"\nprintln(10n * 3n)\n";
+    assert_eq!(fixed("bigint_import", text), text);
+}

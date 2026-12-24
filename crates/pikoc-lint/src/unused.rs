@@ -133,6 +133,8 @@ fn imports(m: &ast::Module, text: &str, file: FileId, out: &mut Vec<Diagnostic>)
         })
         .filter_map(|t| match &t.kind {
             TokenKind::Ident(n) => Some(n.as_str()),
+            // (`10n` makes one.)
+            TokenKind::BigInt(_) => Some("BigInt"),
             _ => None,
         })
         .collect();

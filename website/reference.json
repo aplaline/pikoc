@@ -27285,7 +27285,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"hello\"], stdout: \"pipe\").spawn()\nprintln((await child.stdout.text()).trim())   // hello\nawait child.status()"
             }
           ],
-          "source": "process.pi:286",
+          "source": "process.pi:289",
           "members": [
             {
               "name": "name",
@@ -27293,7 +27293,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The stream's name (<code>\"stdin\"</code>, <code>\"stdout\"</code> or <code>\"stderr\"</code>), used in panics and as the <code>path</code> of\nits <code>IoError</code>s.</p>\n",
               "examples": [],
-              "source": "process.pi:290",
+              "source": "process.pi:293",
               "members": []
             },
             {
@@ -27307,7 +27307,7 @@
                   "code": "import { Reader, stdin } from \"std/process\"\n\nconst input: Reader = stdin   // `stdin` and a piped child's `stdout`/`stderr` are Readers\nprintln(input.name)           // stdin"
                 }
               ],
-              "source": "process.pi:309",
+              "source": "process.pi:312",
               "members": []
             },
             {
@@ -27321,7 +27321,7 @@
                   "code": "import { stdin } from \"std/process\"\n\nif (stdin.isTerminal) {\n  println(\"type something, then Ctrl-D\")   // when run from a terminal\n} else {\n  println(\"reading piped input\")           // with `echo hi | myprogram`\n}"
                 }
               ],
-              "source": "process.pi:328",
+              "source": "process.pi:331",
               "members": []
             },
             {
@@ -27335,7 +27335,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"streamed\"], stdout: \"pipe\").spawn()\nconst reader = child.stdout.readable.getReader()\nconst first = await reader.read()\nprintln(first.value?.length)   // 9\nawait child.status()"
                 }
               ],
-              "source": "process.pi:344",
+              "source": "process.pi:347",
               "members": []
             },
             {
@@ -27349,7 +27349,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"chunk\"], stdout: \"pipe\").spawn()\nconst bytes = await child.stdout.read()\nif (bytes != null) {\n  println(new TextDecoder().decode(bytes).trim())   // chunk\n}\nprintln(await child.stdout.read())   // null: the end\nawait child.status()"
                 }
               ],
-              "source": "process.pi:386",
+              "source": "process.pi:389",
               "members": []
             },
             {
@@ -27363,7 +27363,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"sleep\", [\"5\"], stdout: \"pipe\").spawn()\nconst pending = child.stdout.read()\nchild.stdout.close()\nprintln(await pending)   // null\nchild.kill()\nawait child.status()"
                 }
               ],
-              "source": "process.pi:425",
+              "source": "process.pi:428",
               "members": []
             },
             {
@@ -27377,7 +27377,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"hi\"], stdout: \"pipe\").spawn()\nconst chunk = await child.stdout.next()\nprintln(chunk?.length)   // 3\nawait child.status()"
                 }
               ],
-              "source": "process.pi:449",
+              "source": "process.pi:452",
               "members": []
             },
             {
@@ -27391,7 +27391,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"printf\", [\"a\\\\nb\\\\n\"], stdout: \"pipe\").spawn()\nlet total = 0\nfor await (const chunk of child.stdout) {\n  total += chunk.length\n}\nprintln(total)   // 4\nawait child.status()"
                 }
               ],
-              "source": "process.pi:468",
+              "source": "process.pi:471",
               "members": []
             },
             {
@@ -27405,7 +27405,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"printf\", [\"one\\\\ntwo\\\\n\"], stdout: \"pipe\").spawn()\nconst text = await child.stdout.text()\nprintln(text.split(\"\\n\").length)   // 3\nawait child.status()"
                 }
               ],
-              "source": "process.pi:493",
+              "source": "process.pi:496",
               "members": []
             }
           ]
@@ -27421,7 +27421,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"cat\", stdin: \"pipe\", stdout: \"pipe\").spawn()\nawait child.stdin.writeText(\"piped through cat\")\nchild.stdin.close()\nprintln(await child.stdout.text())   // piped through cat\nawait child.status()"
             }
           ],
-          "source": "process.pi:543",
+          "source": "process.pi:552",
           "members": [
             {
               "name": "name",
@@ -27429,7 +27429,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The stream's name (<code>\"stdin\"</code>, <code>\"stdout\"</code> or <code>\"stderr\"</code>), used in panics and as the <code>path</code> of\nits <code>IoError</code>s.</p>\n",
               "examples": [],
-              "source": "process.pi:547",
+              "source": "process.pi:556",
               "members": []
             },
             {
@@ -27443,7 +27443,7 @@
                   "code": "import { Writer, stdout } from \"std/process\"\n\nconst out: Writer = stdout   // `stdout`, `stderr` and a piped child's `stdin` are Writers\nprintln(out.name)            // stdout"
                 }
               ],
-              "source": "process.pi:566",
+              "source": "process.pi:575",
               "members": []
             },
             {
@@ -27457,7 +27457,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"cat\", stdin: \"pipe\", stdout: \"pipe\").spawn()\nconst writer = child.stdin.writable.getWriter()\nawait writer.write(new TextEncoder().encode(\"via a stream\"))\nawait writer.close()\nprintln(await child.stdout.text())   // via a stream\nawait child.status()"
                 }
               ],
-              "source": "process.pi:585",
+              "source": "process.pi:594",
               "members": []
             },
             {
@@ -27471,7 +27471,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst n = await stdout.write(new TextEncoder().encode(\"bytes\\n\"))   // bytes\nprintln(n)                                                           // 6"
                 }
               ],
-              "source": "process.pi:621",
+              "source": "process.pi:630",
               "members": []
             },
             {
@@ -27485,7 +27485,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nif (stdout.isTerminal) {\n  println(\"on a terminal\")         // when run from a terminal\n} else {\n  println(\"piped or redirected\")   // with `myprogram > out.txt`\n}"
                 }
               ],
-              "source": "process.pi:638",
+              "source": "process.pi:647",
               "members": []
             },
             {
@@ -27499,7 +27499,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst red = if (stdout.hasColors()) \"\\u{1b}[31merror\\u{1b}[0m\" else \"error\"\nprintln(red)   // error (in red on a colour terminal)"
                 }
               ],
-              "source": "process.pi:654",
+              "source": "process.pi:663",
               "members": []
             },
             {
@@ -27513,7 +27513,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst width = stdout.columns ?? 80\nprintln(\"-\".repeat(width))   // a line as wide as the terminal (80 when it isn't one)"
                 }
               ],
-              "source": "process.pi:670",
+              "source": "process.pi:679",
               "members": []
             },
             {
@@ -27527,7 +27527,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nprintln(stdout.rows ?? 24)   // the terminal's height, e.g. 50 (24 when it isn't one)"
                 }
               ],
-              "source": "process.pi:683",
+              "source": "process.pi:692",
               "members": []
             },
             {
@@ -27541,7 +27541,7 @@
                   "code": "import { stdout, stderr } from \"std/process\"\n\nawait stdout.writeText(\"no newline, \")\nawait stdout.writeText(\"then one\\n\")    // no newline, then one\nawait stderr.writeText(\"a warning\\n\")   // (on standard error) a warning"
                 }
               ],
-              "source": "process.pi:698",
+              "source": "process.pi:707",
               "members": []
             },
             {
@@ -27555,7 +27555,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"wc\", [\"-c\"], stdin: \"pipe\", stdout: \"pipe\").spawn()\nchild.stdin.writeText(\"12345\")\nchild.stdin.close()   // after the write: wc sees the end of its input\nprintln((await child.stdout.text()).trim())   // 5\nawait child.status()"
                 }
               ],
-              "source": "process.pi:715",
+              "source": "process.pi:724",
               "members": []
             }
           ]
@@ -27566,7 +27566,7 @@
           "signature": "const stdin",
           "doc": "<p>This process's standard input.</p>\n",
           "examples": [],
-          "source": "process.pi:770",
+          "source": "process.pi:779",
           "members": []
         },
         {
@@ -27575,7 +27575,7 @@
           "signature": "const stdout",
           "doc": "<p>This process's standard output: writes are in order with <code>print</code>.</p>\n",
           "examples": [],
-          "source": "process.pi:772",
+          "source": "process.pi:781",
           "members": []
         },
         {
@@ -27584,7 +27584,7 @@
           "signature": "const stderr",
           "doc": "<p>This process's standard error: writes are in order with <code>print</code>.</p>\n",
           "examples": [],
-          "source": "process.pi:774",
+          "source": "process.pi:783",
           "members": []
         },
         {
@@ -27593,7 +27593,7 @@
           "signature": "type Stdio = \"inherit\" | \"pipe\" | \"null\"",
           "doc": "<p>What a child's standard stream is connected to: this process's (<code>\"inherit\"</code>), a pipe to\nthis process (<code>\"pipe\"</code>), or nothing (<code>\"null\"</code>).</p>\n",
           "examples": [],
-          "source": "process.pi:778",
+          "source": "process.pi:787",
           "members": []
         },
         {
@@ -27607,7 +27607,7 @@
               "code": "import { Command, ExitStatus } from \"std/process\"\n\nconst s: ExitStatus = await Command.shell(\"exit 3\").status()\nprintln(s.success)   // false\nprintln(s.code)      // 3\nprintln(s.signal)    // null"
             }
           ],
-          "source": "process.pi:796",
+          "source": "process.pi:805",
           "members": [
             {
               "name": "success",
@@ -27615,7 +27615,7 @@
               "signature": "success: bool",
               "doc": "<p>Whether it exited with code 0 (and no signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:798",
+              "source": "process.pi:807",
               "members": []
             },
             {
@@ -27624,7 +27624,7 @@
               "signature": "code: i32",
               "doc": "<p>The exit code (128 + the signal's number when a signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:800",
+              "source": "process.pi:809",
               "members": []
             },
             {
@@ -27633,7 +27633,7 @@
               "signature": "signal: i32?",
               "doc": "<p>The number of the signal that ended it (on Windows, the one <code>kill</code> was given), or <code>null</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:802",
+              "source": "process.pi:811",
               "members": []
             }
           ]
@@ -27649,7 +27649,7 @@
               "code": "import { Command, Output } from \"std/process\"\n\nconst out: Output = await new Command(\"echo\", [\"hi\"]).output()\nprintln(out.success)          // true\nprintln(out.stdout.trim())    // hi\nprintln(out.stderr == \"\")     // true"
             }
           ],
-          "source": "process.pi:816",
+          "source": "process.pi:825",
           "members": [
             {
               "name": "success",
@@ -27657,7 +27657,7 @@
               "signature": "success: bool",
               "doc": "<p>Whether it exited with code 0 (and no signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:818",
+              "source": "process.pi:827",
               "members": []
             },
             {
@@ -27666,7 +27666,7 @@
               "signature": "code: i32",
               "doc": "<p>The exit code (128 + the signal's number when a signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:820",
+              "source": "process.pi:829",
               "members": []
             },
             {
@@ -27675,7 +27675,7 @@
               "signature": "signal: i32?",
               "doc": "<p>The number of the signal that ended it (on Windows, the one <code>kill</code> was given), or <code>null</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:822",
+              "source": "process.pi:831",
               "members": []
             },
             {
@@ -27684,7 +27684,7 @@
               "signature": "stdout: string",
               "doc": "<p>Everything it wrote to its standard output (<code>\"\"</code> when that wasn't piped).</p>\n",
               "examples": [],
-              "source": "process.pi:824",
+              "source": "process.pi:833",
               "members": []
             },
             {
@@ -27693,7 +27693,7 @@
               "signature": "stderr: string",
               "doc": "<p>Everything it wrote to its standard error (<code>\"\"</code> when that wasn't piped).</p>\n",
               "examples": [],
-              "source": "process.pi:826",
+              "source": "process.pi:835",
               "members": []
             }
           ]
@@ -27709,7 +27709,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"from a child\"], stdout: \"pipe\").spawn()\nprintln(child.pid > 0)                   // true\nprintln((await child.stdout.text()).trim())   // from a child\nprintln((await child.status()).success)  // true"
             }
           ],
-          "source": "process.pi:840",
+          "source": "process.pi:849",
           "members": [
             {
               "name": "pid",
@@ -27717,7 +27717,7 @@
               "signature": "public readonly pid: int",
               "doc": "<p>0 when it couldn't be started.</p>\n",
               "examples": [],
-              "source": "process.pi:842",
+              "source": "process.pi:851",
               "members": []
             },
             {
@@ -27726,7 +27726,7 @@
               "signature": "public readonly stdin: Writer",
               "doc": "<p>Its standard input, when spawned with <code>stdin: \"pipe\"</code> (writing to it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:844",
+              "source": "process.pi:853",
               "members": []
             },
             {
@@ -27735,7 +27735,7 @@
               "signature": "public readonly stdout: Reader",
               "doc": "<p>Its standard output, when spawned with <code>stdout: \"pipe\"</code> (reading it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:846",
+              "source": "process.pi:855",
               "members": []
             },
             {
@@ -27744,7 +27744,7 @@
               "signature": "public readonly stderr: Reader",
               "doc": "<p>Its standard error, when spawned with <code>stderr: \"pipe\"</code> (reading it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:848",
+              "source": "process.pi:857",
               "members": []
             },
             {
@@ -27758,7 +27758,7 @@
                   "code": "import { Command, Child } from \"std/process\"\n\nconst child: Child = new Command(\"true\").spawn()   // Command.spawn makes Children\nprintln((await child.status()).code)               // 0"
                 }
               ],
-              "source": "process.pi:864",
+              "source": "process.pi:873",
               "members": []
             },
             {
@@ -27772,7 +27772,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"true\").spawn()\nconst s = await child.status()\nprintln(s.success)   // true\nprintln(s.code)      // 0"
                 }
               ],
-              "source": "process.pi:892",
+              "source": "process.pi:901",
               "members": []
             },
             {
@@ -27786,7 +27786,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = Command.shell(\"echo out; echo err >&2\", stdout: \"pipe\", stderr: \"pipe\").spawn()\nconst o = await child.output()\nprintln(o.stdout.trim())   // out\nprintln(o.stderr.trim())   // err"
                 }
               ],
-              "source": "process.pi:931",
+              "source": "process.pi:940",
               "members": []
             },
             {
@@ -27800,7 +27800,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"sleep\", [\"10\"]).spawn()\nchild.kill()\nconst s = await child.status()\nprintln(s.signal)   // 15\nprintln(s.code)     // 143"
                 }
               ],
-              "source": "process.pi:960",
+              "source": "process.pi:972",
               "members": []
             }
           ]
@@ -27816,7 +27816,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst out = await new Command(\"echo\", [\"one\", \"two\"]).output()\nprintln(out.stdout.trim())   // one two"
             }
           ],
-          "source": "process.pi:981",
+          "source": "process.pi:993",
           "members": [
             {
               "name": "program",
@@ -27824,7 +27824,7 @@
               "signature": "public readonly program: string",
               "doc": "<p>The program to run: a path, or a name looked up in <code>PATH</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:983",
+              "source": "process.pi:995",
               "members": []
             },
             {
@@ -27833,7 +27833,7 @@
               "signature": "public readonly args: string[]",
               "doc": "<p>The arguments after the program.</p>\n",
               "examples": [],
-              "source": "process.pi:985",
+              "source": "process.pi:997",
               "members": []
             },
             {
@@ -27847,7 +27847,7 @@
                   "code": "import { Command } from \"std/process\"\nimport { tmpDir } from \"std/os\"\n\nconst vars = new Map<string, string>()\nvars.set(\"NAME\", \"Ada\")\nconst cmd = new Command(\"/bin/sh\", [\"-c\", \"echo $NAME in $(pwd)\"], cwd: tmpDir(), env: vars)\nprintln((await cmd.output()).stdout.trim())   // e.g. Ada in /tmp"
                 }
               ],
-              "source": "process.pi:1010",
+              "source": "process.pi:1022",
               "members": []
             },
             {
@@ -27861,7 +27861,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst out = await Command.shell(\"echo a | tr a b\").output()\nprintln(out.stdout.trim())   // b"
                 }
               ],
-              "source": "process.pi:1032",
+              "source": "process.pi:1044",
               "members": []
             },
             {
@@ -27875,7 +27875,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"spawned\"], stdout: \"pipe\").spawn()\nprintln((await child.stdout.text()).trim())   // spawned\nawait child.status()"
                 }
               ],
-              "source": "process.pi:1057",
+              "source": "process.pi:1069",
               "members": []
             },
             {
@@ -27889,7 +27889,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst out = await new Command(\"ls\", [\"/\"]).output()\nprintln(out.success)                     // true\nprintln(out.stdout.split(\"\\n\").length > 1)   // true"
                 }
               ],
-              "source": "process.pi:1129",
+              "source": "process.pi:1141",
               "members": []
             },
             {
@@ -27903,7 +27903,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst s = await new Command(\"true\").status()\nprintln(s.success)   // true\nconst f = await new Command(\"false\").status()\nprintln(f.code)      // 1"
                 }
               ],
-              "source": "process.pi:1144",
+              "source": "process.pi:1156",
               "members": []
             }
           ]

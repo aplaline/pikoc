@@ -250,12 +250,15 @@ struct __PResult {
 
 /// Runs job `op` (an `IoError` naming `name` when it fails).
 function __pjob<T>(op: int, a: int, b: int, c: int, t: string, name: string,
-  read: (res: __PResult) => T): Promise<T, IoError> {
+  read: (res: __PResult) => T, failed: (() => void)? = null): Promise<T, IoError> {
   const p = new Promise<T, IoError>()
   __ioSubmit(op, a, b, c, "", t, (job: int) => {
     const r = __io(102, job, 0, 0, "", "")
     const r2 = __io(103, job, 0, 0, "", "")
     if (r < 0) {
+      if (failed != null) {
+        failed()
+      }
       p.__reject(new IoError(name, `${__what(r, r2)}: ${name}`, __kinds[__kind(r)]))
     } else {
       p.__resolve(read({ r, r2, job }))
@@ -401,7 +404,7 @@ export class Reader implements AsyncIterable<Uint8Array, IoError> {
       } else {
         new Uint8Array(new ArrayBuffer(res.r, res.r2, true), 0, res.r2)
       }
-    })
+    }, () => this.failed())
     this.job = __lastJob
     return p
   }
@@ -502,7 +505,13 @@ export class Reader implements AsyncIterable<Uint8Array, IoError> {
       this.reading = false
       this.finish()
       __io_text(res.job)
-    })
+    }, () => this.failed())
+  }
+
+  /// A read that failed is the last one: the descriptor goes.
+  failed(): void {
+    this.reading = false
+    this.finish()
   }
 }
 
@@ -931,6 +940,9 @@ export class Child {
   public async output(): Promise<Output> throws ProcessError {
     const out = stdout.__rest()
     const err = stderr.__rest()
+    // (One that fails before it's awaited below isn't unhandled.)
+    out.__onSettle(() => {})
+    err.__onSettle(() => {})
     const s = await status()
     let o = ""
     let e = ""

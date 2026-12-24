@@ -123,6 +123,8 @@ void pikoc_loop_wait(int64_t ms) {
     return;
 #endif
     if (ms == 0) return;
+    /* (The system refuses a wait it finds too long, which would spin; the loop waits again.) */
+    if (ms > 1000000000) ms = 1000000000;
 #if defined(__APPLE__)
     struct kevent ev;
     struct timespec timeout = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};

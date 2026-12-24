@@ -5669,5 +5669,15 @@ static int64_t js_text_job(Queue *q, int32_t h) {
 PikocStr *pikoc_io_text(int64_t id) {
     Job *j = taken(id);
     if (!j || !j->text) return pikoc_str_new("", 0);
+    if (!valid_utf8((const unsigned char *)j->text, j->text_len)) {
+        /* What the OS gives (arguments, variables, file names) can be any bytes, but a string
+         * is always UTF-8: walking one that isn't reads past its end. */
+        Queue *q = queue();
+        int64_t clean = decode_utf8(q, (const unsigned char *)j->text, j->text_len, 0);
+        Job *k = taken(clean);
+        PikocStr *r = pikoc_str_new(k->text, (int64_t)k->text_len);
+        pikoc_io(104, clean, 0, 0, NULL, NULL);
+        return r;
+    }
     return pikoc_str_new(j->text, (int64_t)j->text_len);
 }

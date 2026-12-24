@@ -220,7 +220,10 @@ fn clang_resource_dir() -> Option<std::path::PathBuf> {
 fn main() -> ExitCode {
     // pikoc's own clang and archiver (decision 298), run by the driver as `pikoc clang …` and
     // `pikoc ar rcsD <out> <members>…`; not subcommands for users.
-    let args: Vec<String> = std::env::args().collect();
+    // (Lossily: `args()` panics for one that isn't UTF-8.)
+    let args: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     match args.get(1).map(String::as_str) {
         Some("clang") if pikoc_clang::AVAILABLE => {
             let mut cargs = args[2..].to_vec();

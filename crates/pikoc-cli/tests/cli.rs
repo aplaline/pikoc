@@ -133,3 +133,47 @@ fn a_crash_after_the_tests_fails_the_file() {
         "{stdout}"
     );
 }
+
+/// Arguments and variables that aren't UTF-8 reach a program with U+FFFD for each bad sequence.
+#[cfg(unix)]
+#[test]
+fn arguments_and_variables_that_are_not_utf8() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let dir = std::env::temp_dir().join(format!("pikoc-not-utf8-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("main.pi");
+    std::fs::write(
+        &file,
+        "import { args, env } from \"std/process\"\nconst v = env.get(\"BAD\") ?? \"\"\nprintln(`${v} ${v.length} ${args.join(\",\")}`)\n",
+    )
+    .unwrap();
+    let app = dir.join("app");
+    let built = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+        .arg("build")
+        .arg(&file)
+        .arg("-o")
+        .arg(&app)
+        .output()
+        .expect("run pikoc build");
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let bad = OsStr::from_bytes(b"a\xffb");
+    let native = Command::new(&app).arg(bad).env("BAD", bad).output();
+    let native = native.expect("run the program");
+    assert_eq!(
+        String::from_utf8_lossy(&native.stdout),
+        "a\u{fffd}b 3 a\u{fffd}b\n"
+    );
+    let interp = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+        .args(["run", "--interp"])
+        .arg(&file)
+        .env("BAD", bad)
+        .output()
+        .expect("run pikoc run");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(String::from_utf8_lossy(&interp.stdout), "a\u{fffd}b 3 \n");
+}

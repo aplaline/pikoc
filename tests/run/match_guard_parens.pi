@@ -1,0 +1,18 @@
+// A guard in parentheses, whose `=>` is the arm's. (It was read as an arrow function.)
+// expect: yes 12 big
+// expect: found no
+const ready = true
+const a = match (3) {
+  3 if (ready) => "yes"
+  _ => "no"
+}
+function f(n: int): string {
+  return match (n) {
+    x if (x > 9) && (x < 20) => `${x}`
+    x if ((x > 20)) => "big"
+    x if ([1, 2].some((y) => y == x)) => "found"
+    _ => "no"
+  }
+}
+println(`${a} ${f(12)} ${f(30)}`)
+println(`${f(2)} ${f(3)}`)

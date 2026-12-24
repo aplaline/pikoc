@@ -1145,20 +1145,9 @@ impl Parser {
     /// `(params): Ret => body`, or a parenthesized expression.
     fn paren_or_arrow(&mut self, flags: FnFlags) -> Expr {
         let start = self.span();
-        let head = self.speculate(Guess::Arrow, |p| {
-            let params = p.params()?;
-            let ret = if p.eat(Punct::Colon) {
-                Some(p.ty_no_union())
-            } else {
-                None
-            };
-            let throws = if p.eat_kw(Kw::Throws) {
-                Some(p.ty())
-            } else {
-                None
-            };
-            p.at(Punct::FatArrow).then_some((params, ret, throws))
-        });
+        // In a match guard, `if (ready) => …` is the arm's arrow.
+        let guard = self.in_guard && !flags.is_async;
+        let head = if guard { None } else { self.arrow_head() };
         if let Some((params, ret, throws)) = head {
             self.bump(); // =>
             let body = self.arrow_body();
@@ -1181,9 +1170,29 @@ impl Parser {
             return mk(ExprKind::Error, start);
         }
         let open = self.bump().span;
+        let saved = std::mem::replace(&mut self.in_guard, false);
         let inner = self.expr();
+        self.in_guard = saved;
         self.expect_close(Punct::RParen, open);
         mk(ExprKind::Paren(Box::new(inner)), open.to(self.prev_span()))
+    }
+
+    /// `(params): Ret throws E`, if `=>` follows.
+    fn arrow_head(&mut self) -> Option<(Vec<Param>, Option<Type>, Option<Type>)> {
+        self.speculate(Guess::Arrow, |p| {
+            let params = p.params()?;
+            let ret = if p.eat(Punct::Colon) {
+                Some(p.ty_no_union())
+            } else {
+                None
+            };
+            let throws = if p.eat_kw(Kw::Throws) {
+                Some(p.ty())
+            } else {
+                None
+            };
+            p.at(Punct::FatArrow).then_some((params, ret, throws))
+        })
     }
 
     fn function_expr(&mut self, is_async: bool) -> Expr {

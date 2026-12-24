@@ -144,43 +144,54 @@ impl Parser {
                     return f;
                 }
                 let open = self.bump().span;
-                let inner = self.ty();
+                let inner = self.enclosed(Parser::ty);
                 self.expect_close(Punct::RParen, open);
                 inner
             }
-            TokenKind::Punct(Punct::LBracket) => {
-                let open = self.bump().span;
-                if self.eat(Punct::RBracket) {
-                    return mk(TypeKind::Tuple(Vec::new()), open.to(self.prev_span()));
-                }
-                let first = self.ty();
-                if self.eat(Punct::Semi) {
-                    let len = self.expr();
-                    self.expect_close(Punct::RBracket, open);
-                    return mk(
-                        TypeKind::Fixed {
-                            elem: Box::new(first),
-                            len: Box::new(len),
-                        },
-                        open.to(self.prev_span()),
-                    );
-                }
-                let mut elems = vec![first];
-                while self.eat(Punct::Comma) {
-                    if self.at(Punct::RBracket) {
-                        break;
-                    }
-                    elems.push(self.ty());
-                }
-                self.expect_close(Punct::RBracket, open);
-                mk(TypeKind::Tuple(elems), open.to(self.prev_span()))
-            }
-            TokenKind::Punct(Punct::LBrace) => self.object_type(),
+            TokenKind::Punct(Punct::LBracket) => self.enclosed(Parser::bracket_type),
+            TokenKind::Punct(Punct::LBrace) => self.enclosed(Parser::object_type),
             _ => {
                 self.error_expected("a type");
                 mk(TypeKind::Error, start)
             }
         }
+    }
+
+    /// Runs `f` on what's in brackets, where a `?` can't be a ternary's around them.
+    fn enclosed<T>(&mut self, f: impl FnOnce(&mut Parser) -> T) -> T {
+        let saved = std::mem::replace(&mut self.in_expr_type, false);
+        let r = f(self);
+        self.in_expr_type = saved;
+        r
+    }
+
+    /// `[A, B]` or `[T; N]`.
+    fn bracket_type(&mut self) -> Type {
+        let open = self.bump().span;
+        if self.eat(Punct::RBracket) {
+            return mk(TypeKind::Tuple(Vec::new()), open.to(self.prev_span()));
+        }
+        let first = self.ty();
+        if self.eat(Punct::Semi) {
+            let len = self.expr();
+            self.expect_close(Punct::RBracket, open);
+            return mk(
+                TypeKind::Fixed {
+                    elem: Box::new(first),
+                    len: Box::new(len),
+                },
+                open.to(self.prev_span()),
+            );
+        }
+        let mut elems = vec![first];
+        while self.eat(Punct::Comma) {
+            if self.at(Punct::RBracket) {
+                break;
+            }
+            elems.push(self.ty());
+        }
+        self.expect_close(Punct::RBracket, open);
+        mk(TypeKind::Tuple(elems), open.to(self.prev_span()))
     }
 
     /// `(a: A, b?: B, ...c: C[]) => R throws E`; also accepts unnamed parameters `(A) => R`.
@@ -205,7 +216,7 @@ impl Parser {
             } else {
                 (None, false)
             };
-            let ty = self.ty();
+            let ty = self.enclosed(Parser::ty);
             params.push(FnTypeParam {
                 name,
                 ty,
@@ -279,6 +290,10 @@ impl Parser {
     /// `<A, B>` in a type or call. Numeric literals become [`TypeKind::Const`]. Returns `None`
     /// (with an error) if the list doesn't close.
     pub(crate) fn type_args(&mut self) -> Option<Vec<Type>> {
+        self.enclosed(Parser::type_args_inner)
+    }
+
+    fn type_args_inner(&mut self) -> Option<Vec<Type>> {
         let open = self.span();
         if !self.eat(Punct::Lt) {
             return None;

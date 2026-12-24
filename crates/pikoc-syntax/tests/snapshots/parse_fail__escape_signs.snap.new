@@ -1,0 +1,22 @@
+---
+source: crates/pikoc-syntax/tests/parse_fail.rs
+assertion_line: 29
+expression: "render_all(&diags, &sm)"
+---
+error[E0003]: `\x` takes two hex digits up to 7F
+  ┌─ parse/escape_signs.pi:5:10
+  │
+5 │ println("\x+5")
+  │          ^^^^ invalid escape
+
+error[E0003]: invalid unicode escape
+  ┌─ parse/escape_signs.pi:6:10
+  │
+6 │ println("\u+123")
+  │          ^^ invalid escape
+
+error[E0003]: invalid unicode escape
+  ┌─ parse/escape_signs.pi:7:10
+  │
+7 │ println("\u{+41}")
+  │          ^^ invalid escape

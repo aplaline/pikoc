@@ -1860,7 +1860,10 @@ class Blob {
   constructor(parts: BlobPart[] = [], type: string = "") {
     // (One copy of everything: a blob doesn't change when its parts do.)
     this.__bytes = __concatBytes(parts.map((p) => __partBytes(p)))
-    this.type = type.toLowerCase()
+    // (As the File API says: a line end in it would start a header of its own in a form's body.)
+    let ascii = true
+    for (const c of type) if (c < ' ' || c > '~') ascii = false
+    this.type = if (ascii) type.toLowerCase() else ""
   }
 
   /// How many bytes it holds.
@@ -2258,7 +2261,20 @@ function __indexOfBytes(hay: Uint8Array, needle: Uint8Array, from: int): int {
 
 /// A `Content-Disposition` header's parameter (`name`, `filename`), unquoted, or `null`.
 function __dispositionParam(header: string, key: string): string? {
-  for (const param of header.split(";")) {
+  // (A `;` inside quotes is part of a value; a quote itself is written `%22`, as browsers do.)
+  const params: string[] = []
+  let start = 0
+  let quoted = false
+  for (let i = 0; i < header.length; i++) {
+    const c = header[i]
+    if (c == '"') quoted = !quoted
+    if (c == ';' && !quoted) {
+      params.push(header.slice(start, i))
+      start = i + 1
+    }
+  }
+  params.push(header.slice(start))
+  for (const param of params) {
     const p = param.trim()
     const eq = p.indexOf("=")
     if (eq > 0 && p.slice(0, eq).trim().toLowerCase() == key) {

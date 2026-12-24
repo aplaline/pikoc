@@ -1,0 +1,23 @@
+// Removing a tree takes links in it, not what they lead to, and works for a path with a `/` at
+// its end.
+// expect: gone kept
+// expect: gone kept
+// expect: a link: gone kept
+import { exists, mkdir, readText, remove, symlink, writeText } from "std/fs"
+async function check(path: string): Promise<string> throws IoError {
+  return `${if (await exists(path)) "there" else "gone"} ${await readText("rt-out/keep.txt")}`
+}
+await mkdir("rt-out")
+await writeText("rt-out/keep.txt", "kept")
+for (const end of ["", "/"]) {
+  await mkdir("rt/a/b/c", true)
+  await writeText("rt/a/b/f.txt", "x")
+  await symlink("../../rt-out", "rt/a/out")
+  await symlink("nowhere", "rt/a/dangling")
+  await remove(`rt${end}`, true)
+  println(await check("rt"))
+}
+await symlink("rt-out", "rt-link")
+await remove("rt-link", true)
+println(`a link: ${await check("rt-link")}`)
+await remove("rt-out", true)

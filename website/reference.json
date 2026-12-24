@@ -591,7 +591,7 @@
               "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const params: Algorithm = { name: \"AES-GCM\", iv: crypto.getRandomValues(new Uint8Array(12)) }\n  const sealed = await crypto.subtle.encrypt(params, key, new TextEncoder().encode(\"hi\"))\n  println(sealed.length)   // 18 (2 bytes of ciphertext + a 16-byte tag)\n}"
             }
           ],
-          "source": "core/crypto.pi:234",
+          "source": "core/crypto.pi:236",
           "members": [
             {
               "name": "name",
@@ -599,7 +599,7 @@
               "signature": "name: string",
               "doc": "<p>The algorithm's name (<code>\"AES-GCM\"</code>, <code>\"HMAC\"</code>, <code>\"ECDSA\"</code>, <code>\"ECDH\"</code>, <code>\"HKDF\"</code>, <code>\"PBKDF2\"</code>; any\ncase), or, for <code>digest</code>, the hash's.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:237",
+              "source": "core/crypto.pi:239",
               "members": []
             },
             {
@@ -608,7 +608,7 @@
               "signature": "hash?: string",
               "doc": "<p>The hash (<code>\"SHA-256\"</code>, …) for HMAC, ECDSA, HKDF and PBKDF2. HMAC falls back on the key's.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:239",
+              "source": "core/crypto.pi:241",
               "members": []
             },
             {
@@ -617,7 +617,7 @@
               "signature": "namedCurve?: string",
               "doc": "<p>The curve for <code>generateKey</code> and <code>importKey</code> of ECDSA (<code>\"P-256\"</code>, <code>\"P-384\"</code>) and ECDH keys\n(also <code>\"X25519\"</code>).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:242",
+              "source": "core/crypto.pi:244",
               "members": []
             },
             {
@@ -626,7 +626,7 @@
               "signature": "length?: int",
               "doc": "<p>The key length in bits for <code>generateKey</code> (AES-GCM: 128, 192 or 256; HMAC: 256 unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:244",
+              "source": "core/crypto.pi:246",
               "members": []
             },
             {
@@ -635,7 +635,7 @@
               "signature": "iv?: Uint8Array",
               "doc": "<p>AES-GCM's nonce (required; 12 bytes is usual), or AES-CBC's initialization vector (16\nbytes).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:247",
+              "source": "core/crypto.pi:249",
               "members": []
             },
             {
@@ -644,7 +644,7 @@
               "signature": "counter?: Uint8Array",
               "doc": "<p>AES-CTR's initial counter block (16 bytes); <code>length</code> is then how many of its rightmost\nbits count up (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:250",
+              "source": "core/crypto.pi:252",
               "members": []
             },
             {
@@ -653,7 +653,7 @@
               "signature": "additionalData?: Uint8Array",
               "doc": "<p>AES-GCM's authenticated, unencrypted data (none unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:252",
+              "source": "core/crypto.pi:254",
               "members": []
             },
             {
@@ -662,7 +662,7 @@
               "signature": "tagLength?: int",
               "doc": "<p>AES-GCM's tag length in bits: only 128 (the default) is supported.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:254",
+              "source": "core/crypto.pi:256",
               "members": []
             },
             {
@@ -671,7 +671,7 @@
               "signature": "public?: CryptoKey",
               "doc": "<p>ECDH's peer public key, for <code>deriveBits</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:256",
+              "source": "core/crypto.pi:258",
               "members": []
             },
             {
@@ -680,7 +680,7 @@
               "signature": "salt?: Uint8Array",
               "doc": "<p>The HKDF or PBKDF2 salt (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:258",
+              "source": "core/crypto.pi:260",
               "members": []
             },
             {
@@ -689,7 +689,7 @@
               "signature": "info?: Uint8Array",
               "doc": "<p>HKDF's context info (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:260",
+              "source": "core/crypto.pi:262",
               "members": []
             },
             {
@@ -698,7 +698,7 @@
               "signature": "iterations?: int",
               "doc": "<p>PBKDF2's iteration count.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:262",
+              "source": "core/crypto.pi:264",
               "members": []
             },
             {
@@ -707,7 +707,7 @@
               "signature": "modulusLength?: int",
               "doc": "<p>RSA key generation: the modulus's length in bits (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:264",
+              "source": "core/crypto.pi:266",
               "members": []
             },
             {
@@ -716,7 +716,7 @@
               "signature": "publicExponent?: Uint8Array",
               "doc": "<p>RSA key generation: the public exponent (big-endian; 65537 when not given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:266",
+              "source": "core/crypto.pi:268",
               "members": []
             },
             {
@@ -725,7 +725,7 @@
               "signature": "saltLength?: int",
               "doc": "<p>RSA-PSS: the salt's length in bytes.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:268",
+              "source": "core/crypto.pi:270",
               "members": []
             },
             {
@@ -734,7 +734,7 @@
               "signature": "label?: Uint8Array",
               "doc": "<p>RSA-OAEP: the label (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:270",
+              "source": "core/crypto.pi:272",
               "members": []
             }
           ]
@@ -1256,7 +1256,7 @@
                   "code": "println(new Blob([\"héllo\"]).size)   // 6"
                 }
               ],
-              "source": "core/fetch.pi:1872",
+              "source": "core/fetch.pi:1875",
               "members": []
             },
             {
@@ -1270,7 +1270,7 @@
                   "code": "println(await new Blob([\"hi\"]).text())   // hi"
                 }
               ],
-              "source": "core/fetch.pi:1882",
+              "source": "core/fetch.pi:1885",
               "members": []
             },
             {
@@ -1284,7 +1284,7 @@
                   "code": "const bytes = await new Blob([\"ab\"]).bytes()\nprintln(bytes.get(0))   // 97"
                 }
               ],
-              "source": "core/fetch.pi:1893",
+              "source": "core/fetch.pi:1896",
               "members": []
             },
             {
@@ -1298,7 +1298,7 @@
                   "code": "const buf = await new Blob([\"abc\"]).arrayBuffer()\nprintln(buf.byteLength)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1904",
+              "source": "core/fetch.pi:1907",
               "members": []
             },
             {
@@ -1312,7 +1312,7 @@
                   "code": "const b = new Blob([\"hello\"])\nprintln(await b.slice(1, 3).text())   // el\nprintln(await b.slice(-2).text())     // lo"
                 }
               ],
-              "source": "core/fetch.pi:1917",
+              "source": "core/fetch.pi:1920",
               "members": []
             },
             {
@@ -1326,7 +1326,7 @@
                   "code": "for await (const chunk of new Blob([\"abc\"]).stream()) {\n  println(chunk.length)   // 3\n}"
                 }
               ],
-              "source": "core/fetch.pi:1931",
+              "source": "core/fetch.pi:1934",
               "members": []
             }
           ]
@@ -1833,7 +1833,7 @@
               "code": "const id = crypto.randomUUID()\nprintln(id.length)   // 36\nconst bytes = crypto.getRandomValues(new Uint8Array(4))\nprintln(bytes.length)   // 4"
             }
           ],
-          "source": "core/crypto.pi:1414",
+          "source": "core/crypto.pi:1417",
           "members": [
             {
               "name": "subtle",
@@ -1841,7 +1841,7 @@
               "signature": "subtle: SubtleCrypto",
               "doc": "<p>Web Crypto's asynchronous operations (keys, signatures, encryption, derivation).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:1416",
+              "source": "core/crypto.pi:1419",
               "members": []
             },
             {
@@ -1855,7 +1855,7 @@
                   "code": "const nonce = crypto.getRandomValues(new Uint8Array(12))\nprintln(nonce.length)   // 12 (random bytes, different each run)"
                 }
               ],
-              "source": "core/crypto.pi:1426",
+              "source": "core/crypto.pi:1429",
               "members": []
             },
             {
@@ -1869,7 +1869,7 @@
                   "code": "const id = crypto.randomUUID()\nprintln(id)          // e.g. 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed\nprintln(id[14])      // 4 (the version)"
                 }
               ],
-              "source": "core/crypto.pi:1441",
+              "source": "core/crypto.pi:1444",
               "members": []
             }
           ]
@@ -1923,7 +1923,7 @@
               "code": "const raw = new TextEncoder().encode(\"secret\")\nconst key = await crypto.subtle.importKey(\"raw\", raw, { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"])\nprintln(key.type)                   // secret\nprintln(key.algorithm.name)         // HMAC\nprintln(key.algorithm.length)       // 48\nprintln(key.usages.join(\", \"))      // sign"
             }
           ],
-          "source": "core/crypto.pi:154",
+          "source": "core/crypto.pi:156",
           "members": [
             {
               "name": "type",
@@ -1931,7 +1931,7 @@
               "signature": "public readonly type: string",
               "doc": "<p><code>\"secret\"</code>, <code>\"private\"</code> or <code>\"public\"</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:156",
+              "source": "core/crypto.pi:158",
               "members": []
             },
             {
@@ -1940,7 +1940,7 @@
               "signature": "public readonly extractable: bool",
               "doc": "<p>Whether <code>exportKey</code> may export a non-public key's bytes.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:158",
+              "source": "core/crypto.pi:160",
               "members": []
             },
             {
@@ -1949,7 +1949,7 @@
               "signature": "public readonly algorithm: KeyAlgorithm",
               "doc": "<p>The algorithm the key is for, with its hash, curve or length.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:160",
+              "source": "core/crypto.pi:162",
               "members": []
             },
             {
@@ -1958,7 +1958,7 @@
               "signature": "public readonly usages: string[]",
               "doc": "<p>What the key may be used for (<code>\"sign\"</code>, <code>\"verify\"</code>, <code>\"encrypt\"</code>, <code>\"decrypt\"</code>,\n<code>\"deriveBits\"</code>): another use rejects with an <code>\"InvalidAccess\"</code> <code>CryptoError</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:163",
+              "source": "core/crypto.pi:165",
               "members": []
             },
             {
@@ -1972,7 +1972,7 @@
                   "code": "const alg: KeyAlgorithm = { name: \"HMAC\", hash: \"SHA-256\", length: 128 }\nconst key = new CryptoKey(\"secret\", true, alg, [\"sign\", \"verify\"], new Uint8Array(16))\nprintln(key.extractable)   // true\nprintln(key.type)          // secret"
                 }
               ],
-              "source": "core/crypto.pi:177",
+              "source": "core/crypto.pi:179",
               "members": []
             }
           ]
@@ -1988,7 +1988,7 @@
               "code": "const pair = await crypto.subtle.generateKey({ name: \"ECDH\", namedCurve: \"X25519\" }, false, [\"deriveBits\"])\nif (pair is CryptoKeyPair) {\n  println(pair.publicKey.type)    // public\n  println(pair.privateKey.type)   // private\n}"
             }
           ],
-          "source": "core/crypto.pi:323",
+          "source": "core/crypto.pi:325",
           "members": [
             {
               "name": "publicKey",
@@ -1996,7 +1996,7 @@
               "signature": "publicKey: CryptoKey",
               "doc": "<p>The public key (always extractable).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:325",
+              "source": "core/crypto.pi:327",
               "members": []
             },
             {
@@ -2005,7 +2005,7 @@
               "signature": "privateKey: CryptoKey",
               "doc": "<p>The private key (extractable as <code>generateKey</code> was told).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:327",
+              "source": "core/crypto.pi:329",
               "members": []
             }
           ]
@@ -3824,7 +3824,7 @@
               "code": "const f = new File([\"hello\"], \"hello.txt\", { type: \"text/plain\" })\nprintln(`${f.name} ${f.size} ${f.type}`)   // hello.txt 5 text/plain"
             }
           ],
-          "source": "core/fetch.pi:1958",
+          "source": "core/fetch.pi:1961",
           "members": [
             {
               "name": "name",
@@ -3832,7 +3832,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The file's name.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1960",
+              "source": "core/fetch.pi:1963",
               "members": []
             },
             {
@@ -3841,7 +3841,7 @@
               "signature": "public readonly lastModified: int",
               "doc": "<p>When it was last modified, in milliseconds since the epoch.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1962",
+              "source": "core/fetch.pi:1965",
               "members": []
             },
             {
@@ -3855,7 +3855,7 @@
                   "code": "println(new File([new Uint8Array(3)], \"data.bin\").size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1970",
+              "source": "core/fetch.pi:1973",
               "members": []
             }
           ]
@@ -3871,7 +3871,7 @@
               "code": "const opts: FilePropertyBag = { type: \"text/plain\", lastModified: 0 }\nprintln(new File([\"hi\"], \"a.txt\", opts).lastModified)   // 0"
             }
           ],
-          "source": "core/fetch.pi:1943",
+          "source": "core/fetch.pi:1946",
           "members": [
             {
               "name": "type",
@@ -3879,7 +3879,7 @@
               "signature": "type?: string",
               "doc": "<p>The media type (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1945",
+              "source": "core/fetch.pi:1948",
               "members": []
             },
             {
@@ -3888,7 +3888,7 @@
               "signature": "lastModified?: int",
               "doc": "<p>When it was last modified (now unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1947",
+              "source": "core/fetch.pi:1950",
               "members": []
             }
           ]
@@ -4255,7 +4255,7 @@
               "code": "const form = new FormData()\nform.append(\"tag\", \"a\")\nform.append(\"tag\", \"b\")\nform.set(\"name\", \"ann\")\nprintln(form.getAll(\"tag\").length)   // 2\nprintln(form.get(\"name\"))            // ann"
             }
           ],
-          "source": "core/fetch.pi:1992",
+          "source": "core/fetch.pi:1995",
           "members": [
             {
               "name": "constructor",
@@ -4268,7 +4268,7 @@
                   "code": "println(new FormData().has(\"x\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:2002",
+              "source": "core/fetch.pi:2005",
               "members": []
             },
             {
@@ -4282,7 +4282,7 @@
                   "code": "const form = new FormData()\nform.append(\"q\", \"pikoc\")\nmatch (form.get(\"q\")) {\n  s: string => println(s)   // pikoc\n  _ => println(\"no q\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:2015",
+              "source": "core/fetch.pi:2018",
               "members": []
             },
             {
@@ -4296,7 +4296,7 @@
                   "code": "const form = new FormData()\nform.append(\"doc\", new Blob([\"x\"]), \"x.txt\")\nmatch (form.get(\"doc\")) {\n  f: File => println(f.name)   // x.txt\n  _ => println(\"not a file\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:2030",
+              "source": "core/fetch.pi:2033",
               "members": []
             },
             {
@@ -4310,7 +4310,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"a\", \"2\")\nform.set(\"a\", \"3\")\nprintln(form.getAll(\"a\").length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2044",
+              "source": "core/fetch.pi:2047",
               "members": []
             },
             {
@@ -4324,7 +4324,7 @@
                   "code": "const form = new FormData()\nform.set(\"f\", new Blob([\"y\"]), \"y.txt\")\nprintln(form.has(\"f\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:2056",
+              "source": "core/fetch.pi:2059",
               "members": []
             },
             {
@@ -4338,7 +4338,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.delete(\"a\")\nprintln(form.has(\"a\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:2087",
+              "source": "core/fetch.pi:2090",
               "members": []
             },
             {
@@ -4352,7 +4352,7 @@
                   "code": "const form = new FormData()\nprintln(form.get(\"missing\"))   // null"
                 }
               ],
-              "source": "core/fetch.pi:2098",
+              "source": "core/fetch.pi:2101",
               "members": []
             },
             {
@@ -4366,7 +4366,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nform.append(\"x\", \"2\")\nprintln(form.getAll(\"x\").length)   // 2"
                 }
               ],
-              "source": "core/fetch.pi:2114",
+              "source": "core/fetch.pi:2117",
               "members": []
             },
             {
@@ -4380,7 +4380,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nprintln(form.has(\"x\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:2128",
+              "source": "core/fetch.pi:2131",
               "members": []
             },
             {
@@ -4394,7 +4394,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"b\", \"2\")\nprintln(form.keys().toArray().join(\",\"))   // a,b"
                 }
               ],
-              "source": "core/fetch.pi:2141",
+              "source": "core/fetch.pi:2144",
               "members": []
             },
             {
@@ -4408,7 +4408,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.values().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2153",
+              "source": "core/fetch.pi:2156",
               "members": []
             },
             {
@@ -4422,7 +4422,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.entries().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2165",
+              "source": "core/fetch.pi:2168",
               "members": []
             },
             {
@@ -4436,7 +4436,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nfor (const [name, value] of form) println(name)   // a"
                 }
               ],
-              "source": "core/fetch.pi:2177",
+              "source": "core/fetch.pi:2180",
               "members": []
             }
           ]
@@ -4447,7 +4447,7 @@
           "signature": "type FormDataEntryValue = string | File",
           "doc": "<p>A form field's value: text, or a file.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1978",
+          "source": "core/fetch.pi:1981",
           "members": []
         },
         {
@@ -4485,7 +4485,7 @@
           "signature": "type HashAlgorithm = \"SHA-1\" | \"SHA-224\" | \"SHA-256\" | \"SHA-384\" | \"SHA-512\" | \"SHA3-256\" | \"SHA3-384\" | \"SHA3-512\"",
           "doc": "<p>The hash algorithms, by Web Crypto name.</p>\n",
           "examples": [],
-          "source": "core/crypto.pi:85",
+          "source": "core/crypto.pi:87",
           "members": []
         },
         {
@@ -5417,7 +5417,7 @@
               "code": "const key = await crypto.subtle.importKey(\"raw\", new Uint8Array(16), \"AES-GCM\", true, [\"encrypt\"])\nconst jwk = await crypto.subtle.exportKey(\"jwk\", key)\nprintln(jwk.kty)   // oct\nprintln(jwk.k)     // AAAAAAAAAAAAAAAAAAAAAA"
             }
           ],
-          "source": "core/crypto.pi:284",
+          "source": "core/crypto.pi:286",
           "members": [
             {
               "name": "kty",
@@ -5425,7 +5425,7 @@
               "signature": "kty: string",
               "doc": "<p>The key type: <code>\"oct\"</code>, <code>\"EC\"</code>, <code>\"RSA\"</code> or <code>\"OKP\"</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:286",
+              "source": "core/crypto.pi:288",
               "members": []
             },
             {
@@ -5434,7 +5434,7 @@
               "signature": "crv?: string",
               "doc": "<p>The curve (<code>\"P-256\"</code>, <code>\"P-384\"</code>, <code>\"Ed25519\"</code>).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:288",
+              "source": "core/crypto.pi:290",
               "members": []
             },
             {
@@ -5443,7 +5443,7 @@
               "signature": "x?: string",
               "doc": "<p>An EC or OKP public key's x (and EC's y) coordinate.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:290",
+              "source": "core/crypto.pi:292",
               "members": []
             },
             {
@@ -5452,7 +5452,7 @@
               "signature": "y?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:291",
+              "source": "core/crypto.pi:293",
               "members": []
             },
             {
@@ -5461,7 +5461,7 @@
               "signature": "d?: string",
               "doc": "<p>A private key's private part (EC, OKP: the scalar or seed; RSA: the private exponent).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:293",
+              "source": "core/crypto.pi:295",
               "members": []
             },
             {
@@ -5470,7 +5470,7 @@
               "signature": "n?: string",
               "doc": "<p>RSA: the modulus and public exponent, then the private key's primes and CRT values.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:295",
+              "source": "core/crypto.pi:297",
               "members": []
             },
             {
@@ -5479,7 +5479,7 @@
               "signature": "e?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:296",
+              "source": "core/crypto.pi:298",
               "members": []
             },
             {
@@ -5488,7 +5488,7 @@
               "signature": "p?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:297",
+              "source": "core/crypto.pi:299",
               "members": []
             },
             {
@@ -5497,7 +5497,7 @@
               "signature": "q?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:298",
+              "source": "core/crypto.pi:300",
               "members": []
             },
             {
@@ -5506,7 +5506,7 @@
               "signature": "dp?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:299",
+              "source": "core/crypto.pi:301",
               "members": []
             },
             {
@@ -5515,7 +5515,7 @@
               "signature": "dq?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:300",
+              "source": "core/crypto.pi:302",
               "members": []
             },
             {
@@ -5524,7 +5524,7 @@
               "signature": "qi?: string",
               "doc": "",
               "examples": [],
-              "source": "core/crypto.pi:301",
+              "source": "core/crypto.pi:303",
               "members": []
             },
             {
@@ -5533,7 +5533,7 @@
               "signature": "k?: string",
               "doc": "<p>A secret key's bytes.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:303",
+              "source": "core/crypto.pi:305",
               "members": []
             },
             {
@@ -5542,7 +5542,7 @@
               "signature": "alg?: string",
               "doc": "<p>The algorithm (<code>\"A256GCM\"</code>, <code>\"HS256\"</code>, <code>\"RS256\"</code>, …), when known.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:305",
+              "source": "core/crypto.pi:307",
               "members": []
             },
             {
@@ -5551,7 +5551,7 @@
               "signature": "ext?: bool",
               "doc": "<p>Whether the key may be exported again.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:307",
+              "source": "core/crypto.pi:309",
               "members": []
             },
             {
@@ -5560,7 +5560,7 @@
               "signature": "@json.name(\"key_ops\") keyOps?: string[]",
               "doc": "<p>The key's usages.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:309",
+              "source": "core/crypto.pi:311",
               "members": []
             }
           ]
@@ -5576,7 +5576,7 @@
               "code": "const pair = await crypto.subtle.generateKey({ name: \"ECDSA\", namedCurve: \"P-256\" }, false, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const alg: KeyAlgorithm = pair.publicKey.algorithm\n  println(alg.name)         // ECDSA\n  println(alg.namedCurve)   // P-256\n}"
             }
           ],
-          "source": "core/crypto.pi:204",
+          "source": "core/crypto.pi:206",
           "members": [
             {
               "name": "name",
@@ -5584,7 +5584,7 @@
               "signature": "name: string",
               "doc": "<p>The algorithm's name (<code>\"HMAC\"</code>, <code>\"AES-GCM\"</code>, …).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:206",
+              "source": "core/crypto.pi:208",
               "members": []
             },
             {
@@ -5593,7 +5593,7 @@
               "signature": "hash?: string",
               "doc": "<p>The hash (<code>\"SHA-256\"</code>, …), for HMAC keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:208",
+              "source": "core/crypto.pi:210",
               "members": []
             },
             {
@@ -5602,7 +5602,7 @@
               "signature": "namedCurve?: string",
               "doc": "<p>The curve (<code>\"P-256\"</code>, <code>\"P-384\"</code>, <code>\"X25519\"</code>), for ECDSA and ECDH keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:210",
+              "source": "core/crypto.pi:212",
               "members": []
             },
             {
@@ -5611,7 +5611,7 @@
               "signature": "length?: int",
               "doc": "<p>The key's length in bits, for secret keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:212",
+              "source": "core/crypto.pi:214",
               "members": []
             },
             {
@@ -5620,7 +5620,7 @@
               "signature": "modulusLength?: int",
               "doc": "<p>The modulus's length in bits, for RSA keys (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:214",
+              "source": "core/crypto.pi:216",
               "members": []
             },
             {
@@ -5629,7 +5629,7 @@
               "signature": "publicExponent?: Uint8Array",
               "doc": "<p>The public exponent (big-endian bytes), for RSA keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:216",
+              "source": "core/crypto.pi:218",
               "members": []
             }
           ]
@@ -6712,7 +6712,7 @@
           "signature": "type NamedCurve = \"P-256\" | \"P-384\" | \"X25519\"",
           "doc": "<p>The named curves: <code>P-256</code>, <code>P-384</code> (ECDSA and ECDH) and <code>X25519</code> (ECDH).</p>\n",
           "examples": [],
-          "source": "core/crypto.pi:100",
+          "source": "core/crypto.pi:102",
           "members": []
         },
         {
@@ -8628,7 +8628,7 @@
               "code": "const date = /(\\d{4})-(\\d{2})-(\\d{2})/\nprintln(date.test(\"on 2024-03-10\"))   // true\nconst m = date.exec(\"on 2024-03-10\")\nif (m != null) {\n  println(m[1])                       // 2024\n}\nconst word = new RegExp(\"\\\\bcat\\\\b\", \"i\")\nprintln(word.test(\"A Cat sat\"))       // true"
             }
           ],
-          "source": "core/regex.pi:1593",
+          "source": "core/regex.pi:1598",
           "members": [
             {
               "name": "source",
@@ -8636,7 +8636,7 @@
               "signature": "public readonly source: string",
               "doc": "<p>The pattern's text (<code>\"(?:)\"</code> for an empty pattern).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1595",
+              "source": "core/regex.pi:1600",
               "members": []
             },
             {
@@ -8645,7 +8645,7 @@
               "signature": "public readonly flags: string",
               "doc": "<p>The flags, in canonical order (<code>\"dgimsuvy\"</code>).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1597",
+              "source": "core/regex.pi:1602",
               "members": []
             },
             {
@@ -8654,7 +8654,7 @@
               "signature": "public lastIndex: int = 0",
               "doc": "<p>Where the next <code>exec</code> or <code>test</code> starts with the <code>g</code> or <code>y</code> flag, in code points; other regexes\nignore it.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1600",
+              "source": "core/regex.pi:1605",
               "members": []
             },
             {
@@ -8668,7 +8668,7 @@
                   "code": "const re = new RegExp(\"^[a-z]+\\\\d*$\", \"i\")\nprintln(re)                 // /^[a-z]+\\d*$/i\nprintln(re.test(\"Abc12\"))   // true\ntry {\n  const bad = new RegExp(\"a\", \"gg\")\n  println(bad)\n} catch (e: SyntaxError) {\n  println(e.message)        // Invalid flags supplied to RegExp constructor 'gg'\n}"
                 }
               ],
-              "source": "core/regex.pi:1622",
+              "source": "core/regex.pi:1627",
               "members": []
             },
             {
@@ -8682,7 +8682,7 @@
                   "code": "const re = /a+/g\nprintln(new RegExp(re))         // /a+/g\nprintln(new RegExp(re, \"i\"))    // /a+/i"
                 }
               ],
-              "source": "core/regex.pi:1642",
+              "source": "core/regex.pi:1647",
               "members": []
             },
             {
@@ -8696,7 +8696,7 @@
                   "code": "println(/o/g.global)   // true\nprintln(/o/.global)    // false"
                 }
               ],
-              "source": "core/regex.pi:1730",
+              "source": "core/regex.pi:1735",
               "members": []
             },
             {
@@ -8710,7 +8710,7 @@
                   "code": "const re = /hello/i\nprintln(re.ignoreCase)      // true\nprintln(re.test(\"HeLLo\"))   // true"
                 }
               ],
-              "source": "core/regex.pi:1739",
+              "source": "core/regex.pi:1744",
               "members": []
             },
             {
@@ -8724,7 +8724,7 @@
                   "code": "const re = /^b/m\nprintln(re.multiline)        // true\nprintln(re.test(\"a\\nb\"))     // true"
                 }
               ],
-              "source": "core/regex.pi:1748",
+              "source": "core/regex.pi:1753",
               "members": []
             },
             {
@@ -8738,7 +8738,7 @@
                   "code": "const re = /a.b/s\nprintln(re.dotAll)          // true\nprintln(re.test(\"a\\nb\"))    // true"
                 }
               ],
-              "source": "core/regex.pi:1757",
+              "source": "core/regex.pi:1762",
               "members": []
             },
             {
@@ -8752,7 +8752,7 @@
                   "code": "println(/x/u.unicode)   // true\nprintln(/x/.unicode)    // false"
                 }
               ],
-              "source": "core/regex.pi:1765",
+              "source": "core/regex.pi:1770",
               "members": []
             },
             {
@@ -8766,7 +8766,7 @@
                   "code": "const re = /\\d/y\nprintln(re.sticky)      // true\nprintln(re.test(\"a1\"))  // false\nre.lastIndex = 1\nprintln(re.test(\"a1\"))  // true"
                 }
               ],
-              "source": "core/regex.pi:1776",
+              "source": "core/regex.pi:1781",
               "members": []
             },
             {
@@ -8780,7 +8780,7 @@
                   "code": "println(/x/d.hasIndices)   // true\nprintln(/x/.hasIndices)    // false"
                 }
               ],
-              "source": "core/regex.pi:1784",
+              "source": "core/regex.pi:1789",
               "members": []
             },
             {
@@ -8794,7 +8794,7 @@
                   "code": "const re = /(\\w+)=(\\d+)/g\nconst s = \"a=1 b=22\"\nlet m = re.exec(s)\nwhile (m != null) {\n  println(`${m[1]} -> ${m[2]} at ${m.index}`)\n  m = re.exec(s)\n}\n// Prints:\n// a -> 1 at 0\n// b -> 22 at 4"
                 }
               ],
-              "source": "core/regex.pi:1859",
+              "source": "core/regex.pi:1864",
               "members": []
             },
             {
@@ -8808,7 +8808,7 @@
                   "code": "const digits = /^\\d+$/\nprintln(digits.test(\"123\"))   // true\nprintln(digits.test(\"12a\"))   // false"
                 }
               ],
-              "source": "core/regex.pi:1884",
+              "source": "core/regex.pi:1889",
               "members": []
             },
             {
@@ -8822,7 +8822,7 @@
                   "code": "const re = new RegExp(\"a/b\", \"gi\")\nprintln(re.toString())   // /a\\/b/gi\nprintln(re.source)       // a\\/b\nprintln(re.flags)        // gi"
                 }
               ],
-              "source": "core/regex.pi:1897",
+              "source": "core/regex.pi:1902",
               "members": []
             }
           ]
@@ -8838,7 +8838,7 @@
               "code": "const m = /(\\d+)-(\\d+)?/d.exec(\"id 12-\")\nif (m != null) {\n  const ix = m.indices\n  if (ix != null) {\n    println(`${ix.length} ${ix[0]:?} ${ix[1]:?} ${ix[2]:?}`)   // 3 [3, 6] [3, 5] null\n  }\n}"
             }
           ],
-          "source": "core/regex.pi:1405",
+          "source": "core/regex.pi:1410",
           "members": [
             {
               "name": "groups",
@@ -8846,7 +8846,7 @@
               "signature": "public readonly groups: Map<string, [int, int]?>?",
               "doc": "<p>The named groups' positions by name, or <code>null</code> when the pattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1408",
+              "source": "core/regex.pi:1413",
               "members": []
             },
             {
@@ -8860,7 +8860,7 @@
                   "code": "// They usually come from a `d`-flag match; they can also be built directly.\nconst ix = new RegExpIndices([[0, 2], null], null)\nprintln(`${ix[0]:?} ${ix[1]:?}`)   // [0, 2] null"
                 }
               ],
-              "source": "core/regex.pi:1418",
+              "source": "core/regex.pi:1423",
               "members": []
             },
             {
@@ -8874,7 +8874,7 @@
                   "code": "const m = /(a)(b)?/d.exec(\"a\")\nprintln(m?.indices?.length)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1430",
+              "source": "core/regex.pi:1435",
               "members": []
             }
           ]
@@ -8890,7 +8890,7 @@
               "code": "const m = /(?<year>\\d{4})-(\\d{2})/.exec(\"due 2024-03\")\nif (m != null) {\n  println(m[0])                       // 2024-03\n  println(m[2])                       // 03\n  println(m.index)                    // 4\n  println(m.groups?.get(\"year\"))      // 2024\n}"
             }
           ],
-          "source": "core/regex.pi:1453",
+          "source": "core/regex.pi:1458",
           "members": [
             {
               "name": "index",
@@ -8898,7 +8898,7 @@
               "signature": "public readonly index: int",
               "doc": "<p>Where the match starts in <code>input</code>, in code points (-1 for a <code>g</code>-flag <code>string.match</code> result).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1456",
+              "source": "core/regex.pi:1461",
               "members": []
             },
             {
@@ -8907,7 +8907,7 @@
               "signature": "public readonly input: string",
               "doc": "<p>The string that was searched.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1458",
+              "source": "core/regex.pi:1463",
               "members": []
             },
             {
@@ -8916,7 +8916,7 @@
               "signature": "public readonly groups: Map<string, string?>?",
               "doc": "<p>The named groups' texts by name (<code>null</code> for one that didn't take part), or <code>null</code> when the\npattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1461",
+              "source": "core/regex.pi:1466",
               "members": []
             },
             {
@@ -8930,7 +8930,7 @@
                   "code": "const m = /a(?<b>b+)/d.exec(\"xabb\")\nif (m != null) {\n  println(`${m.indices?.[0]:?} ${m.indices?.[1]:?}`)    // [1, 4] [2, 4]\n  println(`${m.indices?.groups?.get(\"b\"):?}`)           // [2, 4]\n}"
                 }
               ],
-              "source": "core/regex.pi:1473",
+              "source": "core/regex.pi:1478",
               "members": []
             },
             {
@@ -8944,7 +8944,7 @@
                   "code": "// Matches usually come from `exec` or `string.match`; one can also be built directly.\nconst m = new RegExpMatch([\"ab\", \"b\"], 3, \"xxxab\", null)\nprintln(m[0])      // ab\nprintln(m.index)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1484",
+              "source": "core/regex.pi:1489",
               "members": []
             },
             {
@@ -8958,7 +8958,7 @@
                   "code": "const m = /(\\w+)@(\\w+)/.exec(\"mail ann@home\")\nif (m != null) {\n  println(m.length)   // 3\n}"
                 }
               ],
-              "source": "core/regex.pi:1500",
+              "source": "core/regex.pi:1505",
               "members": []
             },
             {
@@ -8972,7 +8972,7 @@
                   "code": "const m = /(\\d+)x(\\d+)?/.exec(\"size 640x\")\nif (m != null) {\n  const parts = m.toArray()\n  println(parts.length)                               // 3\n  println(parts.map(s => s ?? \"(none)\").join(\", \"))   // 640x, 640, (none)\n}"
                 }
               ],
-              "source": "core/regex.pi:1519",
+              "source": "core/regex.pi:1524",
               "members": []
             },
             {
@@ -8986,7 +8986,7 @@
                   "code": "const m = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(\"2024-03-10\")\nif (m != null) {\n  for (const part of m) {\n    println(part)\n  }\n}\n// Prints:\n// 2024-03-10\n// 2024\n// 03\n// 10"
                 }
               ],
-              "source": "core/regex.pi:1539",
+              "source": "core/regex.pi:1544",
               "members": []
             }
           ]
@@ -9884,7 +9884,7 @@
               "code": "import { hex } from \"std/encoding\"\n\nconst digest = await crypto.subtle.digest(\"SHA-1\", new TextEncoder().encode(\"abc\"))\nprintln(hex.encode(digest))   // a9993e364706816aba3e25717850c26c9cd0d89d"
             }
           ],
-          "source": "core/crypto.pi:375",
+          "source": "core/crypto.pi:377",
           "members": [
             {
               "name": "digest",
@@ -9897,7 +9897,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst data = new TextEncoder().encode(\"hello\")\nconst hash = await crypto.subtle.digest(\"SHA-256\", data)\nprintln(hex.encode(hash))   // 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
                 }
               ],
-              "source": "core/crypto.pi:387",
+              "source": "core/crypto.pi:389",
               "members": []
             },
             {
@@ -9911,7 +9911,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst enc = new TextEncoder()\nconst key = await crypto.subtle.importKey(\"raw\", enc.encode(\"secret\"), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"])\nconst tag = await crypto.subtle.sign(\"HMAC\", key, enc.encode(\"message\"))\nprintln(hex.encode(tag))   // 8b5f48702995c1598c573db1e21866a9b825d4a794d169d7060a03605796360b"
                 }
               ],
-              "source": "core/crypto.pi:411",
+              "source": "core/crypto.pi:413",
               "members": []
             },
             {
@@ -9925,7 +9925,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\nif (key is CryptoKey) {\n  const raw = await crypto.subtle.exportKey(\"raw\", key)\n  println(raw.length)   // 32\n}"
                 }
               ],
-              "source": "core/crypto.pi:447",
+              "source": "core/crypto.pi:449",
               "members": []
             },
             {
@@ -9939,7 +9939,7 @@
                   "code": "const aes = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 128 }, false, [\"encrypt\", \"decrypt\"])\nmatch (aes) {\n  k: CryptoKey => println(`${k.algorithm.name} ${k.algorithm.length}`),   // AES-GCM 128\n  p: CryptoKeyPair => println(\"a key pair\"),\n}"
                 }
               ],
-              "source": "core/crypto.pi:462",
+              "source": "core/crypto.pi:464",
               "members": []
             },
             {
@@ -9953,7 +9953,7 @@
                   "code": "const enc = new TextEncoder()\nconst pair = await crypto.subtle.generateKey({ name: \"ECDSA\", namedCurve: \"P-256\" }, false, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const data = enc.encode(\"release-1.0.tar.gz\")\n  const sig = await crypto.subtle.sign({ name: \"ECDSA\", hash: \"SHA-256\" }, pair.privateKey, data)\n  println(sig.length)   // 64 (r ‖ s)\n  println(await crypto.subtle.verify({ name: \"ECDSA\", hash: \"SHA-256\" }, pair.publicKey, sig, data))   // true\n}"
                 }
               ],
-              "source": "core/crypto.pi:531",
+              "source": "core/crypto.pi:534",
               "members": []
             },
             {
@@ -9967,7 +9967,7 @@
                   "code": "const enc = new TextEncoder()\nconst key = await crypto.subtle.importKey(\"raw\", enc.encode(\"secret\"), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\", \"verify\"])\nconst tag = await crypto.subtle.sign(\"HMAC\", key, enc.encode(\"message\"))\nprintln(await crypto.subtle.verify(\"HMAC\", key, tag, enc.encode(\"message\")))    // true\nprintln(await crypto.subtle.verify(\"HMAC\", key, tag, enc.encode(\"tampered\")))   // false"
                 }
               ],
-              "source": "core/crypto.pi:585",
+              "source": "core/crypto.pi:588",
               "members": []
             },
             {
@@ -9981,7 +9981,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const iv = crypto.getRandomValues(new Uint8Array(12))\n  const sealed = await crypto.subtle.encrypt({ name: \"AES-GCM\", iv }, key, new TextEncoder().encode(\"attack at dawn\"))\n  println(sealed.length)   // 30 (14 bytes of ciphertext + a 16-byte tag)\n}"
                 }
               ],
-              "source": "core/crypto.pi:643",
+              "source": "core/crypto.pi:646",
               "members": []
             },
             {
@@ -9995,7 +9995,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const iv = crypto.getRandomValues(new Uint8Array(12))\n  const sealed = await crypto.subtle.encrypt({ name: \"AES-GCM\", iv }, key, new TextEncoder().encode(\"attack at dawn\"))\n  const plain = await crypto.subtle.decrypt({ name: \"AES-GCM\", iv }, key, sealed)\n  println(new TextDecoder().decode(plain))   // attack at dawn\n}"
                 }
               ],
-              "source": "core/crypto.pi:665",
+              "source": "core/crypto.pi:668",
               "members": []
             },
             {
@@ -10009,7 +10009,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst enc = new TextEncoder()\nconst pw = await crypto.subtle.importKey(\"raw\", enc.encode(\"password\"), \"PBKDF2\", false, [\"deriveBits\"])\nconst bits = await crypto.subtle.deriveBits({ name: \"PBKDF2\", hash: \"SHA-256\", salt: enc.encode(\"salt\"), iterations: 1000 }, pw, 128)\nprintln(hex.encode(bits))   // 632c2812e46d4604102ba7618e9d6d7d\nconst ikm = await crypto.subtle.importKey(\"raw\", enc.encode(\"input key\"), \"HKDF\", false, [\"deriveBits\"])\nconst okm = await crypto.subtle.deriveBits({ name: \"HKDF\", hash: \"SHA-256\", salt: enc.encode(\"salt\"), info: enc.encode(\"context\") }, ikm, 128)\nprintln(hex.encode(okm))    // 49060e83486a86844130609b08a2c02c"
                 }
               ],
-              "source": "core/crypto.pi:689",
+              "source": "core/crypto.pi:692",
               "members": []
             },
             {
@@ -10023,7 +10023,7 @@
                   "code": "const pair = await crypto.subtle.generateKey({ name: \"Ed25519\" }, true, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const jwk = await crypto.subtle.exportKey(\"jwk\", pair.publicKey)\n  println(`${jwk.kty} ${jwk.crv}`)   // OKP Ed25519\n}"
                 }
               ],
-              "source": "core/crypto.pi:708",
+              "source": "core/crypto.pi:711",
               "members": []
             },
             {
@@ -10037,7 +10037,7 @@
                   "code": "const jwk: JsonWebKey = { kty: \"oct\", k: \"AAAAAAAAAAAAAAAAAAAAAA\" }\nconst key = await crypto.subtle.importKey(\"jwk\", jwk, \"AES-GCM\", false, [\"encrypt\"])\nprintln(key.algorithm.length)   // 128"
                 }
               ],
-              "source": "core/crypto.pi:721",
+              "source": "core/crypto.pi:724",
               "members": []
             },
             {
@@ -10051,7 +10051,7 @@
                   "code": "const kek = await crypto.subtle.generateKey({ name: \"AES-KW\", length: 256 }, false, [\"wrapKey\", \"unwrapKey\"])\nconst key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 128 }, true, [\"encrypt\"])\nif (kek is CryptoKey && key is CryptoKey) {\n  const wrapped = await crypto.subtle.wrapKey(\"raw\", key, kek, \"AES-KW\")\n  println(wrapped.length)   // 24\n}"
                 }
               ],
-              "source": "core/crypto.pi:748",
+              "source": "core/crypto.pi:751",
               "members": []
             },
             {
@@ -10065,7 +10065,7 @@
                   "code": "const kek = await crypto.subtle.generateKey({ name: \"AES-KW\", length: 128 }, false, [\"wrapKey\", \"unwrapKey\"])\nconst key = await crypto.subtle.generateKey({ name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\nif (kek is CryptoKey && key is CryptoKey) {\n  const wrapped = await crypto.subtle.wrapKey(\"raw\", key, kek, \"AES-KW\")\n  const again = await crypto.subtle.unwrapKey(\"raw\", wrapped, kek, \"AES-KW\", { name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\n  println(again.algorithm.name)   // HMAC\n}"
                 }
               ],
-              "source": "core/crypto.pi:785",
+              "source": "core/crypto.pi:788",
               "members": []
             },
             {
@@ -10079,7 +10079,7 @@
                   "code": "const base = await crypto.subtle.importKey(\"raw\", new TextEncoder().encode(\"password\"), \"PBKDF2\", false, [\"deriveKey\"])\nconst params: Algorithm = { name: \"PBKDF2\", hash: \"SHA-256\", salt: new Uint8Array(16), iterations: 1000 }\nconst key = await crypto.subtle.deriveKey(params, base, { name: \"AES-GCM\", length: 256 }, false, [\"encrypt\"])\nprintln(key.algorithm.length)   // 256"
                 }
               ],
-              "source": "core/crypto.pi:838",
+              "source": "core/crypto.pi:841",
               "members": []
             }
           ]
@@ -10727,7 +10727,7 @@
               "code": "const url = new URL(\"https://example.com:8080/docs/index.html?v=2#intro\")\nprintln(url.hostname)   // example.com\nprintln(url.port)       // 8080\nprintln(url.pathname)   // /docs/index.html\nprintln(url.hash)       // #intro"
             }
           ],
-          "source": "core/url.pi:477",
+          "source": "core/url.pi:546",
           "members": [
             {
               "name": "username",
@@ -10735,7 +10735,7 @@
               "signature": "public username: string = \"\"",
               "doc": "<p>The user name (percent-encoded), or \"\".</p>\n",
               "examples": [],
-              "source": "core/url.pi:480",
+              "source": "core/url.pi:549",
               "members": []
             },
             {
@@ -10744,7 +10744,7 @@
               "signature": "public password: string = \"\"",
               "doc": "<p>The password (percent-encoded), or \"\".</p>\n",
               "examples": [],
-              "source": "core/url.pi:482",
+              "source": "core/url.pi:551",
               "members": []
             },
             {
@@ -10753,7 +10753,7 @@
               "signature": "public hostname: string = \"\"",
               "doc": "<p>The host, lowercased (an IPv6 address in brackets, <code>[::1]</code>), or \"\".</p>\n",
               "examples": [],
-              "source": "core/url.pi:484",
+              "source": "core/url.pi:553",
               "members": []
             },
             {
@@ -10762,7 +10762,7 @@
               "signature": "public port: string = \"\"",
               "doc": "<p>The port as text, or \"\" when there's none or it's the scheme's default (<code>80</code> for <code>http:</code>).</p>\n",
               "examples": [],
-              "source": "core/url.pi:486",
+              "source": "core/url.pi:555",
               "members": []
             },
             {
@@ -10776,7 +10776,7 @@
                   "code": "const abs = new URL(\"https://example.com/a/b\")\nprintln(abs.href)   // https://example.com/a/b\nconst rel = new URL(\"../c?x=1\", \"https://example.com/a/b/\")\nprintln(rel.href)   // https://example.com/a/c?x=1\ntry {\n  const bad = new URL(\"not a url\")\n  println(bad.href)\n} catch (e: TypeError) {\n  println(e.message)   // Invalid URL: not a url\n}"
                 }
               ],
-              "source": "core/url.pi:511",
+              "source": "core/url.pi:580",
               "members": []
             },
             {
@@ -10790,7 +10790,7 @@
                   "code": "const good = URL.parse(\"http://localhost:3000/api\")\nprintln(good?.port)                  // 3000\nprintln(URL.parse(\"::nonsense::\"))   // null"
                 }
               ],
-              "source": "core/url.pi:529",
+              "source": "core/url.pi:598",
               "members": []
             },
             {
@@ -10804,7 +10804,7 @@
                   "code": "println(URL.canParse(\"https://example.com\"))      // true\nprintln(URL.canParse(\"/relative/path\"))           // false\nprintln(URL.canParse(\"/relative/path\", \"https://example.com\"))   // true"
                 }
               ],
-              "source": "core/url.pi:544",
+              "source": "core/url.pi:613",
               "members": []
             },
             {
@@ -10818,7 +10818,7 @@
                   "code": "const url = new URL(\"HTTPS://example.com\")\nprintln(url.protocol)   // https:"
                 }
               ],
-              "source": "core/url.pi:818",
+              "source": "core/url.pi:906",
               "members": []
             },
             {
@@ -10832,7 +10832,7 @@
                   "code": "println(new URL(\"http://example.com:8080/\").host)   // example.com:8080\nprintln(new URL(\"http://example.com:80/\").host)     // example.com"
                 }
               ],
-              "source": "core/url.pi:829",
+              "source": "core/url.pi:917",
               "members": []
             },
             {
@@ -10846,7 +10846,7 @@
                   "code": "const url = new URL(\"https://example.com/a/./b/../c\")\nprintln(url.pathname)   // /a/c"
                 }
               ],
-              "source": "core/url.pi:841",
+              "source": "core/url.pi:929",
               "members": []
             },
             {
@@ -10860,7 +10860,7 @@
                   "code": "println(new URL(\"https://example.com/find?q=pikoc\").search)   // ?q=pikoc\nprintln(new URL(\"https://example.com/find\").search.length)   // 0"
                 }
               ],
-              "source": "core/url.pi:852",
+              "source": "core/url.pi:940",
               "members": []
             },
             {
@@ -10874,7 +10874,7 @@
                   "code": "const url = new URL(\"https://example.com/guide#install\")\nprintln(url.hash)   // #install"
                 }
               ],
-              "source": "core/url.pi:864",
+              "source": "core/url.pi:952",
               "members": []
             },
             {
@@ -10888,7 +10888,7 @@
                   "code": "println(new URL(\"https://example.com:8443/x?y\").origin)   // https://example.com:8443\nprintln(new URL(\"mailto:ada@example.com\").origin)         // null"
                 }
               ],
-              "source": "core/url.pi:876",
+              "source": "core/url.pi:964",
               "members": []
             },
             {
@@ -10902,7 +10902,7 @@
                   "code": "const url = new URL(\"https://example.com/search?q=pikoc\")\nprintln(url.searchParams.get(\"q\"))   // pikoc\nurl.searchParams.append(\"page\", \"2\")\nprintln(url.href)   // https://example.com/search?q=pikoc&page=2"
                 }
               ],
-              "source": "core/url.pi:889",
+              "source": "core/url.pi:977",
               "members": []
             },
             {
@@ -10916,7 +10916,7 @@
                   "code": "const url = new URL(\"HTTP://User@Example.COM:80/a/../b?x#y\")\nprintln(url.href)   // http://User@example.com/b?x#y"
                 }
               ],
-              "source": "core/url.pi:908",
+              "source": "core/url.pi:996",
               "members": []
             },
             {
@@ -10930,7 +10930,7 @@
                   "code": "const url = new URL(\"https://example.com/a?x=1\")\nurl.pathname = \"/docs/read me\"\nprintln(url.href)   // https://example.com/docs/read%20me?x=1"
                 }
               ],
-              "source": "core/url.pi:942",
+              "source": "core/url.pi:1030",
               "members": []
             },
             {
@@ -10944,7 +10944,7 @@
                   "code": "const url = new URL(\"https://example.com/find?q=old#top\")\nurl.search = \"q=new&page=2\"\nprintln(url.href)                    // https://example.com/find?q=new&page=2#top\nprintln(url.searchParams.get(\"page\"))   // 2"
                 }
               ],
-              "source": "core/url.pi:959",
+              "source": "core/url.pi:1047",
               "members": []
             },
             {
@@ -10958,7 +10958,7 @@
                   "code": "const url = new URL(\"https://example.com/guide\")\nurl.hash = \"install\"\nprintln(url.href)   // https://example.com/guide#install"
                 }
               ],
-              "source": "core/url.pi:972",
+              "source": "core/url.pi:1060",
               "members": []
             },
             {
@@ -10972,7 +10972,7 @@
                   "code": "const url = new URL(\"https://example.com/a\")\nurl.host = \"pikoc.dev:8443\"\nprintln(url.href)   // https://pikoc.dev:8443/a"
                 }
               ],
-              "source": "core/url.pi:986",
+              "source": "core/url.pi:1074",
               "members": []
             },
             {
@@ -10986,7 +10986,7 @@
                   "code": "const url = new URL(\"http://example.com:443/\")\nurl.protocol = \"https\"\nprintln(url.href)   // https://example.com/"
                 }
               ],
-              "source": "core/url.pi:1007",
+              "source": "core/url.pi:1097",
               "members": []
             },
             {
@@ -11000,7 +11000,7 @@
                   "code": "const url = new URL(\"https://example.com/path\")\nprintln(url.toString())   // https://example.com/path\nprintln(`link: ${url}`)   // link: https://example.com/path"
                 }
               ],
-              "source": "core/url.pi:1054",
+              "source": "core/url.pi:1144",
               "members": []
             },
             {
@@ -11014,7 +11014,7 @@
                   "code": "const url = new URL(\"https://example.com/a\")\nprintln(url.toJSON())   // https://example.com/a"
                 }
               ],
-              "source": "core/url.pi:1065",
+              "source": "core/url.pi:1155",
               "members": []
             }
           ]
@@ -11030,7 +11030,7 @@
               "code": "const params = new URLSearchParams(\"q=pikoc&page=2\")\nprintln(params.get(\"q\"))       // pikoc\nprintln(params.toString())     // q=pikoc&page=2"
             }
           ],
-          "source": "core/url.pi:175",
+          "source": "core/url.pi:244",
           "members": [
             {
               "name": "constructor",
@@ -11043,7 +11043,7 @@
                   "code": "const fromRecord = new URLSearchParams({ q: \"pikoc lang\", page: \"2\" })\nprintln(fromRecord.toString())  // q=pikoc+lang&page=2\nconst fromQuery = new URLSearchParams(\"?a=1&b=two%20words\")\nprintln(fromQuery.get(\"b\"))     // two words\nconst fromPairs = new URLSearchParams([[\"x\", \"1\"], [\"y\", \"2\"]])\nprintln(fromPairs.toString())   // x=1&y=2"
                 }
               ],
-              "source": "core/url.pi:191",
+              "source": "core/url.pi:260",
               "members": []
             },
             {
@@ -11057,7 +11057,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&a=2&b=3\")\nprintln(params.size)   // 3"
                 }
               ],
-              "source": "core/url.pi:241",
+              "source": "core/url.pi:310",
               "members": []
             },
             {
@@ -11071,7 +11071,7 @@
                   "code": "const params = new URLSearchParams(\"tag=a\")\nparams.append(\"tag\", \"b\")\nprintln(params.toString())   // tag=a&tag=b"
                 }
               ],
-              "source": "core/url.pi:253",
+              "source": "core/url.pi:322",
               "members": []
             },
             {
@@ -11085,7 +11085,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&b=2&a=3\")\nparams.delete(\"a\")\nprintln(params.toString())   // b=2"
                 }
               ],
-              "source": "core/url.pi:266",
+              "source": "core/url.pi:335",
               "members": []
             },
             {
@@ -11099,7 +11099,7 @@
                   "code": "const params = new URLSearchParams(\"name=Ada&lang=pikoc\")\nprintln(params.get(\"name\"))      // Ada\nprintln(params.get(\"missing\"))   // null"
                 }
               ],
-              "source": "core/url.pi:285",
+              "source": "core/url.pi:354",
               "members": []
             },
             {
@@ -11113,7 +11113,7 @@
                   "code": "const params = new URLSearchParams(\"tag=a&x=1&tag=b\")\nprintln(params.getAll(\"tag\").join(\", \"))   // a, b"
                 }
               ],
-              "source": "core/url.pi:301",
+              "source": "core/url.pi:370",
               "members": []
             },
             {
@@ -11127,7 +11127,7 @@
                   "code": "const params = new URLSearchParams(\"debug=&level=3\")\nprintln(params.has(\"debug\"))   // true\nprintln(params.has(\"trace\"))   // false"
                 }
               ],
-              "source": "core/url.pi:319",
+              "source": "core/url.pi:388",
               "members": []
             },
             {
@@ -11141,7 +11141,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&b=2&a=3\")\nparams.set(\"a\", \"9\")\nprintln(params.toString())   // a=9&b=2"
                 }
               ],
-              "source": "core/url.pi:331",
+              "source": "core/url.pi:400",
               "members": []
             },
             {
@@ -11155,7 +11155,7 @@
                   "code": "const params = new URLSearchParams(\"c=3&a=1&b=2\")\nparams.sort()\nprintln(params.toString())   // a=1&b=2&c=3"
                 }
               ],
-              "source": "core/url.pi:359",
+              "source": "core/url.pi:428",
               "members": []
             },
             {
@@ -11169,7 +11169,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&b=2&a=3\")\nprintln(params.keys().toArray().join(\" \"))   // a b a"
                 }
               ],
-              "source": "core/url.pi:380",
+              "source": "core/url.pi:449",
               "members": []
             },
             {
@@ -11183,7 +11183,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&b=2&a=3\")\nprintln(params.values().toArray().join(\" \"))   // 1 2 3"
                 }
               ],
-              "source": "core/url.pi:391",
+              "source": "core/url.pi:460",
               "members": []
             },
             {
@@ -11197,7 +11197,7 @@
                   "code": "const params = new URLSearchParams(\"a=1&b=2\")\nfor (const [name, value] of params.entries()) {\n  println(`${name} -> ${value}`)\n}\n// a -> 1\n// b -> 2"
                 }
               ],
-              "source": "core/url.pi:418",
+              "source": "core/url.pi:487",
               "members": []
             },
             {
@@ -11211,7 +11211,7 @@
                   "code": "const params = new URLSearchParams(\"x=10&y=20\")\nfor (const [name, value] of params) {\n  println(`${name}=${value}`)\n}\n// x=10\n// y=20"
                 }
               ],
-              "source": "core/url.pi:441",
+              "source": "core/url.pi:510",
               "members": []
             },
             {
@@ -11225,7 +11225,7 @@
                   "code": "const params = new URLSearchParams()\nparams.append(\"q\", \"hello world\")\nparams.append(\"lang\", \"en&de\")\nprintln(params.toString())   // q=hello+world&lang=en%26de"
                 }
               ],
-              "source": "core/url.pi:454",
+              "source": "core/url.pi:523",
               "members": []
             }
           ]
@@ -13556,7 +13556,7 @@
               "code": "println(decodeURI(\"a%20b%2Fc%3F\"))   // a b%2Fc%3F"
             }
           ],
-          "source": "core/url.pi:130",
+          "source": "core/url.pi:199",
           "members": []
         },
         {
@@ -13570,7 +13570,7 @@
               "code": "println(decodeURIComponent(\"a%20b%26c\"))   // a b&c"
             }
           ],
-          "source": "core/url.pi:119",
+          "source": "core/url.pi:188",
           "members": []
         },
         {
@@ -13612,7 +13612,7 @@
               "code": "println(encodeURI(\"http://x.org/a b?q=1#f\"))   // http://x.org/a%20b?q=1#f"
             }
           ],
-          "source": "core/url.pi:109",
+          "source": "core/url.pi:178",
           "members": []
         },
         {
@@ -13626,7 +13626,7 @@
               "code": "println(encodeURIComponent(\"a b&c/d\"))   // a%20b%26c%2Fd"
             }
           ],
-          "source": "core/url.pi:98",
+          "source": "core/url.pi:167",
           "members": []
         },
         {
@@ -17746,7 +17746,7 @@
               "code": "const raw = new TextEncoder().encode(\"secret\")\nconst key = await crypto.subtle.importKey(\"raw\", raw, { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"])\nprintln(key.type)                   // secret\nprintln(key.algorithm.name)         // HMAC\nprintln(key.algorithm.length)       // 48\nprintln(key.usages.join(\", \"))      // sign"
             }
           ],
-          "source": "core/crypto.pi:154",
+          "source": "core/crypto.pi:156",
           "members": [
             {
               "name": "type",
@@ -17754,7 +17754,7 @@
               "signature": "public readonly type: string",
               "doc": "<p><code>\"secret\"</code>, <code>\"private\"</code> or <code>\"public\"</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:156",
+              "source": "core/crypto.pi:158",
               "members": []
             },
             {
@@ -17763,7 +17763,7 @@
               "signature": "public readonly extractable: bool",
               "doc": "<p>Whether <code>exportKey</code> may export a non-public key's bytes.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:158",
+              "source": "core/crypto.pi:160",
               "members": []
             },
             {
@@ -17772,7 +17772,7 @@
               "signature": "public readonly algorithm: KeyAlgorithm",
               "doc": "<p>The algorithm the key is for, with its hash, curve or length.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:160",
+              "source": "core/crypto.pi:162",
               "members": []
             },
             {
@@ -17781,7 +17781,7 @@
               "signature": "public readonly usages: string[]",
               "doc": "<p>What the key may be used for (<code>\"sign\"</code>, <code>\"verify\"</code>, <code>\"encrypt\"</code>, <code>\"decrypt\"</code>,\n<code>\"deriveBits\"</code>): another use rejects with an <code>\"InvalidAccess\"</code> <code>CryptoError</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:163",
+              "source": "core/crypto.pi:165",
               "members": []
             },
             {
@@ -17795,7 +17795,7 @@
                   "code": "const alg: KeyAlgorithm = { name: \"HMAC\", hash: \"SHA-256\", length: 128 }\nconst key = new CryptoKey(\"secret\", true, alg, [\"sign\", \"verify\"], new Uint8Array(16))\nprintln(key.extractable)   // true\nprintln(key.type)          // secret"
                 }
               ],
-              "source": "core/crypto.pi:177",
+              "source": "core/crypto.pi:179",
               "members": []
             }
           ]
@@ -17811,7 +17811,7 @@
               "code": "const pair = await crypto.subtle.generateKey({ name: \"ECDSA\", namedCurve: \"P-256\" }, false, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const alg: KeyAlgorithm = pair.publicKey.algorithm\n  println(alg.name)         // ECDSA\n  println(alg.namedCurve)   // P-256\n}"
             }
           ],
-          "source": "core/crypto.pi:204",
+          "source": "core/crypto.pi:206",
           "members": [
             {
               "name": "name",
@@ -17819,7 +17819,7 @@
               "signature": "name: string",
               "doc": "<p>The algorithm's name (<code>\"HMAC\"</code>, <code>\"AES-GCM\"</code>, …).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:206",
+              "source": "core/crypto.pi:208",
               "members": []
             },
             {
@@ -17828,7 +17828,7 @@
               "signature": "hash?: string",
               "doc": "<p>The hash (<code>\"SHA-256\"</code>, …), for HMAC keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:208",
+              "source": "core/crypto.pi:210",
               "members": []
             },
             {
@@ -17837,7 +17837,7 @@
               "signature": "namedCurve?: string",
               "doc": "<p>The curve (<code>\"P-256\"</code>, <code>\"P-384\"</code>, <code>\"X25519\"</code>), for ECDSA and ECDH keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:210",
+              "source": "core/crypto.pi:212",
               "members": []
             },
             {
@@ -17846,7 +17846,7 @@
               "signature": "length?: int",
               "doc": "<p>The key's length in bits, for secret keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:212",
+              "source": "core/crypto.pi:214",
               "members": []
             },
             {
@@ -17855,7 +17855,7 @@
               "signature": "modulusLength?: int",
               "doc": "<p>The modulus's length in bits, for RSA keys (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:214",
+              "source": "core/crypto.pi:216",
               "members": []
             },
             {
@@ -17864,7 +17864,7 @@
               "signature": "publicExponent?: Uint8Array",
               "doc": "<p>The public exponent (big-endian bytes), for RSA keys.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:216",
+              "source": "core/crypto.pi:218",
               "members": []
             }
           ]
@@ -17880,7 +17880,7 @@
               "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const params: Algorithm = { name: \"AES-GCM\", iv: crypto.getRandomValues(new Uint8Array(12)) }\n  const sealed = await crypto.subtle.encrypt(params, key, new TextEncoder().encode(\"hi\"))\n  println(sealed.length)   // 18 (2 bytes of ciphertext + a 16-byte tag)\n}"
             }
           ],
-          "source": "core/crypto.pi:234",
+          "source": "core/crypto.pi:236",
           "members": [
             {
               "name": "name",
@@ -17888,7 +17888,7 @@
               "signature": "name: string",
               "doc": "<p>The algorithm's name (<code>\"AES-GCM\"</code>, <code>\"HMAC\"</code>, <code>\"ECDSA\"</code>, <code>\"ECDH\"</code>, <code>\"HKDF\"</code>, <code>\"PBKDF2\"</code>; any\ncase), or, for <code>digest</code>, the hash's.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:237",
+              "source": "core/crypto.pi:239",
               "members": []
             },
             {
@@ -17897,7 +17897,7 @@
               "signature": "hash?: string",
               "doc": "<p>The hash (<code>\"SHA-256\"</code>, …) for HMAC, ECDSA, HKDF and PBKDF2. HMAC falls back on the key's.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:239",
+              "source": "core/crypto.pi:241",
               "members": []
             },
             {
@@ -17906,7 +17906,7 @@
               "signature": "namedCurve?: string",
               "doc": "<p>The curve for <code>generateKey</code> and <code>importKey</code> of ECDSA (<code>\"P-256\"</code>, <code>\"P-384\"</code>) and ECDH keys\n(also <code>\"X25519\"</code>).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:242",
+              "source": "core/crypto.pi:244",
               "members": []
             },
             {
@@ -17915,7 +17915,7 @@
               "signature": "length?: int",
               "doc": "<p>The key length in bits for <code>generateKey</code> (AES-GCM: 128, 192 or 256; HMAC: 256 unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:244",
+              "source": "core/crypto.pi:246",
               "members": []
             },
             {
@@ -17924,7 +17924,7 @@
               "signature": "iv?: Uint8Array",
               "doc": "<p>AES-GCM's nonce (required; 12 bytes is usual), or AES-CBC's initialization vector (16\nbytes).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:247",
+              "source": "core/crypto.pi:249",
               "members": []
             },
             {
@@ -17933,7 +17933,7 @@
               "signature": "counter?: Uint8Array",
               "doc": "<p>AES-CTR's initial counter block (16 bytes); <code>length</code> is then how many of its rightmost\nbits count up (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:250",
+              "source": "core/crypto.pi:252",
               "members": []
             },
             {
@@ -17942,7 +17942,7 @@
               "signature": "additionalData?: Uint8Array",
               "doc": "<p>AES-GCM's authenticated, unencrypted data (none unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:252",
+              "source": "core/crypto.pi:254",
               "members": []
             },
             {
@@ -17951,7 +17951,7 @@
               "signature": "tagLength?: int",
               "doc": "<p>AES-GCM's tag length in bits: only 128 (the default) is supported.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:254",
+              "source": "core/crypto.pi:256",
               "members": []
             },
             {
@@ -17960,7 +17960,7 @@
               "signature": "public?: CryptoKey",
               "doc": "<p>ECDH's peer public key, for <code>deriveBits</code>.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:256",
+              "source": "core/crypto.pi:258",
               "members": []
             },
             {
@@ -17969,7 +17969,7 @@
               "signature": "salt?: Uint8Array",
               "doc": "<p>The HKDF or PBKDF2 salt (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:258",
+              "source": "core/crypto.pi:260",
               "members": []
             },
             {
@@ -17978,7 +17978,7 @@
               "signature": "info?: Uint8Array",
               "doc": "<p>HKDF's context info (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:260",
+              "source": "core/crypto.pi:262",
               "members": []
             },
             {
@@ -17987,7 +17987,7 @@
               "signature": "iterations?: int",
               "doc": "<p>PBKDF2's iteration count.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:262",
+              "source": "core/crypto.pi:264",
               "members": []
             },
             {
@@ -17996,7 +17996,7 @@
               "signature": "modulusLength?: int",
               "doc": "<p>RSA key generation: the modulus's length in bits (#69).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:264",
+              "source": "core/crypto.pi:266",
               "members": []
             },
             {
@@ -18005,7 +18005,7 @@
               "signature": "publicExponent?: Uint8Array",
               "doc": "<p>RSA key generation: the public exponent (big-endian; 65537 when not given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:266",
+              "source": "core/crypto.pi:268",
               "members": []
             },
             {
@@ -18014,7 +18014,7 @@
               "signature": "saltLength?: int",
               "doc": "<p>RSA-PSS: the salt's length in bytes.</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:268",
+              "source": "core/crypto.pi:270",
               "members": []
             },
             {
@@ -18023,7 +18023,7 @@
               "signature": "label?: Uint8Array",
               "doc": "<p>RSA-OAEP: the label (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:270",
+              "source": "core/crypto.pi:272",
               "members": []
             }
           ]
@@ -18039,7 +18039,7 @@
               "code": "const pair = await crypto.subtle.generateKey({ name: \"ECDH\", namedCurve: \"X25519\" }, false, [\"deriveBits\"])\nif (pair is CryptoKeyPair) {\n  println(pair.publicKey.type)    // public\n  println(pair.privateKey.type)   // private\n}"
             }
           ],
-          "source": "core/crypto.pi:323",
+          "source": "core/crypto.pi:325",
           "members": [
             {
               "name": "publicKey",
@@ -18047,7 +18047,7 @@
               "signature": "publicKey: CryptoKey",
               "doc": "<p>The public key (always extractable).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:325",
+              "source": "core/crypto.pi:327",
               "members": []
             },
             {
@@ -18056,7 +18056,7 @@
               "signature": "privateKey: CryptoKey",
               "doc": "<p>The private key (extractable as <code>generateKey</code> was told).</p>\n",
               "examples": [],
-              "source": "core/crypto.pi:327",
+              "source": "core/crypto.pi:329",
               "members": []
             }
           ]
@@ -18072,7 +18072,7 @@
               "code": "import { hex } from \"std/encoding\"\n\nconst digest = await crypto.subtle.digest(\"SHA-1\", new TextEncoder().encode(\"abc\"))\nprintln(hex.encode(digest))   // a9993e364706816aba3e25717850c26c9cd0d89d"
             }
           ],
-          "source": "core/crypto.pi:375",
+          "source": "core/crypto.pi:377",
           "members": [
             {
               "name": "digest",
@@ -18085,7 +18085,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst data = new TextEncoder().encode(\"hello\")\nconst hash = await crypto.subtle.digest(\"SHA-256\", data)\nprintln(hex.encode(hash))   // 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
                 }
               ],
-              "source": "core/crypto.pi:387",
+              "source": "core/crypto.pi:389",
               "members": []
             },
             {
@@ -18099,7 +18099,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst enc = new TextEncoder()\nconst key = await crypto.subtle.importKey(\"raw\", enc.encode(\"secret\"), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\"])\nconst tag = await crypto.subtle.sign(\"HMAC\", key, enc.encode(\"message\"))\nprintln(hex.encode(tag))   // 8b5f48702995c1598c573db1e21866a9b825d4a794d169d7060a03605796360b"
                 }
               ],
-              "source": "core/crypto.pi:411",
+              "source": "core/crypto.pi:413",
               "members": []
             },
             {
@@ -18113,7 +18113,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\nif (key is CryptoKey) {\n  const raw = await crypto.subtle.exportKey(\"raw\", key)\n  println(raw.length)   // 32\n}"
                 }
               ],
-              "source": "core/crypto.pi:447",
+              "source": "core/crypto.pi:449",
               "members": []
             },
             {
@@ -18127,7 +18127,7 @@
                   "code": "const aes = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 128 }, false, [\"encrypt\", \"decrypt\"])\nmatch (aes) {\n  k: CryptoKey => println(`${k.algorithm.name} ${k.algorithm.length}`),   // AES-GCM 128\n  p: CryptoKeyPair => println(\"a key pair\"),\n}"
                 }
               ],
-              "source": "core/crypto.pi:462",
+              "source": "core/crypto.pi:464",
               "members": []
             },
             {
@@ -18141,7 +18141,7 @@
                   "code": "const enc = new TextEncoder()\nconst pair = await crypto.subtle.generateKey({ name: \"ECDSA\", namedCurve: \"P-256\" }, false, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const data = enc.encode(\"release-1.0.tar.gz\")\n  const sig = await crypto.subtle.sign({ name: \"ECDSA\", hash: \"SHA-256\" }, pair.privateKey, data)\n  println(sig.length)   // 64 (r ‖ s)\n  println(await crypto.subtle.verify({ name: \"ECDSA\", hash: \"SHA-256\" }, pair.publicKey, sig, data))   // true\n}"
                 }
               ],
-              "source": "core/crypto.pi:531",
+              "source": "core/crypto.pi:534",
               "members": []
             },
             {
@@ -18155,7 +18155,7 @@
                   "code": "const enc = new TextEncoder()\nconst key = await crypto.subtle.importKey(\"raw\", enc.encode(\"secret\"), { name: \"HMAC\", hash: \"SHA-256\" }, false, [\"sign\", \"verify\"])\nconst tag = await crypto.subtle.sign(\"HMAC\", key, enc.encode(\"message\"))\nprintln(await crypto.subtle.verify(\"HMAC\", key, tag, enc.encode(\"message\")))    // true\nprintln(await crypto.subtle.verify(\"HMAC\", key, tag, enc.encode(\"tampered\")))   // false"
                 }
               ],
-              "source": "core/crypto.pi:585",
+              "source": "core/crypto.pi:588",
               "members": []
             },
             {
@@ -18169,7 +18169,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const iv = crypto.getRandomValues(new Uint8Array(12))\n  const sealed = await crypto.subtle.encrypt({ name: \"AES-GCM\", iv }, key, new TextEncoder().encode(\"attack at dawn\"))\n  println(sealed.length)   // 30 (14 bytes of ciphertext + a 16-byte tag)\n}"
                 }
               ],
-              "source": "core/crypto.pi:643",
+              "source": "core/crypto.pi:646",
               "members": []
             },
             {
@@ -18183,7 +18183,7 @@
                   "code": "const key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 256 }, false, [\"encrypt\", \"decrypt\"])\nif (key is CryptoKey) {\n  const iv = crypto.getRandomValues(new Uint8Array(12))\n  const sealed = await crypto.subtle.encrypt({ name: \"AES-GCM\", iv }, key, new TextEncoder().encode(\"attack at dawn\"))\n  const plain = await crypto.subtle.decrypt({ name: \"AES-GCM\", iv }, key, sealed)\n  println(new TextDecoder().decode(plain))   // attack at dawn\n}"
                 }
               ],
-              "source": "core/crypto.pi:665",
+              "source": "core/crypto.pi:668",
               "members": []
             },
             {
@@ -18197,7 +18197,7 @@
                   "code": "import { hex } from \"std/encoding\"\n\nconst enc = new TextEncoder()\nconst pw = await crypto.subtle.importKey(\"raw\", enc.encode(\"password\"), \"PBKDF2\", false, [\"deriveBits\"])\nconst bits = await crypto.subtle.deriveBits({ name: \"PBKDF2\", hash: \"SHA-256\", salt: enc.encode(\"salt\"), iterations: 1000 }, pw, 128)\nprintln(hex.encode(bits))   // 632c2812e46d4604102ba7618e9d6d7d\nconst ikm = await crypto.subtle.importKey(\"raw\", enc.encode(\"input key\"), \"HKDF\", false, [\"deriveBits\"])\nconst okm = await crypto.subtle.deriveBits({ name: \"HKDF\", hash: \"SHA-256\", salt: enc.encode(\"salt\"), info: enc.encode(\"context\") }, ikm, 128)\nprintln(hex.encode(okm))    // 49060e83486a86844130609b08a2c02c"
                 }
               ],
-              "source": "core/crypto.pi:689",
+              "source": "core/crypto.pi:692",
               "members": []
             },
             {
@@ -18211,7 +18211,7 @@
                   "code": "const pair = await crypto.subtle.generateKey({ name: \"Ed25519\" }, true, [\"sign\", \"verify\"])\nif (pair is CryptoKeyPair) {\n  const jwk = await crypto.subtle.exportKey(\"jwk\", pair.publicKey)\n  println(`${jwk.kty} ${jwk.crv}`)   // OKP Ed25519\n}"
                 }
               ],
-              "source": "core/crypto.pi:708",
+              "source": "core/crypto.pi:711",
               "members": []
             },
             {
@@ -18225,7 +18225,7 @@
                   "code": "const jwk: JsonWebKey = { kty: \"oct\", k: \"AAAAAAAAAAAAAAAAAAAAAA\" }\nconst key = await crypto.subtle.importKey(\"jwk\", jwk, \"AES-GCM\", false, [\"encrypt\"])\nprintln(key.algorithm.length)   // 128"
                 }
               ],
-              "source": "core/crypto.pi:721",
+              "source": "core/crypto.pi:724",
               "members": []
             },
             {
@@ -18239,7 +18239,7 @@
                   "code": "const kek = await crypto.subtle.generateKey({ name: \"AES-KW\", length: 256 }, false, [\"wrapKey\", \"unwrapKey\"])\nconst key = await crypto.subtle.generateKey({ name: \"AES-GCM\", length: 128 }, true, [\"encrypt\"])\nif (kek is CryptoKey && key is CryptoKey) {\n  const wrapped = await crypto.subtle.wrapKey(\"raw\", key, kek, \"AES-KW\")\n  println(wrapped.length)   // 24\n}"
                 }
               ],
-              "source": "core/crypto.pi:748",
+              "source": "core/crypto.pi:751",
               "members": []
             },
             {
@@ -18253,7 +18253,7 @@
                   "code": "const kek = await crypto.subtle.generateKey({ name: \"AES-KW\", length: 128 }, false, [\"wrapKey\", \"unwrapKey\"])\nconst key = await crypto.subtle.generateKey({ name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\nif (kek is CryptoKey && key is CryptoKey) {\n  const wrapped = await crypto.subtle.wrapKey(\"raw\", key, kek, \"AES-KW\")\n  const again = await crypto.subtle.unwrapKey(\"raw\", wrapped, kek, \"AES-KW\", { name: \"HMAC\", hash: \"SHA-256\" }, true, [\"sign\"])\n  println(again.algorithm.name)   // HMAC\n}"
                 }
               ],
-              "source": "core/crypto.pi:785",
+              "source": "core/crypto.pi:788",
               "members": []
             },
             {
@@ -18267,7 +18267,7 @@
                   "code": "const base = await crypto.subtle.importKey(\"raw\", new TextEncoder().encode(\"password\"), \"PBKDF2\", false, [\"deriveKey\"])\nconst params: Algorithm = { name: \"PBKDF2\", hash: \"SHA-256\", salt: new Uint8Array(16), iterations: 1000 }\nconst key = await crypto.subtle.deriveKey(params, base, { name: \"AES-GCM\", length: 256 }, false, [\"encrypt\"])\nprintln(key.algorithm.length)   // 256"
                 }
               ],
-              "source": "core/crypto.pi:838",
+              "source": "core/crypto.pi:841",
               "members": []
             }
           ]
@@ -18539,7 +18539,7 @@
               "code": "import { utf16 } from \"std/encoding\"\n\nprintln(utf16.encode(\"a\", { littleEndian: false, bom: true }).length)   // 4"
             }
           ],
-          "source": "encoding.pi:907",
+          "source": "encoding.pi:923",
           "members": [
             {
               "name": "littleEndian",
@@ -18547,7 +18547,7 @@
               "signature": "littleEndian?: bool",
               "doc": "",
               "examples": [],
-              "source": "encoding.pi:908",
+              "source": "encoding.pi:924",
               "members": []
             },
             {
@@ -18556,7 +18556,7 @@
               "signature": "bom?: bool",
               "doc": "",
               "examples": [],
-              "source": "encoding.pi:909",
+              "source": "encoding.pi:925",
               "members": []
             }
           ]
@@ -18572,7 +18572,7 @@
               "code": "import { utf16 } from \"std/encoding\"\n\nconst b = utf16.encode(\"hé😀\")\nprintln(b.length)            // 8\nprintln(utf16.decode(b))     // hé😀"
             }
           ],
-          "source": "encoding.pi:923",
+          "source": "encoding.pi:939",
           "members": [
             {
               "name": "constructor",
@@ -18585,7 +18585,7 @@
                   "code": "import { Utf16 } from \"std/encoding\"\n\nprintln(new Utf16().decode(new Utf16().encode(\"x\")))   // x"
                 }
               ],
-              "source": "encoding.pi:932",
+              "source": "encoding.pi:948",
               "members": []
             },
             {
@@ -18599,7 +18599,7 @@
                   "code": "import { utf16 } from \"std/encoding\"\n\nprintln(new Hex().encode(utf16.encode(\"A\", { littleEndian: false })))   // 0041"
                 }
               ],
-              "source": "encoding.pi:942",
+              "source": "encoding.pi:958",
               "members": []
             },
             {
@@ -18613,7 +18613,7 @@
                   "code": "import { utf16 } from \"std/encoding\"\n\nprintln(utf16.decode(Uint8Array.from([0xFE, 0xFF, 0x00, 0x41])))   // A"
                 }
               ],
-              "source": "encoding.pi:975",
+              "source": "encoding.pi:991",
               "members": []
             }
           ]
@@ -18624,7 +18624,7 @@
           "signature": "const utf16",
           "doc": "<p>The UTF-16 codec.</p>\n",
           "examples": [],
-          "source": "encoding.pi:1008",
+          "source": "encoding.pi:1024",
           "members": []
         },
         {
@@ -26637,7 +26637,7 @@
           "signature": "const posix",
           "doc": "<p>POSIX paths (<code>/</code> separates, <code>:</code> delimits <code>PATH</code> lists) on any platform: <code>posix.join(\"a\", \"b\")</code>\nis <code>a/b</code>.</p>\n",
           "examples": [],
-          "source": "path.pi:447",
+          "source": "path.pi:451",
           "members": []
         },
         {
@@ -26646,7 +26646,7 @@
           "signature": "const win32",
           "doc": "<p>Windows paths (<code>\\</code> separates, <code>/</code> is accepted too, <code>;</code> delimits <code>PATH</code> lists; drive letters and\nUNC prefixes) on any platform.</p>\n",
           "examples": [],
-          "source": "path.pi:450",
+          "source": "path.pi:454",
           "members": []
         },
         {
@@ -26655,7 +26655,7 @@
           "signature": "const sep",
           "doc": "<p>The separator between path segments (<code>\\</code> on Windows).</p>\n",
           "examples": [],
-          "source": "path.pi:455",
+          "source": "path.pi:459",
           "members": []
         },
         {
@@ -26664,7 +26664,7 @@
           "signature": "const delimiter",
           "doc": "<p>The separator between paths in lists such as <code>PATH</code> (<code>;</code> on Windows).</p>\n",
           "examples": [],
-          "source": "path.pi:458",
+          "source": "path.pi:462",
           "members": []
         },
         {
@@ -26678,7 +26678,7 @@
               "code": "import { isAbsolute } from \"std/path\"\n\nprintln(isAbsolute(\"/usr/bin\"))      // true\nprintln(isAbsolute(\"src/main.pi\"))   // false"
             }
           ],
-          "source": "path.pi:469",
+          "source": "path.pi:473",
           "members": []
         },
         {
@@ -26692,7 +26692,7 @@
               "code": "import { normalize } from \"std/path\"\n\nprintln(normalize(\"a//b/../c/\"))   // a/c/\nprintln(normalize(\"./x/./y\"))      // x/y\nprintln(normalize(\"\"))             // ."
             }
           ],
-          "source": "path.pi:484",
+          "source": "path.pi:488",
           "members": []
         },
         {
@@ -26706,7 +26706,7 @@
               "code": "import { join } from \"std/path\"\n\nprintln(join(\"src\", \"lib\", \"main.pi\"))   // src/lib/main.pi\nprintln(join(\"a\", \"../b\", \"c\"))          // b/c"
             }
           ],
-          "source": "path.pi:497",
+          "source": "path.pi:501",
           "members": []
         },
         {
@@ -26720,7 +26720,7 @@
               "code": "import { resolve } from \"std/path\"\nimport { cwd } from \"std/process\"\n\nprintln(resolve(\"/srv\", \"app\", \"../data\"))              // /srv/data\nprintln(resolve(\"notes.txt\") == cwd() + \"/notes.txt\")   // true"
             }
           ],
-          "source": "path.pi:512",
+          "source": "path.pi:516",
           "members": []
         },
         {
@@ -26734,7 +26734,7 @@
               "code": "import { dirname } from \"std/path\"\n\nprintln(dirname(\"/a/b/c\"))   // /a/b\nprintln(dirname(\"/a\"))       // /\nprintln(dirname(\"a\"))        // ."
             }
           ],
-          "source": "path.pi:526",
+          "source": "path.pi:530",
           "members": []
         },
         {
@@ -26748,7 +26748,7 @@
               "code": "import { basename } from \"std/path\"\n\nprintln(basename(\"/a/b.txt\"))           // b.txt\nprintln(basename(\"/a/b.txt\", \".txt\"))   // b"
             }
           ],
-          "source": "path.pi:539",
+          "source": "path.pi:543",
           "members": []
         },
         {
@@ -26762,7 +26762,7 @@
               "code": "import { extname } from \"std/path\"\n\nprintln(extname(\"photo.jpg\"))   // .jpg\nprintln(extname(\"a.tar.gz\"))    // .gz\nprintln(extname(\".bashrc\") == \"\")   // true"
             }
           ],
-          "source": "path.pi:553",
+          "source": "path.pi:557",
           "members": []
         },
         {
@@ -26776,7 +26776,7 @@
               "code": "import { relative } from \"std/path\"\n\nprintln(relative(\"/srv/app/src\", \"/srv/app/docs/a.md\"))   // ../docs/a.md\nprintln(relative(\"/srv/app\", \"/srv/app/src/main.pi\"))     // src/main.pi"
             }
           ],
-          "source": "path.pi:566",
+          "source": "path.pi:570",
           "members": []
         }
       ]
@@ -27218,21 +27218,21 @@
                   "code": "import { env } from \"std/process\"\n\nenv.set(\"EMPTY\", \"\")\nprintln(env.has(\"EMPTY\"))               // true\nprintln(env.has(\"SURELY_NOT_SET_XYZ\"))  // false"
                 }
               ],
-              "source": "process.pi:185",
+              "source": "process.pi:186",
               "members": []
             },
             {
               "name": "set",
               "kind": "method",
               "signature": "public set(name: string, value: string): void",
-              "doc": "<p>Sets the variable to <code>value</code> for this process and the commands it starts later.</p>\n",
+              "doc": "<p>Sets the variable to <code>value</code> for this process and the commands it starts later. Throws an\nunchecked <code>TypeError</code> for a name that's empty or has a <code>=</code>, and for a NUL character in either.</p>\n",
               "examples": [
                 {
                   "caption": "",
                   "code": "import { env, Command } from \"std/process\"\n\nenv.set(\"APP_MODE\", \"test\")\nconst out = await Command.shell(\"echo $APP_MODE\").output()\nprintln(out.stdout.trim())   // test"
                 }
               ],
-              "source": "process.pi:199",
+              "source": "process.pi:201",
               "members": []
             },
             {
@@ -27246,7 +27246,7 @@
                   "code": "import { env } from \"std/process\"\n\nenv.set(\"TEMP_FLAG\", \"1\")\nenv.delete(\"TEMP_FLAG\")\nprintln(env.has(\"TEMP_FLAG\"))   // false"
                 }
               ],
-              "source": "process.pi:214",
+              "source": "process.pi:223",
               "members": []
             },
             {
@@ -27260,7 +27260,7 @@
                   "code": "import { env } from \"std/process\"\n\nconst vars = env.toObject()\nprintln(vars.has(\"PATH\"))   // true\nprintln(vars.size > 0)      // true"
                 }
               ],
-              "source": "process.pi:229",
+              "source": "process.pi:239",
               "members": []
             }
           ]
@@ -27271,7 +27271,7 @@
           "signature": "const env",
           "doc": "<p>This process's environment variables.</p>\n",
           "examples": [],
-          "source": "process.pi:242",
+          "source": "process.pi:252",
           "members": []
         },
         {
@@ -27285,7 +27285,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"hello\"], stdout: \"pipe\").spawn()\nprintln((await child.stdout.text()).trim())   // hello\nawait child.status()"
             }
           ],
-          "source": "process.pi:289",
+          "source": "process.pi:299",
           "members": [
             {
               "name": "name",
@@ -27293,7 +27293,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The stream's name (<code>\"stdin\"</code>, <code>\"stdout\"</code> or <code>\"stderr\"</code>), used in panics and as the <code>path</code> of\nits <code>IoError</code>s.</p>\n",
               "examples": [],
-              "source": "process.pi:293",
+              "source": "process.pi:303",
               "members": []
             },
             {
@@ -27307,7 +27307,7 @@
                   "code": "import { Reader, stdin } from \"std/process\"\n\nconst input: Reader = stdin   // `stdin` and a piped child's `stdout`/`stderr` are Readers\nprintln(input.name)           // stdin"
                 }
               ],
-              "source": "process.pi:312",
+              "source": "process.pi:322",
               "members": []
             },
             {
@@ -27321,7 +27321,7 @@
                   "code": "import { stdin } from \"std/process\"\n\nif (stdin.isTerminal) {\n  println(\"type something, then Ctrl-D\")   // when run from a terminal\n} else {\n  println(\"reading piped input\")           // with `echo hi | myprogram`\n}"
                 }
               ],
-              "source": "process.pi:331",
+              "source": "process.pi:341",
               "members": []
             },
             {
@@ -27335,7 +27335,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"streamed\"], stdout: \"pipe\").spawn()\nconst reader = child.stdout.readable.getReader()\nconst first = await reader.read()\nprintln(first.value?.length)   // 9\nawait child.status()"
                 }
               ],
-              "source": "process.pi:347",
+              "source": "process.pi:357",
               "members": []
             },
             {
@@ -27349,7 +27349,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"chunk\"], stdout: \"pipe\").spawn()\nconst bytes = await child.stdout.read()\nif (bytes != null) {\n  println(new TextDecoder().decode(bytes).trim())   // chunk\n}\nprintln(await child.stdout.read())   // null: the end\nawait child.status()"
                 }
               ],
-              "source": "process.pi:389",
+              "source": "process.pi:399",
               "members": []
             },
             {
@@ -27363,7 +27363,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"sleep\", [\"5\"], stdout: \"pipe\").spawn()\nconst pending = child.stdout.read()\nchild.stdout.close()\nprintln(await pending)   // null\nchild.kill()\nawait child.status()"
                 }
               ],
-              "source": "process.pi:428",
+              "source": "process.pi:438",
               "members": []
             },
             {
@@ -27377,7 +27377,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"hi\"], stdout: \"pipe\").spawn()\nconst chunk = await child.stdout.next()\nprintln(chunk?.length)   // 3\nawait child.status()"
                 }
               ],
-              "source": "process.pi:452",
+              "source": "process.pi:462",
               "members": []
             },
             {
@@ -27391,7 +27391,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"printf\", [\"a\\\\nb\\\\n\"], stdout: \"pipe\").spawn()\nlet total = 0\nfor await (const chunk of child.stdout) {\n  total += chunk.length\n}\nprintln(total)   // 4\nawait child.status()"
                 }
               ],
-              "source": "process.pi:471",
+              "source": "process.pi:481",
               "members": []
             },
             {
@@ -27405,7 +27405,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"printf\", [\"one\\\\ntwo\\\\n\"], stdout: \"pipe\").spawn()\nconst text = await child.stdout.text()\nprintln(text.split(\"\\n\").length)   // 3\nawait child.status()"
                 }
               ],
-              "source": "process.pi:496",
+              "source": "process.pi:506",
               "members": []
             }
           ]
@@ -27421,7 +27421,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"cat\", stdin: \"pipe\", stdout: \"pipe\").spawn()\nawait child.stdin.writeText(\"piped through cat\")\nchild.stdin.close()\nprintln(await child.stdout.text())   // piped through cat\nawait child.status()"
             }
           ],
-          "source": "process.pi:552",
+          "source": "process.pi:562",
           "members": [
             {
               "name": "name",
@@ -27429,7 +27429,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The stream's name (<code>\"stdin\"</code>, <code>\"stdout\"</code> or <code>\"stderr\"</code>), used in panics and as the <code>path</code> of\nits <code>IoError</code>s.</p>\n",
               "examples": [],
-              "source": "process.pi:556",
+              "source": "process.pi:566",
               "members": []
             },
             {
@@ -27443,7 +27443,7 @@
                   "code": "import { Writer, stdout } from \"std/process\"\n\nconst out: Writer = stdout   // `stdout`, `stderr` and a piped child's `stdin` are Writers\nprintln(out.name)            // stdout"
                 }
               ],
-              "source": "process.pi:575",
+              "source": "process.pi:585",
               "members": []
             },
             {
@@ -27457,7 +27457,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"cat\", stdin: \"pipe\", stdout: \"pipe\").spawn()\nconst writer = child.stdin.writable.getWriter()\nawait writer.write(new TextEncoder().encode(\"via a stream\"))\nawait writer.close()\nprintln(await child.stdout.text())   // via a stream\nawait child.status()"
                 }
               ],
-              "source": "process.pi:594",
+              "source": "process.pi:604",
               "members": []
             },
             {
@@ -27471,7 +27471,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst n = await stdout.write(new TextEncoder().encode(\"bytes\\n\"))   // bytes\nprintln(n)                                                           // 6"
                 }
               ],
-              "source": "process.pi:630",
+              "source": "process.pi:640",
               "members": []
             },
             {
@@ -27485,7 +27485,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nif (stdout.isTerminal) {\n  println(\"on a terminal\")         // when run from a terminal\n} else {\n  println(\"piped or redirected\")   // with `myprogram > out.txt`\n}"
                 }
               ],
-              "source": "process.pi:647",
+              "source": "process.pi:657",
               "members": []
             },
             {
@@ -27499,7 +27499,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst red = if (stdout.hasColors()) \"\\u{1b}[31merror\\u{1b}[0m\" else \"error\"\nprintln(red)   // error (in red on a colour terminal)"
                 }
               ],
-              "source": "process.pi:663",
+              "source": "process.pi:673",
               "members": []
             },
             {
@@ -27513,7 +27513,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nconst width = stdout.columns ?? 80\nprintln(\"-\".repeat(width))   // a line as wide as the terminal (80 when it isn't one)"
                 }
               ],
-              "source": "process.pi:679",
+              "source": "process.pi:689",
               "members": []
             },
             {
@@ -27527,7 +27527,7 @@
                   "code": "import { stdout } from \"std/process\"\n\nprintln(stdout.rows ?? 24)   // the terminal's height, e.g. 50 (24 when it isn't one)"
                 }
               ],
-              "source": "process.pi:692",
+              "source": "process.pi:702",
               "members": []
             },
             {
@@ -27541,7 +27541,7 @@
                   "code": "import { stdout, stderr } from \"std/process\"\n\nawait stdout.writeText(\"no newline, \")\nawait stdout.writeText(\"then one\\n\")    // no newline, then one\nawait stderr.writeText(\"a warning\\n\")   // (on standard error) a warning"
                 }
               ],
-              "source": "process.pi:707",
+              "source": "process.pi:717",
               "members": []
             },
             {
@@ -27555,7 +27555,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"wc\", [\"-c\"], stdin: \"pipe\", stdout: \"pipe\").spawn()\nchild.stdin.writeText(\"12345\")\nchild.stdin.close()   // after the write: wc sees the end of its input\nprintln((await child.stdout.text()).trim())   // 5\nawait child.status()"
                 }
               ],
-              "source": "process.pi:724",
+              "source": "process.pi:734",
               "members": []
             }
           ]
@@ -27566,7 +27566,7 @@
           "signature": "const stdin",
           "doc": "<p>This process's standard input.</p>\n",
           "examples": [],
-          "source": "process.pi:779",
+          "source": "process.pi:789",
           "members": []
         },
         {
@@ -27575,7 +27575,7 @@
           "signature": "const stdout",
           "doc": "<p>This process's standard output: writes are in order with <code>print</code>.</p>\n",
           "examples": [],
-          "source": "process.pi:781",
+          "source": "process.pi:791",
           "members": []
         },
         {
@@ -27584,7 +27584,7 @@
           "signature": "const stderr",
           "doc": "<p>This process's standard error: writes are in order with <code>print</code>.</p>\n",
           "examples": [],
-          "source": "process.pi:783",
+          "source": "process.pi:793",
           "members": []
         },
         {
@@ -27593,7 +27593,7 @@
           "signature": "type Stdio = \"inherit\" | \"pipe\" | \"null\"",
           "doc": "<p>What a child's standard stream is connected to: this process's (<code>\"inherit\"</code>), a pipe to\nthis process (<code>\"pipe\"</code>), or nothing (<code>\"null\"</code>).</p>\n",
           "examples": [],
-          "source": "process.pi:787",
+          "source": "process.pi:797",
           "members": []
         },
         {
@@ -27607,7 +27607,7 @@
               "code": "import { Command, ExitStatus } from \"std/process\"\n\nconst s: ExitStatus = await Command.shell(\"exit 3\").status()\nprintln(s.success)   // false\nprintln(s.code)      // 3\nprintln(s.signal)    // null"
             }
           ],
-          "source": "process.pi:805",
+          "source": "process.pi:815",
           "members": [
             {
               "name": "success",
@@ -27615,7 +27615,7 @@
               "signature": "success: bool",
               "doc": "<p>Whether it exited with code 0 (and no signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:807",
+              "source": "process.pi:817",
               "members": []
             },
             {
@@ -27624,7 +27624,7 @@
               "signature": "code: i32",
               "doc": "<p>The exit code (128 + the signal's number when a signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:809",
+              "source": "process.pi:819",
               "members": []
             },
             {
@@ -27633,7 +27633,7 @@
               "signature": "signal: i32?",
               "doc": "<p>The number of the signal that ended it (on Windows, the one <code>kill</code> was given), or <code>null</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:811",
+              "source": "process.pi:821",
               "members": []
             }
           ]
@@ -27649,7 +27649,7 @@
               "code": "import { Command, Output } from \"std/process\"\n\nconst out: Output = await new Command(\"echo\", [\"hi\"]).output()\nprintln(out.success)          // true\nprintln(out.stdout.trim())    // hi\nprintln(out.stderr == \"\")     // true"
             }
           ],
-          "source": "process.pi:825",
+          "source": "process.pi:835",
           "members": [
             {
               "name": "success",
@@ -27657,7 +27657,7 @@
               "signature": "success: bool",
               "doc": "<p>Whether it exited with code 0 (and no signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:827",
+              "source": "process.pi:837",
               "members": []
             },
             {
@@ -27666,7 +27666,7 @@
               "signature": "code: i32",
               "doc": "<p>The exit code (128 + the signal's number when a signal ended it).</p>\n",
               "examples": [],
-              "source": "process.pi:829",
+              "source": "process.pi:839",
               "members": []
             },
             {
@@ -27675,7 +27675,7 @@
               "signature": "signal: i32?",
               "doc": "<p>The number of the signal that ended it (on Windows, the one <code>kill</code> was given), or <code>null</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:831",
+              "source": "process.pi:841",
               "members": []
             },
             {
@@ -27684,7 +27684,7 @@
               "signature": "stdout: string",
               "doc": "<p>Everything it wrote to its standard output (<code>\"\"</code> when that wasn't piped).</p>\n",
               "examples": [],
-              "source": "process.pi:833",
+              "source": "process.pi:843",
               "members": []
             },
             {
@@ -27693,7 +27693,7 @@
               "signature": "stderr: string",
               "doc": "<p>Everything it wrote to its standard error (<code>\"\"</code> when that wasn't piped).</p>\n",
               "examples": [],
-              "source": "process.pi:835",
+              "source": "process.pi:845",
               "members": []
             }
           ]
@@ -27709,7 +27709,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"from a child\"], stdout: \"pipe\").spawn()\nprintln(child.pid > 0)                   // true\nprintln((await child.stdout.text()).trim())   // from a child\nprintln((await child.status()).success)  // true"
             }
           ],
-          "source": "process.pi:849",
+          "source": "process.pi:859",
           "members": [
             {
               "name": "pid",
@@ -27717,7 +27717,7 @@
               "signature": "public readonly pid: int",
               "doc": "<p>0 when it couldn't be started.</p>\n",
               "examples": [],
-              "source": "process.pi:851",
+              "source": "process.pi:861",
               "members": []
             },
             {
@@ -27726,7 +27726,7 @@
               "signature": "public readonly stdin: Writer",
               "doc": "<p>Its standard input, when spawned with <code>stdin: \"pipe\"</code> (writing to it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:853",
+              "source": "process.pi:863",
               "members": []
             },
             {
@@ -27735,7 +27735,7 @@
               "signature": "public readonly stdout: Reader",
               "doc": "<p>Its standard output, when spawned with <code>stdout: \"pipe\"</code> (reading it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:855",
+              "source": "process.pi:865",
               "members": []
             },
             {
@@ -27744,7 +27744,7 @@
               "signature": "public readonly stderr: Reader",
               "doc": "<p>Its standard error, when spawned with <code>stderr: \"pipe\"</code> (reading it otherwise panics).</p>\n",
               "examples": [],
-              "source": "process.pi:857",
+              "source": "process.pi:867",
               "members": []
             },
             {
@@ -27758,7 +27758,7 @@
                   "code": "import { Command, Child } from \"std/process\"\n\nconst child: Child = new Command(\"true\").spawn()   // Command.spawn makes Children\nprintln((await child.status()).code)               // 0"
                 }
               ],
-              "source": "process.pi:873",
+              "source": "process.pi:883",
               "members": []
             },
             {
@@ -27772,7 +27772,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"true\").spawn()\nconst s = await child.status()\nprintln(s.success)   // true\nprintln(s.code)      // 0"
                 }
               ],
-              "source": "process.pi:901",
+              "source": "process.pi:911",
               "members": []
             },
             {
@@ -27786,7 +27786,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = Command.shell(\"echo out; echo err >&2\", stdout: \"pipe\", stderr: \"pipe\").spawn()\nconst o = await child.output()\nprintln(o.stdout.trim())   // out\nprintln(o.stderr.trim())   // err"
                 }
               ],
-              "source": "process.pi:940",
+              "source": "process.pi:950",
               "members": []
             },
             {
@@ -27800,7 +27800,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"sleep\", [\"10\"]).spawn()\nchild.kill()\nconst s = await child.status()\nprintln(s.signal)   // 15\nprintln(s.code)     // 143"
                 }
               ],
-              "source": "process.pi:972",
+              "source": "process.pi:982",
               "members": []
             }
           ]
@@ -27816,7 +27816,7 @@
               "code": "import { Command } from \"std/process\"\n\nconst out = await new Command(\"echo\", [\"one\", \"two\"]).output()\nprintln(out.stdout.trim())   // one two"
             }
           ],
-          "source": "process.pi:993",
+          "source": "process.pi:1003",
           "members": [
             {
               "name": "program",
@@ -27824,7 +27824,7 @@
               "signature": "public readonly program: string",
               "doc": "<p>The program to run: a path, or a name looked up in <code>PATH</code>.</p>\n",
               "examples": [],
-              "source": "process.pi:995",
+              "source": "process.pi:1005",
               "members": []
             },
             {
@@ -27833,7 +27833,7 @@
               "signature": "public readonly args: string[]",
               "doc": "<p>The arguments after the program.</p>\n",
               "examples": [],
-              "source": "process.pi:997",
+              "source": "process.pi:1007",
               "members": []
             },
             {
@@ -27847,7 +27847,7 @@
                   "code": "import { Command } from \"std/process\"\nimport { tmpDir } from \"std/os\"\n\nconst vars = new Map<string, string>()\nvars.set(\"NAME\", \"Ada\")\nconst cmd = new Command(\"/bin/sh\", [\"-c\", \"echo $NAME in $(pwd)\"], cwd: tmpDir(), env: vars)\nprintln((await cmd.output()).stdout.trim())   // e.g. Ada in /tmp"
                 }
               ],
-              "source": "process.pi:1022",
+              "source": "process.pi:1032",
               "members": []
             },
             {
@@ -27861,7 +27861,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst out = await Command.shell(\"echo a | tr a b\").output()\nprintln(out.stdout.trim())   // b"
                 }
               ],
-              "source": "process.pi:1044",
+              "source": "process.pi:1054",
               "members": []
             },
             {
@@ -27875,7 +27875,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst child = new Command(\"echo\", [\"spawned\"], stdout: \"pipe\").spawn()\nprintln((await child.stdout.text()).trim())   // spawned\nawait child.status()"
                 }
               ],
-              "source": "process.pi:1069",
+              "source": "process.pi:1079",
               "members": []
             },
             {
@@ -27889,7 +27889,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst out = await new Command(\"ls\", [\"/\"]).output()\nprintln(out.success)                     // true\nprintln(out.stdout.split(\"\\n\").length > 1)   // true"
                 }
               ],
-              "source": "process.pi:1141",
+              "source": "process.pi:1151",
               "members": []
             },
             {
@@ -27903,7 +27903,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst s = await new Command(\"true\").status()\nprintln(s.success)   // true\nconst f = await new Command(\"false\").status()\nprintln(f.code)      // 1"
                 }
               ],
-              "source": "process.pi:1156",
+              "source": "process.pi:1166",
               "members": []
             }
           ]
@@ -28301,7 +28301,7 @@
               "code": "const date = /(\\d{4})-(\\d{2})-(\\d{2})/\nprintln(date.test(\"on 2024-03-10\"))   // true\nconst m = date.exec(\"on 2024-03-10\")\nif (m != null) {\n  println(m[1])                       // 2024\n}\nconst word = new RegExp(\"\\\\bcat\\\\b\", \"i\")\nprintln(word.test(\"A Cat sat\"))       // true"
             }
           ],
-          "source": "core/regex.pi:1593",
+          "source": "core/regex.pi:1598",
           "members": [
             {
               "name": "source",
@@ -28309,7 +28309,7 @@
               "signature": "public readonly source: string",
               "doc": "<p>The pattern's text (<code>\"(?:)\"</code> for an empty pattern).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1595",
+              "source": "core/regex.pi:1600",
               "members": []
             },
             {
@@ -28318,7 +28318,7 @@
               "signature": "public readonly flags: string",
               "doc": "<p>The flags, in canonical order (<code>\"dgimsuvy\"</code>).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1597",
+              "source": "core/regex.pi:1602",
               "members": []
             },
             {
@@ -28327,7 +28327,7 @@
               "signature": "public lastIndex: int = 0",
               "doc": "<p>Where the next <code>exec</code> or <code>test</code> starts with the <code>g</code> or <code>y</code> flag, in code points; other regexes\nignore it.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1600",
+              "source": "core/regex.pi:1605",
               "members": []
             },
             {
@@ -28341,7 +28341,7 @@
                   "code": "const re = new RegExp(\"^[a-z]+\\\\d*$\", \"i\")\nprintln(re)                 // /^[a-z]+\\d*$/i\nprintln(re.test(\"Abc12\"))   // true\ntry {\n  const bad = new RegExp(\"a\", \"gg\")\n  println(bad)\n} catch (e: SyntaxError) {\n  println(e.message)        // Invalid flags supplied to RegExp constructor 'gg'\n}"
                 }
               ],
-              "source": "core/regex.pi:1622",
+              "source": "core/regex.pi:1627",
               "members": []
             },
             {
@@ -28355,7 +28355,7 @@
                   "code": "const re = /a+/g\nprintln(new RegExp(re))         // /a+/g\nprintln(new RegExp(re, \"i\"))    // /a+/i"
                 }
               ],
-              "source": "core/regex.pi:1642",
+              "source": "core/regex.pi:1647",
               "members": []
             },
             {
@@ -28369,7 +28369,7 @@
                   "code": "println(/o/g.global)   // true\nprintln(/o/.global)    // false"
                 }
               ],
-              "source": "core/regex.pi:1730",
+              "source": "core/regex.pi:1735",
               "members": []
             },
             {
@@ -28383,7 +28383,7 @@
                   "code": "const re = /hello/i\nprintln(re.ignoreCase)      // true\nprintln(re.test(\"HeLLo\"))   // true"
                 }
               ],
-              "source": "core/regex.pi:1739",
+              "source": "core/regex.pi:1744",
               "members": []
             },
             {
@@ -28397,7 +28397,7 @@
                   "code": "const re = /^b/m\nprintln(re.multiline)        // true\nprintln(re.test(\"a\\nb\"))     // true"
                 }
               ],
-              "source": "core/regex.pi:1748",
+              "source": "core/regex.pi:1753",
               "members": []
             },
             {
@@ -28411,7 +28411,7 @@
                   "code": "const re = /a.b/s\nprintln(re.dotAll)          // true\nprintln(re.test(\"a\\nb\"))    // true"
                 }
               ],
-              "source": "core/regex.pi:1757",
+              "source": "core/regex.pi:1762",
               "members": []
             },
             {
@@ -28425,7 +28425,7 @@
                   "code": "println(/x/u.unicode)   // true\nprintln(/x/.unicode)    // false"
                 }
               ],
-              "source": "core/regex.pi:1765",
+              "source": "core/regex.pi:1770",
               "members": []
             },
             {
@@ -28439,7 +28439,7 @@
                   "code": "const re = /\\d/y\nprintln(re.sticky)      // true\nprintln(re.test(\"a1\"))  // false\nre.lastIndex = 1\nprintln(re.test(\"a1\"))  // true"
                 }
               ],
-              "source": "core/regex.pi:1776",
+              "source": "core/regex.pi:1781",
               "members": []
             },
             {
@@ -28453,7 +28453,7 @@
                   "code": "println(/x/d.hasIndices)   // true\nprintln(/x/.hasIndices)    // false"
                 }
               ],
-              "source": "core/regex.pi:1784",
+              "source": "core/regex.pi:1789",
               "members": []
             },
             {
@@ -28467,7 +28467,7 @@
                   "code": "const re = /(\\w+)=(\\d+)/g\nconst s = \"a=1 b=22\"\nlet m = re.exec(s)\nwhile (m != null) {\n  println(`${m[1]} -> ${m[2]} at ${m.index}`)\n  m = re.exec(s)\n}\n// Prints:\n// a -> 1 at 0\n// b -> 22 at 4"
                 }
               ],
-              "source": "core/regex.pi:1859",
+              "source": "core/regex.pi:1864",
               "members": []
             },
             {
@@ -28481,7 +28481,7 @@
                   "code": "const digits = /^\\d+$/\nprintln(digits.test(\"123\"))   // true\nprintln(digits.test(\"12a\"))   // false"
                 }
               ],
-              "source": "core/regex.pi:1884",
+              "source": "core/regex.pi:1889",
               "members": []
             },
             {
@@ -28495,7 +28495,7 @@
                   "code": "const re = new RegExp(\"a/b\", \"gi\")\nprintln(re.toString())   // /a\\/b/gi\nprintln(re.source)       // a\\/b\nprintln(re.flags)        // gi"
                 }
               ],
-              "source": "core/regex.pi:1897",
+              "source": "core/regex.pi:1902",
               "members": []
             }
           ]
@@ -28511,7 +28511,7 @@
               "code": "const m = /(\\d+)-(\\d+)?/d.exec(\"id 12-\")\nif (m != null) {\n  const ix = m.indices\n  if (ix != null) {\n    println(`${ix.length} ${ix[0]:?} ${ix[1]:?} ${ix[2]:?}`)   // 3 [3, 6] [3, 5] null\n  }\n}"
             }
           ],
-          "source": "core/regex.pi:1405",
+          "source": "core/regex.pi:1410",
           "members": [
             {
               "name": "groups",
@@ -28519,7 +28519,7 @@
               "signature": "public readonly groups: Map<string, [int, int]?>?",
               "doc": "<p>The named groups' positions by name, or <code>null</code> when the pattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1408",
+              "source": "core/regex.pi:1413",
               "members": []
             },
             {
@@ -28533,7 +28533,7 @@
                   "code": "// They usually come from a `d`-flag match; they can also be built directly.\nconst ix = new RegExpIndices([[0, 2], null], null)\nprintln(`${ix[0]:?} ${ix[1]:?}`)   // [0, 2] null"
                 }
               ],
-              "source": "core/regex.pi:1418",
+              "source": "core/regex.pi:1423",
               "members": []
             },
             {
@@ -28547,7 +28547,7 @@
                   "code": "const m = /(a)(b)?/d.exec(\"a\")\nprintln(m?.indices?.length)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1430",
+              "source": "core/regex.pi:1435",
               "members": []
             }
           ]
@@ -28563,7 +28563,7 @@
               "code": "const m = /(?<year>\\d{4})-(\\d{2})/.exec(\"due 2024-03\")\nif (m != null) {\n  println(m[0])                       // 2024-03\n  println(m[2])                       // 03\n  println(m.index)                    // 4\n  println(m.groups?.get(\"year\"))      // 2024\n}"
             }
           ],
-          "source": "core/regex.pi:1453",
+          "source": "core/regex.pi:1458",
           "members": [
             {
               "name": "index",
@@ -28571,7 +28571,7 @@
               "signature": "public readonly index: int",
               "doc": "<p>Where the match starts in <code>input</code>, in code points (-1 for a <code>g</code>-flag <code>string.match</code> result).</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1456",
+              "source": "core/regex.pi:1461",
               "members": []
             },
             {
@@ -28580,7 +28580,7 @@
               "signature": "public readonly input: string",
               "doc": "<p>The string that was searched.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1458",
+              "source": "core/regex.pi:1463",
               "members": []
             },
             {
@@ -28589,7 +28589,7 @@
               "signature": "public readonly groups: Map<string, string?>?",
               "doc": "<p>The named groups' texts by name (<code>null</code> for one that didn't take part), or <code>null</code> when the\npattern has no named groups.</p>\n",
               "examples": [],
-              "source": "core/regex.pi:1461",
+              "source": "core/regex.pi:1466",
               "members": []
             },
             {
@@ -28603,7 +28603,7 @@
                   "code": "const m = /a(?<b>b+)/d.exec(\"xabb\")\nif (m != null) {\n  println(`${m.indices?.[0]:?} ${m.indices?.[1]:?}`)    // [1, 4] [2, 4]\n  println(`${m.indices?.groups?.get(\"b\"):?}`)           // [2, 4]\n}"
                 }
               ],
-              "source": "core/regex.pi:1473",
+              "source": "core/regex.pi:1478",
               "members": []
             },
             {
@@ -28617,7 +28617,7 @@
                   "code": "// Matches usually come from `exec` or `string.match`; one can also be built directly.\nconst m = new RegExpMatch([\"ab\", \"b\"], 3, \"xxxab\", null)\nprintln(m[0])      // ab\nprintln(m.index)   // 3"
                 }
               ],
-              "source": "core/regex.pi:1484",
+              "source": "core/regex.pi:1489",
               "members": []
             },
             {
@@ -28631,7 +28631,7 @@
                   "code": "const m = /(\\w+)@(\\w+)/.exec(\"mail ann@home\")\nif (m != null) {\n  println(m.length)   // 3\n}"
                 }
               ],
-              "source": "core/regex.pi:1500",
+              "source": "core/regex.pi:1505",
               "members": []
             },
             {
@@ -28645,7 +28645,7 @@
                   "code": "const m = /(\\d+)x(\\d+)?/.exec(\"size 640x\")\nif (m != null) {\n  const parts = m.toArray()\n  println(parts.length)                               // 3\n  println(parts.map(s => s ?? \"(none)\").join(\", \"))   // 640x, 640, (none)\n}"
                 }
               ],
-              "source": "core/regex.pi:1519",
+              "source": "core/regex.pi:1524",
               "members": []
             },
             {
@@ -28659,7 +28659,7 @@
                   "code": "const m = /(\\d{4})-(\\d{2})-(\\d{2})/.exec(\"2024-03-10\")\nif (m != null) {\n  for (const part of m) {\n    println(part)\n  }\n}\n// Prints:\n// 2024-03-10\n// 2024\n// 03\n// 10"
                 }
               ],
-              "source": "core/regex.pi:1539",
+              "source": "core/regex.pi:1544",
               "members": []
             }
           ]

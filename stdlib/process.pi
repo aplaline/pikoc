@@ -166,6 +166,7 @@ export class Env {
   /// println(env.get("SURELY_NOT_SET_XYZ"))  // null
   /// ```
   public get(name: string): string? {
+    if (name.includes("\u{0}")) return null
     const job = __io(114, 0, 0, 0, name, "")
     const found = __io(102, job, 0, 0, "", "") == 1
     const value = __text(job)
@@ -186,7 +187,8 @@ export class Env {
     return this.get(name) != null
   }
 
-  /// Sets the variable to `value` for this process and the commands it starts later.
+  /// Sets the variable to `value` for this process and the commands it starts later. Throws an
+  /// unchecked `TypeError` for a name that's empty or has a `=`, and for a NUL character in either.
   ///
   /// @example
   /// ```ts
@@ -197,6 +199,13 @@ export class Env {
   /// println(out.stdout.trim())   // test
   /// ```
   public set(name: string, value: string): void {
+    // (The OS has no such variables: it would cut the text, or refuse without a word.)
+    if (name == "" || name.includes("=") || name.includes("\u{0}")) {
+      __throw_unchecked(new TypeError(`${name:?} can't be an environment variable's name`))
+    }
+    if (value.includes("\u{0}")) {
+      __throw_unchecked(new TypeError(`the environment variable ${name} contains a NUL character`))
+    }
     __io(115, 0, 0, 0, name, value)
     if (name == "TZ") __localZoneChanged()
   }
@@ -212,6 +221,7 @@ export class Env {
   /// println(env.has("TEMP_FLAG"))   // false
   /// ```
   public delete(name: string): void {
+    if (name == "" || name.includes("=") || name.includes("\u{0}")) return
     __io(116, 0, 0, 0, name, "")
     if (name == "TZ") __localZoneChanged()
   }

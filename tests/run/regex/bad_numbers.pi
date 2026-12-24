@@ -1,0 +1,17 @@
+// A back reference to a group far past the last, and a negative `lastIndex`.
+// expect: Invalid regular expression: /\99999999999999999999/: Invalid escape
+// expect: true 1
+// expect: xb true
+try {
+  println(new RegExp("\\99999999999999999999").test("a"))
+} catch (e) {
+  println(e.message)
+}
+const r = /a/g
+r.lastIndex = -1
+println(`${r.test("ab")} ${r.lastIndex}`)
+const y = /a/y
+y.lastIndex = -5
+const s = "ab".replace(y, "x")
+y.lastIndex = -5
+println(`${s} ${y.test("ab")}`)

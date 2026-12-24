@@ -1,0 +1,9 @@
+// A negated class with the `i` flag leaves out every case of what it lists.
+// expect: __bB __bB
+// expect: false false true
+// expect: 12_3 _K
+// expect: aB3 --
+println(`${"aAbB".replaceAll(/[^b]/gi, "_")} ${"aAbB".replaceAll(/[^B]/gi, "_")}`)
+println(`${/[^a-z]/i.test("Hello")} ${/[^A-Z]/i.test("hello")} ${/[^a-z]/i.test("he llo")}`)
+println(`${"1a2B_3".replaceAll(/[^\d_]/gi, "")} ${"xK".replaceAll(/[^k]/giu, "_")}`)
+println(`${"aB-3".replaceAll(/[^\w]/gi, "")} ${"aB-3-".replaceAll(/[^\W]/gi, "")}`)

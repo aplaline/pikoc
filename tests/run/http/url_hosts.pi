@@ -1,0 +1,62 @@
+// `file:` URLs often have no host, an IPv6 host has to be an address, and the `host` setter takes
+// no user name.
+// expect: "" /etc/passwd file:///etc/passwd
+// expect: "" /a/b file:///a/b
+// expect: "server" /share/x file://server/share/x
+// expect: "" /x file:///x
+// expect: "" /x file:///x
+// expect: "" /C:/a file:///C:/a
+// expect: file:///dir/other file:///top file://h/x
+// expect: file://u@h/ file://h:80/
+// expect: [::1] [1:2::] [::ffff:102:304] [1::2:0:0:3:4] [0:1::]
+// expect: refused refused refused refused refused refused refused refused
+// expect: http://example.com/x http://other.com:81/x http://[::2]/x
+for (const s of [
+  "file:///etc/passwd",
+  "file://localhost/a/b",
+  "file://server/share/x",
+  "file:/x",
+  "file:x",
+  "file:\\\\\\C:\\a"
+]) {
+  const u = new URL(s)
+  println(`${u.hostname:?} ${u.pathname} ${u.href}`)
+}
+const base = "file:///dir/file"
+println(`${new URL("other", base).href} ${new URL("file:/top", base).href} ${new URL("//h/x", base).href}`)
+const bad: string[] = []
+for (const s of ["file://u@h/", "file://h:80/"]) if (!URL.canParse(s)) bad.push(s)
+println(bad.join(" "))
+const v6: string[] = []
+for (const h of [
+  "[0:0:0:0:0:0:0:1]",
+  "[1:2::]",
+  "[::FFFF:1.2.3.4]",
+  "[1:0:0:2:0:0:3:4]",
+  "[0:1:0:0:0:0:0:0]"
+]) {
+  v6.push(new URL(`http://${h}/`).hostname)
+}
+println(v6.join(" "))
+const no: string[] = []
+for (const h of [
+  "[zzz]",
+  "[]",
+  "[1:2]",
+  "[1::2::3]",
+  "[12345::]",
+  "[1:2:3:4:5:6:7:8:9]",
+  "[::1.2.3]",
+  "[:1]"
+]) {
+  no.push(if (URL.canParse(`http://${h}/`)) h else "refused")
+}
+println(no.join(" "))
+const u = new URL("http://example.com/x")
+u.host = "a@evil.com"
+const before = u.href
+u.host = "other.com:81\\y"
+const after = u.href
+const w = new URL("http://example.com/x")
+w.host = "[0::2]"
+println(`${before} ${after} ${w.href}`)

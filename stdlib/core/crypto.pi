@@ -69,7 +69,9 @@ function __cryptoOp(op: int, fields: Uint8Array[]): Uint8Array throws CryptoErro
 }
 
 /// A 4-byte little-endian field.
-function __u32(n: int): Uint8Array {
+function __u32(n: int): Uint8Array throws CryptoError {
+  // (A count or a length: cut to 32 bits, 2^32 + 1 iterations would be one.)
+  if (n < 0 || n > 0x7FFFFFFF) throw new CryptoError("InvalidArgument", `${n} is out of range (0 to 2147483647)`)
   Uint8Array.from([n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255])
 }
 
@@ -505,6 +507,7 @@ struct SubtleCrypto {
     }
     const bits = if (name == "HMAC") algorithm.length ?? 256 else algorithm.length ?? 0
     __need(name == "HMAC" || ((__isAes(name) || name == "AES-KW") && (bits == 128 || bits == 192 || bits == 256)), `can't generate a ${name} key of ${bits} bits`)
+    __need(bits > 0 && bits % 8 == 0, `an HMAC key of ${bits} bits isn't supported (whole bytes, at least one)`)
     const hash = if (name == "HMAC") __hashOf(algorithm, null) as string else null
     new CryptoKey(
       "secret",

@@ -1091,23 +1091,23 @@ static int mkdir_all(char *path) {
     return 0;
 }
 
-static int remove_all(const char *path) {
+/* (From the directory each entry is in, not by path: a directory that someone swaps for a link
+   between the check and the listing isn't followed out of the tree.) */
+static int remove_at(int dir, const char *name) {
     struct stat st;
-    if (lstat(path, &st) < 0) return -1;
-    if (!S_ISDIR(st.st_mode)) return unlink(path);
-    DIR *d = opendir(path);
-    if (!d) return -1;
+    if (fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) < 0) return -1;
+    if (!S_ISDIR(st.st_mode)) return unlinkat(dir, name, 0);
+    int fd = openat(dir, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    DIR *d = fdopendir(fd);
+    if (!d) {
+        close(fd);
+        return -1;
+    }
     struct dirent *e;
-    size_t plen = strlen(path);
     while ((e = readdir(d))) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        size_t n = plen + strlen(e->d_name) + 2;
-        char *child = malloc(n);
-        if (!child) abort();
-        snprintf(child, n, "%s/%s", path, e->d_name);
-        int r = remove_all(child);
-        free(child);
-        if (r < 0) {
+        if (remove_at(fd, e->d_name) < 0) {
             int er = errno;
             closedir(d);
             errno = er;
@@ -1115,8 +1115,9 @@ static int remove_all(const char *path) {
         }
     }
     closedir(d);
-    return rmdir(path);
+    return unlinkat(dir, name, AT_REMOVEDIR);
 }
+static int remove_all(const char *path) { return remove_at(AT_FDCWD, path); }
 
 static void watch_open(Job *j);
 #if PIKOC_IO_POSIX

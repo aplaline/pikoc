@@ -1,0 +1,9 @@
+// A lookbehind tries every way its body can match, until one ends where it has to.
+// expect: true true true false
+// expect: USD x true
+// expect: ab|a
+println(`${/(?<=a|ab)c/.test("abc")} ${/(?<=\$\d+?)x/.test("$123x")} ${/(?<=^.*?)b/.test("aab")} ${/(?<!a|ab)c/.test("abc")}`)
+const m = /(?<=(\d+?) )(\w+)/.exec("123 USD")
+println(`${m?.[2] ?? "-"} ${"a1x".replace(/(?<=a\d??)1/, "").at(1) ?? '-'} ${/(?<=(?<=a|ab)c?)d/.test("abcd")}`)
+const n = /(?<=(a|ab))(?:c)/.exec("abc")
+println(`${n?.[1] ?? "-"}|${/(?<=(ab|a))b/.exec("ab")?.[1] ?? "-"}`)

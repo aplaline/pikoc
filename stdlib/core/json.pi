@@ -570,7 +570,9 @@ class __JsonReader {
           if (lo >= 0xDC00 && lo < 0xE000) {
             u = 0x10000 + ((u - 0xD800) << 10) + (lo - 0xDC00)
           } else {
+            // (Not its other half: that escape is a character of its own.)
             u = 0xFFFD
+            if (!failed) pos -= 6
           }
         } else if (u >= 0xD800 && u < 0xE000) {
           u = 0xFFFD

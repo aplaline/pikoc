@@ -107,7 +107,7 @@ They live off the GC heap (malloc'd), so moving one only hands over a pointer.
   `new View(length)`, `new View(buffer, byteOffset)`, `new View(buffer, byteOffset, length)`,
   `get`/`set`/`[]`, `length`, `byteLength`, `buffer`, `byteOffset`, `BYTES_PER_ELEMENT`.
   `ArrayBuffer` has `byteLength`, `detached` and `slice(begin?, end?)` (negative indices count from the end); its memory is freed by a
-  finalizer once it's collected.
+  finalizer once it's collected, or when the worker that has it ends (decision 417).
 
 ## 10.4 Inline workers & pools
 ```ts
@@ -144,7 +144,7 @@ const res = await fetch(url, { signal: ac.signal })    // throws HttpError | Abo
 ```
 - `AbortController` (`signal`, `abort(reason?: Error)`), `AbortSignal` (`aborted`, `reason`,
   `onabort`, `addEventListener("abort", f)`, `throwIfAborted()`, static `abort(reason?)` and
-  `timeout(ms)`) and `AbortError` are globals. The `reason` is always an `AbortError`; the
+  `timeout(ms)`, whose timer doesn't keep the program running, decision 417) and `AbortError` are globals. The `reason` is always an `AbortError`; the
   reason passed to `abort` becomes its `cause` (Web code may abort with any value; pikoc keeps the
   thrown type precise instead).
 - Timers: `import { delay } from "std/timers"`; `delay(ms, signal?)` is a

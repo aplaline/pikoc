@@ -278,7 +278,14 @@ class Iterator<T> implements Iterable<T> {
     const src = this
     new Iterator<U>(() => {
       const v = src.next()
-      if (v == null) null else f(v)
+      if (v == null) return null
+      // (A callback that throws ends the iteration: nobody takes `src` further. As in JavaScript.)
+      try {
+        return f(v)
+      } catch (e) {
+        src.shut()
+        __throw_unchecked(e)
+      }
     }).closing(() => src.shut())
   }
 
@@ -297,8 +304,11 @@ class Iterator<T> implements Iterable<T> {
         if (v == null) {
           break null
         }
-        if (f(v)) {
-          break v
+        try {
+          if (f(v)) return v
+        } catch (e) {
+          src.shut()
+          __throw_unchecked(e)
         }
       }
     }).closing(() => src.shut())
@@ -433,7 +443,12 @@ class Iterator<T> implements Iterable<T> {
       if (v == null) {
         break
       }
-      f(v)
+      try {
+        f(v)
+      } catch (e) {
+        this.shut()
+        __throw_unchecked(e)
+      }
     }
   }
 }

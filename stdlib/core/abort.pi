@@ -138,7 +138,8 @@ class AbortSignal extends EventTarget {
     return s
   }
 
-  /// A signal that aborts after `ms` milliseconds.
+  /// A signal that aborts after `ms` milliseconds. It doesn't keep the program running: one with nothing
+  /// else to wait for ends before that (as in Node).
   ///
   /// @example
   /// ```ts
@@ -151,7 +152,8 @@ class AbortSignal extends EventTarget {
   /// ```
   public static timeout(ms: int): AbortSignal {
     const s = new AbortSignal()
-    setTimeout(() => s.__abort(new Error("The operation timed out")), ms)
+    const t = setTimeout(() => s.__abort(new Error("The operation timed out")), ms)
+    __theLoop().unref(t)
     return s
   }
 }

@@ -1068,15 +1068,28 @@ fn drop_unused_exit_hook(p: &mut mir::Program) {
     if used {
         return;
     }
-    for b in &mut p.fns[p.entry.0 as usize].blocks {
+    let blocks = &mut p.fns[p.entry.0 as usize].blocks;
+    for i in 0..blocks.len() {
         if let Terminator::Call {
             callee: Callee::Fn(f),
             next,
             ..
-        } = &b.term
+        } = &blocks[i].term
             && *f == hook
         {
-            b.term = Terminator::Goto(*next);
+            let next = *next;
+            // (With it goes the look for an error it let through.)
+            let check = &mut blocks[next.0 as usize];
+            if let Terminator::Branch { else_, .. } = check.term
+                && matches!(
+                    check.stmts.last().map(|s| &s.rvalue),
+                    Some(Rvalue::ExceptionPending)
+                )
+            {
+                check.stmts.pop();
+                check.term = Terminator::Goto(else_);
+            }
+            blocks[i].term = Terminator::Goto(next);
         }
     }
 }

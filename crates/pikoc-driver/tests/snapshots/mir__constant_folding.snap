@@ -133,6 +133,27 @@ fn <main>() -> void {
     let _16: string
     let _17: string
     let _18: string
+    let _19: bool
+    let _20: u32
+    let _21: Error
+    let _22: string
+    let _23: string
+    let _24: string
+    let _25: bool
+    let _26: bool
+    let _27: bool
+    let _28: bool
+    let _29: bool
+    let _30: bool
+    let _31: bool
+    let _32: bool
+    let _33: bool
+    let _34: bool
+    let _35: bool
+    let _36: bool
+    let _37: bool
+    let _38: bool
+    let _39: bool
   bb0:
     call Uint8Array.<static>() -> bb1
   bb1:
@@ -210,9 +231,75 @@ fn <main>() -> void {
     _18 = Add(_17, const "true")
     call builtin println(_18) -> bb12
   bb12:
-    goto bb13
+    goto bb14
   bb13:
     return
+  bb14:
+    goto bb13
+  bb15:
+    unreachable
+  bb16:
+    unreachable
+  bb17:
+    unreachable
+  bb18:
+    unreachable
+  bb19:
+    unreachable
+  bb20:
+    unreachable
+  bb21:
+    unreachable
+  bb22:
+    unreachable
+  bb23:
+    unreachable
+  bb24:
+    unreachable
+  bb25:
+    unreachable
+  bb26:
+    unreachable
+  bb27:
+    unreachable
+  bb28:
+    unreachable
+  bb29:
+    unreachable
+  bb30:
+    unreachable
+  bb31:
+    unreachable
+  bb32:
+    unreachable
+  bb33:
+    unreachable
+  bb34:
+    unreachable
+  bb35:
+    unreachable
+  bb36:
+    unreachable
+  bb37:
+    unreachable
+  bb38:
+    unreachable
+  bb39:
+    unreachable
+  bb40:
+    unreachable
+  bb41:
+    unreachable
+  bb42:
+    unreachable
+  bb43:
+    unreachable
+  bb44:
+    unreachable
+  bb45:
+    unreachable
+  bb46:
+    unreachable
 }
 
 fn Iterator<string>.iterator(_0: Iterator<string>) -> Iterator<string> {

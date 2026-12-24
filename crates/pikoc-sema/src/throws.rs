@@ -40,8 +40,9 @@ pub fn check(program: &Program, types: &mut Types) -> Vec<Diagnostic> {
 }
 
 /// Marks the functions that may raise an unchecked error (#363): those with a
-/// `__throw_unchecked`, then, to a fixed point, those calling one of them. (A `try` around the
-/// call doesn't stop it: what it doesn't catch goes on.)
+/// `__throw_unchecked` or a call of a function value (which may be one of them), then, to a fixed
+/// point, those calling one of them, a method that one of them overrides included. (A `try` around
+/// the call doesn't stop it: what it doesn't catch goes on.)
 fn unwinding(program: &Program, types: &mut Types) {
     let n = program.fns.len();
     let mut calls: Vec<Vec<FnId>> = Vec::with_capacity(n);
@@ -59,6 +60,9 @@ fn unwinding(program: &Program, types: &mut Types) {
         *mark = direct;
         calls.push(out);
     }
+    for (decl, m) in implementations(program) {
+        calls[decl.0 as usize].push(m);
+    }
     loop {
         let mut changed = false;
         for i in 0..n {
@@ -72,6 +76,47 @@ fn unwinding(program: &Program, types: &mut Types) {
         }
     }
     types.unwinds = marks;
+}
+
+/// What a call of a class's or an interface's method may run instead of it: (method, override).
+fn implementations(p: &Program) -> Vec<(FnId, FnId)> {
+    let mut out = Vec::new();
+    for d in &p.structs {
+        if let Some(b) = d.base {
+            let base = &p.struct_def(b).vtable;
+            out.extend(base.iter().copied().zip(d.vtable.iter().copied()));
+        }
+    }
+    let structs = (p.structs.iter().filter(|d| !d.is_interface))
+        .map(|d| (&d.methods, d.implements.clone(), d.base));
+    let enums = (p.enums.iter()).map(|d| {
+        (
+            &d.methods,
+            d.implements.iter().map(|(i, _)| *i).collect(),
+            None,
+        )
+    });
+    for (methods, mut ifaces, mut base) in structs.chain(enums) {
+        while let Some(b) = base {
+            ifaces.extend(&p.struct_def(b).implements);
+            base = p.struct_def(b).base;
+        }
+        let mut k = 0;
+        while k < ifaces.len() {
+            let i = p.struct_def(ifaces[k]);
+            for x in &i.implements {
+                if !ifaces.contains(x) {
+                    ifaces.push(*x);
+                }
+            }
+            for (name, decl) in &i.methods {
+                out.extend((methods.iter().filter(|(n, _)| n == name)).map(|(_, m)| (*decl, *m)));
+            }
+            k += 1;
+        }
+    }
+    out.retain(|(a, b)| a != b);
+    out
 }
 
 /// The errors function `id` lets escape: what it should infer as its `throws`.
@@ -242,7 +287,22 @@ impl<'a, 'm> Walk<'a, 'm> {
                 for callee in self.element_ops(e) {
                     self.calls(e, callee);
                 }
-                if let Some(callee) = self.callee(e) {
+                // A function value, a type parameter's method or an iterator's step may be any
+                // function (#363).
+                let callee = self.callee(e);
+                if let Mode::Unwinds(_, direct) = &mut self.mode {
+                    let any = match &e.kind {
+                        ExprKind::Call { callee: f, .. } => {
+                            callee.is_none()
+                                && !matches!(f.kind, ExprKind::Builtin(_))
+                                && matches!(self.types.exprs[f.id.0 as usize], Ty::Fn(..))
+                        }
+                        ExprKind::ForOf { iter, .. } => self.types.iterables.contains_key(&iter.id),
+                        _ => false,
+                    };
+                    **direct |= any || self.types.param_calls.contains_key(&e.id);
+                }
+                if let Some(callee) = callee {
                     self.calls(e, callee);
                 } else if let ExprKind::Call { callee, .. } = &e.kind
                     && let Ty::Fn(_, _, ts) = &self.types.exprs[callee.id.0 as usize]

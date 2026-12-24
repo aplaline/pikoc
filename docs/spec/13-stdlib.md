@@ -735,7 +735,8 @@ where an `int` can't hold it); durations' exact parts are `int` nanoseconds (abo
   `"earlier"`, `"later"`). `plus`/`minus` take a `Duration` (exact) or `DurationParts`
   (`{ months: 1, days: 2, hours: 3 }`: years and months keep the day, clamped to the month's
   end; days keep the wall-clock time; smaller units are exact). Also `with({ day: 1 })`,
-  `withZone`, `startOfDay`, `parse` (`…+01:00[Europe/Berlin]`; a mismatched offset throws),
+  `withZone`, `startOfDay`, `parse` (`…+01:00[Europe/Berlin]`; a mismatched offset throws, but
+  `…Z[Europe/Berlin]` is that instant in the zone),
   `toString()` (with `[zone]`), `toIsoString()` and `format(pattern)` (`yyyy-MM-dd HH:mm:ss`,
   `EEE`, `MMMM`, `a`, `XXX`, `z`, `VV`, `'quoted'`; see the doc comment). `since`/`until` are
   exact by default; with `{ largestUnit: "day" }` or larger they count calendar units on the wall
@@ -752,7 +753,9 @@ where an `int` can't hold it); durations' exact parts are `int` nanoseconds (abo
   (`largestUnit`, `smallestUnit`, `roundingMode` (default `"trunc"`), `roundingIncrement`):
   Temporal's ISO date difference (Jan 31 plus a month is Feb 29, but Jan 31 until Feb 29 is
   `P29D`; Feb 29 until Feb 28 next year is `P11M30D`), time borrowing from days, and rounding
-  for time units (larger ones only truncate); bad options panic.
+  for time units (larger ones only truncate); bad options panic. `a.since(b)` is `a.until(b)`
+  negated, with the rounding modes mirrored, so it counts months from `a` back and can differ from
+  `b.until(a)` (decision 417).
 - Calendars: ISO 8601 only. `[u-ca=iso8601]` annotations are accepted, other calendars are a
   `RangeError`. Plain types reject a UTC designator (`Z`) and ignore offsets and zones in what
   they parse. No leap seconds (as in Temporal and POSIX time): `:60` doesn't parse.

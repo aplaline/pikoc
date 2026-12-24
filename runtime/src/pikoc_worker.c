@@ -242,6 +242,58 @@ __attribute__((weak)) const void *pikoc_arraybuffer_class = NULL;
 
 int64_t pikoc_buf_op(int64_t op, int64_t a, int64_t b, int64_t c);
 
+/* The buffers this worker made (or adopted from a read) and still has: they go when it ends. A
+ * hash set of handles with linear probing (0: free); the main thread, which ends with the process,
+ * keeps none. */
+static _Thread_local int64_t *made;
+static _Thread_local size_t nmade, capmade;
+
+static size_t made_slot(int64_t h) {
+    size_t i = (size_t)(((uint64_t)h >> 4) * UINT64_C(0x9e3779b97f4a7c15) >> 20) & (capmade - 1);
+    while (made[i] && made[i] != h) i = (i + 1) & (capmade - 1);
+    return i;
+}
+
+static void buffer_made(int64_t h) {
+    if (!self_thread || !h) return;
+    if (nmade * 2 >= capmade) {
+        int64_t *old = made;
+        size_t n = capmade;
+        capmade = n ? n * 2 : 64;
+        made = calloc(capmade, sizeof *made);
+        if (!made) abort();
+        for (size_t i = 0; i < n; i++) {
+            if (old[i]) made[made_slot(old[i])] = old[i];
+        }
+        free(old);
+    }
+    size_t i = made_slot(h);
+    if (!made[i]) nmade++;
+    made[i] = h;
+}
+
+/* `h` was freed, or is another thread's now. */
+static void buffer_gone(int64_t h) {
+    if (!made || !h) return;
+    size_t i = made_slot(h);
+    if (!made[i]) return;
+    made[i] = 0;
+    nmade--;
+    /* (What was pushed past this slot moves up.) */
+    for (size_t j = (i + 1) & (capmade - 1); made[j]; j = (j + 1) & (capmade - 1)) {
+        int64_t x = made[j];
+        made[j] = 0;
+        made[made_slot(x)] = x;
+    }
+}
+
+static void free_made_buffers(void) {
+    for (size_t i = 0; i < capmade; i++) free((void *)(intptr_t)made[i]);
+    free(made);
+    made = NULL;
+    nmade = capmade = 0;
+}
+
 static int transferred(const PikocArray *transfer, int64_t h) {
     if (!transfer) return 0;
     const int64_t *hs = (const int64_t *)transfer->data;
@@ -272,8 +324,13 @@ static char *encode(const void *slot, int64_t size, const PikocLayout *layout, s
             int64_t h, bytes;
             memcpy(&h, e.buf + at + 8, sizeof h);
             memcpy(&bytes, e.buf + at + 16, sizeof bytes);
-            if (h && !transferred(transfer, h)) {
+            if (h && transferred(transfer, h)) {
+                /* The message's from here on, even if this thread ends before it detaches it. */
+                memset((char *)e.objs[k].data + 8, 0, sizeof h);
+                buffer_gone(h);
+            } else if (h) {
                 int64_t copy = pikoc_buf_op(3, h, 0, bytes);
+                buffer_gone(copy); /* (the message's too) */
                 memcpy(e.buf + at + 8, &copy, sizeof copy);
             }
         }
@@ -413,6 +470,7 @@ static void *thread_main(void *arg) {
     self_thread = NULL;
     thread_release(t);
     pikoc_gc_thread_end();
+    free_made_buffers();
     pikoc_loop_thread_end();
     return NULL;
 }
@@ -599,7 +657,7 @@ PikocStr *pikoc_worker_error(int64_t h) {
 
 /* 1 allocate `a` zeroed bytes (a handle), 2 free `a`, 3 a copy of `c` bytes of `a` from
  * offset `b`, 4 move `c` bytes from address `b` to address `a` (an address is a handle plus
- * an offset; the ranges may overlap), 5 count `a` adopted bytes toward the collector's
+ * an offset; the ranges may overlap), 5 count `a` adopted bytes (handle `b`) toward the collector's
  * triggers, 11–18 read a little-endian unsigned integer of 1–8 bytes at `a + b`, 21–28 write
  * `c` as one. (Bounds are checked by the pikoc side.) Allocations count toward the collector's
  * triggers too (#90). */
@@ -612,9 +670,11 @@ int64_t pikoc_buf_op(int64_t op, int64_t a, int64_t b, int64_t c) {
         void *m = calloc(a > 0 ? (size_t)a : 1, 1);
         if (!m) abort();
         pikoc_gc_external(a);
+        buffer_made((int64_t)(uintptr_t)m);
         return (int64_t)(uintptr_t)m;
     }
     if (op == 2) {
+        buffer_gone(a);
         free(p);
         return 0;
     }
@@ -623,10 +683,12 @@ int64_t pikoc_buf_op(int64_t op, int64_t a, int64_t b, int64_t c) {
         if (!m) abort();
         if (c > 0) memcpy(m, p + b, (size_t)c);
         pikoc_gc_external(c);
+        buffer_made((int64_t)(uintptr_t)m);
         return (int64_t)(uintptr_t)m;
     }
     if (op == 5) {
         pikoc_gc_external(a); /* an adopted buffer the runtime allocated (reads) */
+        buffer_made(b);
         return 0;
     }
     if (op == 4) {

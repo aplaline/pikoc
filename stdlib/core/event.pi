@@ -164,9 +164,14 @@ class __Loop {
       if (this.blocking && __io(148, -1, 0, 0, "", "") > 0) return true
       return false
     }
-    if (!waiting && !this.blocking && !this.timers.some((x) => !x.weak)) return false
     const t = this.timers[i]
     const now = __clock_ms()
+    if (!waiting && !this.blocking && !this.timers.some((x) => !x.weak)) {
+      // Only timers that don't keep the program running: it ends. (A page stays, though, and wakes the
+      // loop for them: -2 - ms.)
+      const left = t.due - now
+      if (__io(138, if (left > 0) -2 - left else -1, 0, 0, "", "") == 0 || left > 0) return false
+    }
     if (t.due > now) {
       // (The browser: the host waits and resumes the loop; spec §12.3.)
       if (!this.blocking && __io(138, t.due - now, 0, 0, "", "") > 0) {

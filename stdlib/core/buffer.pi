@@ -53,7 +53,7 @@ class ArrayBuffer {
     __reclaimBuffers(byteLength)
     this.__handle = handle
     this.byteLength = byteLength
-    __buf_op(5, byteLength, 0, 0)  // the collector counts it (#90)
+    __buf_op(5, byteLength, handle, 0)  // the collector counts it (#90)
     __bufferRegistry().registerWithToken(this, this.__handle, this)
   }
 

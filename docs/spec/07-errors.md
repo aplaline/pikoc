@@ -39,7 +39,8 @@ backtracking limit (`RangeError`) or size (`SyntaxError`), a `WebSocket` close c
 doesn't allow (`InvalidAccessError`, `SyntaxError`), and misusing a stream (`TypeError`: a second
 reader, enqueuing after `close`, …). `catch (e: TypeError)` (or an untyped `catch`) catches them
 like any error; uncaught, they end the program like any error. (The compiler finds the functions
-that can raise one, through what they call, and checks for it after calling them.) Bugs still
+that can raise one, through what they call, function values and overriding methods included, and
+checks for it after calling them.) Bugs still
 panic: an index out of bounds, overflow, `!` on `null`.
 
 ### Lightweight throwables

@@ -165,6 +165,27 @@ fn <main>() -> void {
     let _1: Performance
     let _2: SubtleCrypto
     let _3: Crypto
+    let _4: bool
+    let _5: u32
+    let _6: Error
+    let _7: string
+    let _8: string
+    let _9: string
+    let _10: bool
+    let _11: bool
+    let _12: bool
+    let _13: bool
+    let _14: bool
+    let _15: bool
+    let _16: bool
+    let _17: bool
+    let _18: bool
+    let _19: bool
+    let _20: bool
+    let _21: bool
+    let _22: bool
+    let _23: bool
+    let _24: bool
   bb0:
     call Uint8Array.<static>() -> bb1
   bb1:
@@ -219,9 +240,75 @@ fn <main>() -> void {
     _2 = struct#194{}
     _3 = struct#195{_2}
     @g38 = _3
-    goto bb6
+    goto bb7
   bb6:
     return
+  bb7:
+    goto bb6
+  bb8:
+    unreachable
+  bb9:
+    unreachable
+  bb10:
+    unreachable
+  bb11:
+    unreachable
+  bb12:
+    unreachable
+  bb13:
+    unreachable
+  bb14:
+    unreachable
+  bb15:
+    unreachable
+  bb16:
+    unreachable
+  bb17:
+    unreachable
+  bb18:
+    unreachable
+  bb19:
+    unreachable
+  bb20:
+    unreachable
+  bb21:
+    unreachable
+  bb22:
+    unreachable
+  bb23:
+    unreachable
+  bb24:
+    unreachable
+  bb25:
+    unreachable
+  bb26:
+    unreachable
+  bb27:
+    unreachable
+  bb28:
+    unreachable
+  bb29:
+    unreachable
+  bb30:
+    unreachable
+  bb31:
+    unreachable
+  bb32:
+    unreachable
+  bb33:
+    unreachable
+  bb34:
+    unreachable
+  bb35:
+    unreachable
+  bb36:
+    unreachable
+  bb37:
+    unreachable
+  bb38:
+    unreachable
+  bb39:
+    unreachable
 }
 
 fn Iterator<string>.iterator(_0: Iterator<string>) -> Iterator<string> {

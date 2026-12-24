@@ -1,0 +1,39 @@
+// `since` counts from the later date back, and rounds mirrored, as Temporal does; `Z` with a zone is that instant
+// there. (Expected values from Node's Temporal.)
+// expect: P1M1D P1M1D -P1M1D
+// expect: trunc: PT1H PT1H -PT1H
+// expect: expand: PT2H PT2H -PT2H
+// expect: floor: PT1H PT1H -PT2H
+// expect: ceil: PT2H PT2H -PT1H
+// expect: halfExpand: PT2H PT2H -PT2H
+// expect: halfCeil: PT2H PT2H -PT2H
+// expect: halfFloor: PT2H PT2H -PT2H
+// expect: P1MT18H
+// expect: P1M28DT23H P1M30DT22H
+// expect: 2024-07-01T14:00:00+02:00[Europe/Warsaw]
+// expect: 2024-07-01T12:00:00+00:00[UTC]
+// expect: offset +00:00 doesn't match Europe/Warsaw in 2024-07-01T12:00:00+00:00[Europe/Warsaw]
+import { DateTime, DifferenceOptions, PlainDate, PlainDateTime, PlainTime } from "std/time"
+
+const a = PlainDate.of(2024, 1, 31)
+const b = PlainDate.of(2024, 3, 1)
+println(`${a.until(b, { largestUnit: "month" })} ${b.since(a, { largestUnit: "month" })} ${a.since(b, { largestUnit: "month" })}`)
+const x = PlainTime.of(9, 0)
+const y = PlainTime.of(10, 40)
+for (const m of ["trunc", "expand", "floor", "ceil", "halfExpand", "halfCeil", "halfFloor"]) {
+  const o: DifferenceOptions = { smallestUnit: "hour", roundingMode: m }
+  println(`${m}: ${x.until(y, o)} ${y.since(x, o)} ${x.since(y, o)}`)
+}
+println(
+  PlainDateTime.of(2024, 3, 1, 6).since(PlainDateTime.of(2024, 1, 31, 12), { largestUnit: "month" })
+)
+const w = DateTime.of(2024, 3, 31, 12, 0, 0, 0, "Europe/Warsaw")
+const z = DateTime.of(2024, 1, 31, 13, 0, 0, 0, "Europe/Warsaw")
+println(`${w.since(z, { largestUnit: "month" })} ${z.until(w, { largestUnit: "month" })}`)
+println(DateTime.parse("2024-07-01T12:00:00Z[Europe/Warsaw]"))
+println(DateTime.parse("2024-07-01T12:00:00Z"))
+try {
+  println(DateTime.parse("2024-07-01T12:00:00+00:00[Europe/Warsaw]"))
+} catch (e: RangeError) {
+  println(e.message)
+}

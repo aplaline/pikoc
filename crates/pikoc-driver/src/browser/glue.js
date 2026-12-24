@@ -442,7 +442,9 @@ export default async function init(options = {}) {
     const wait = Number(ex.pikoc_browser_pending());
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    if (wait >= 0) {
+    if (wait !== -1) {
+      // (-2 - ms: a timer that doesn't keep the program running, `AbortSignal.timeout`'s.)
+      const weak = wait < -1;
       timer = setTimeout(() => {
         timer = null;
         try {
@@ -450,7 +452,11 @@ export default async function init(options = {}) {
         } catch {
           // (Reported through `done`.)
         }
-      }, wait);
+      }, weak ? -2 - wait : wait);
+      if (weak) {
+        timer.unref?.();
+        resolveDone(0);
+      }
     } else {
       // Nothing pending: the program has finished (its exports stay callable).
       resolveDone(0);

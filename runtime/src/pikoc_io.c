@@ -5631,7 +5631,8 @@ int64_t pikoc_io(int64_t op, int64_t a, int64_t b, int64_t c, const PikocStr *s,
         return j->id;
     }
     case 138: /* the event loop is about to wait a ms: 1 = the host waits instead (the browser:
-               * the program returns to JavaScript, which resumes the loop when it's due) */
+               * the program returns to JavaScript, which resumes the loop when it's due; below -1,
+               * the program has finished but is woken after -2 - a ms) */
 #if defined(PIKOC_BROWSER)
         pikoc_browser_wait = a;
         return 1;

@@ -1349,6 +1349,8 @@ class __IsoFields {
   public nano: int = 0
   public hasTime: bool = false
   public hasOffset: bool = false
+  /// The offset is `Z`: the instant in UTC, whatever the local offset of a zone after it.
+  public utc: bool = false
   /// Seconds east of UTC (`Z` is 0).
   public offset: int = 0
   /// A bracketed zone (`[Europe/Berlin]`), or "".
@@ -1415,6 +1417,7 @@ function __parseIso(s: string): __IsoFields? {
     }
     if (p.eat("Z") || p.eat("z")) {
       f.hasOffset = true
+      f.utc = true
     } else if (p.peek() == "+" || p.peek() == "-") {
       const neg = p.peek() == "-"
       p.i += 1

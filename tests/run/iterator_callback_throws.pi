@@ -1,0 +1,41 @@
+// A callback that throws (what `Iterator.throw` rethrows) closes the iterator it's given values of, as in
+// JavaScript, so a generator's `finally` runs.
+// expect: 1
+// expect: map closed
+// expect: map: no
+// expect: filter closed
+// expect: filter: no
+// expect: forEach closed
+// expect: forEach: no
+// expect: chain closed
+// expect: chain: no
+// expect: fine closed
+// expect: 2,4,6
+// expect: fine: no error
+function* src(name: string): Iterator<int> {
+  try {
+    yield 1
+    yield 2
+    yield 3
+  } finally {
+    println(`${name} closed`)
+  }
+}
+function fail(x: int): int {
+  if (x == 2) [1].iterator().throw(new Error("no"))
+  return x
+}
+function each(name: string, f: () => void throws Error): void {
+  try {
+    f()
+    println(`${name}: no error`)
+  } catch (e: Error) {
+    println(`${name}: ${e.message}`)
+  }
+}
+
+each("map", () => { for (const x of src("map").map(fail)) println(x) })
+each("filter", () => { src("filter").filter((x) => fail(x) > 0).toArray() })
+each("forEach", () => { src("forEach").forEach((x) => { fail(x) }) })
+each("chain", () => { src("chain").filter((x) => x > 0).map(fail).take(3).toArray() })
+each("fine", () => { println(src("fine").map((x) => x * 2).toArray()) })

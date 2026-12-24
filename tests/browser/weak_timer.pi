@@ -1,0 +1,5 @@
+// `AbortSignal.timeout` doesn't keep the program running, but fires in a page that stays.
+const s = AbortSignal.timeout(150)
+s.addEventListener("abort", () => println(`aborted: ${s.reason?.cause?.message ?? "?"}`))
+setTimeout(() => println("a timer"), 10)
+println("top level done")

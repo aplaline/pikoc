@@ -1,0 +1,56 @@
+// An error no `throws` clause names (`normalize("…")`'s `RangeError`) goes straight to the `catch` around it, through
+// function values, overridden methods, interfaces, type parameters and iterators.
+// expect: function value: caught
+// expect: override: caught
+// expect: interface: caught
+// expect: type parameter: caught
+// expect: 1
+// expect: iterator: caught
+function bad(x: int): int {
+  if (x == 2) "a".normalize("nope")
+  return x
+}
+
+interface Reader { read(): int }
+class Base { public virtual go(): int { 1 } }
+class Derived extends Base implements Reader {
+  public override go(): int { bad(2) }
+  public read(): int { bad(2) }
+}
+
+function twice(f: (x: int) => int): int { f(2) }
+function viaValue(): int {
+  const r = twice(bad)
+  println("still running after the value")
+  r
+}
+function viaBase(b: Base): int {
+  const r = b.go()
+  println("still running after the override")
+  r
+}
+function viaReader(b: Reader): int {
+  const r = b.read()
+  println("still running after the interface")
+  r
+}
+function viaParam<T extends Reader>(b: T): int {
+  const r = b.read()
+  println("still running after the type parameter")
+  r
+}
+
+function each(name: string, f: () => void throws Error): void {
+  try {
+    f()
+    println(`${name}: no error`)
+  } catch (_) {
+    println(`${name}: caught`)
+  }
+}
+
+each("function value", () => { println(viaValue()) })
+each("override", () => { println(viaBase(new Derived())) })
+each("interface", () => { println(viaReader(new Derived())) })
+each("type parameter", () => { println(viaParam(new Derived())) })
+each("iterator", () => { for (const x of [1, 2, 3].iterator().map(bad)) println(x) })

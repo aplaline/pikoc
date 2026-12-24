@@ -1547,8 +1547,8 @@ void pikoc_gc_thread_end(void) {
     phase = IDLE;
     globals = NULL;
     pikoc_gc_top = NULL;
-    /* The received buffers no message took away again. (Those the program made itself aren't
-     * known here: one whose finalization callback has run may still be in an unswept block.) */
+    /* The received buffers no message took away again. (Those the program made itself are
+     * pikoc_worker.c's.) */
     for (size_t i = 0; i < owned_buffers.len; i++) {
         int64_t h;
         memcpy(&h, (char *)(owned_buffers.items[i] + 1) + 8, sizeof h);

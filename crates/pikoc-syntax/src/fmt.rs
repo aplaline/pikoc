@@ -334,8 +334,7 @@ fn items(toks: &[(TokenKind, usize, usize)], o: usize, c: usize) -> Vec<usize> {
 }
 
 fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
-    let src = src.replace("\r\n", "\n");
-    let (tokens, diags) = crate::lexer::lex(pikoc_diag::FileId(0), &src);
+    let (tokens, diags) = crate::lexer::lex(pikoc_diag::FileId(0), src);
     if let Some(d) = diags.iter().find(|d| d.is_error()) {
         return Err(d.message.clone());
     }
@@ -455,7 +454,16 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
                 let d = stack.last().map_or(0, |l| l + 1);
                 out.push_str(&" ".repeat(d * opts.indent));
             }
-            out.push_str(c);
+            if c.starts_with("//") {
+                out.push_str(c.trim_end_matches('\r'));
+            } else {
+                for (n, line) in c.split('\n').enumerate() {
+                    if n > 0 {
+                        out.push('\n');
+                    }
+                    out.push_str(line.trim_end());
+                }
+            }
             line_start = false;
             if c.starts_with("//") {
                 // A line comment ends its line.
@@ -471,7 +479,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             && matches!(kind, TokenKind::Punct(Punct::Semi))
             && newlines == 0
             && pieces.is_empty()
-            && semi_ends_statement(&toks, i, &src, &brackets)
+            && semi_ends_statement(&toks, i, src, &brackets)
         {
             pos = end;
             if let Some(next) = toks.get(i + 1)
@@ -613,7 +621,7 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         }
         // `semicolons: true`: a statement line inside a block ends with `;` (#79).
         if opts.semicolons
-            && semi_wanted_after(&toks, i, &src, &brackets, line_first_tok, prev_closed_ctl)
+            && semi_wanted_after(&toks, i, src, &brackets, line_first_tok, prev_closed_ctl)
         {
             out.push(';');
         }
@@ -627,19 +635,10 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         prev_binary = this_binary;
         pos = end;
     }
-    // Trailing whitespace, then exactly one final newline.
-    // (Not after a line comment, whose text is kept as it is.)
-    let mut lines: Vec<&str> = out
-        .lines()
-        .map(|l| if l.contains("//") { l } else { l.trim_end() })
-        .collect();
-    while lines.last().is_some_and(|l| l.is_empty()) {
-        lines.pop();
-    }
-    while lines.first().is_some_and(|l| l.is_empty()) {
-        lines.remove(0);
-    }
-    let mut text = lines.join("\n");
+    // Exactly one final newline. (Nothing was put at the end of a line that would need trimming,
+    // and what a literal or a comment has there is its own.)
+    let mut text = out.trim_start_matches('\n').to_string();
+    text.truncate(text.trim_end_matches('\n').len());
     text.push('\n');
     Ok(text)
 }
@@ -924,6 +923,17 @@ mod tests {
         assert_eq!(
             f(src),
             "// head\nconst x = foo   // trailing\n  .bar()\n  .baz()\n/* block */\nif (x) {\n  // inside\n  println(1)\n}\n"
+        );
+    }
+
+    #[test]
+    fn literals_are_kept_as_they_are() {
+        // Spaces at a line's end, and line breaks, are part of a literal that spans lines.
+        let src = "const a = `x  \n  y \n`\nconst b = \"\"\"\n  z  \n  \"\"\"\n";
+        assert_eq!(f(src), src);
+        assert_eq!(
+            f("const a = `x\r\ny`  \r\n/* c \r\n d */ \r\nf() // e \r\n\r\n\r\n\r\ng()\r\n"),
+            "const a = `x\r\ny`\n/* c\n d */\nf() // e \n\ng()\n"
         );
     }
 

@@ -209,3 +209,26 @@ fn deeply_nested_source() {
         assert!(err.contains("E0108"), "{err}");
     }
 }
+
+/// A program that a signal ends (a crash in C code, say) isn't silent: `pikoc run` says so, and its
+/// exit code is a shell's.
+#[test]
+#[cfg(unix)]
+fn run_reports_a_signal() {
+    let dir = std::env::temp_dir().join(format!("pikoc-run-signal-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("a.pi"),
+        "extern \"C\" { function abort(): void }\nunsafe { abort() }\n",
+    )
+    .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_pikoc"))
+        .current_dir(&dir)
+        .args(["run", "a.pi"])
+        .output()
+        .expect("run pikoc run");
+    std::fs::remove_dir_all(&dir).ok();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(134), "{err}");
+    assert!(err.contains("ended by a signal"), "{err}");
+}

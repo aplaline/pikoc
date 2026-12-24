@@ -942,12 +942,26 @@ fn run(path: &Path, interp: bool, opts: pikoc_driver::BuildOptions, args: &[Stri
         }
     };
     match pikoc_driver::spawn::status(cmd.args(args)) {
-        Ok(status) => ExitCode::from(status.code().unwrap_or(1).clamp(0, 255) as u8),
+        Ok(status) => match status.code() {
+            Some(c) => ExitCode::from(c.clamp(0, 255) as u8),
+            None => killed(status),
+        },
         Err(e) => {
             eprintln!("error: cannot run {}: {e}", exe.display());
             ExitCode::FAILURE
         }
     }
+}
+
+/// Says that a signal ended the program; the exit code is a shell's (128 + the signal).
+fn killed(status: std::process::ExitStatus) -> ExitCode {
+    #[cfg(unix)]
+    if let Some(n) = std::os::unix::process::ExitStatusExt::signal(&status) {
+        eprintln!("error: the program was ended by a signal ({status})");
+        return ExitCode::from((128 + n).clamp(0, 255) as u8);
+    }
+    eprintln!("error: the program ended abnormally ({status})");
+    ExitCode::FAILURE
 }
 
 /// How to run `exe`, built for `target` (#77): directly for the host, under wasmtime for

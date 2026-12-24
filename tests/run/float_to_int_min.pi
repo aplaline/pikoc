@@ -1,0 +1,9 @@
+// The smallest `i64` converts from a float.
+// expect: -9223372036854775808 -9223372036854774784
+// expect: -128 -2147483648 0
+function wide(x: f64): i64 { return x as i64 }
+function narrow(x: f64): i8 { return x as i8 }
+function single(x: f32): i32 { return x as i32 }
+function unsigned(x: f64): u64 { return x as u64 }
+println(`${wide(-9223372036854775808.0)} ${wide(-9223372036854774784.0)}`)
+println(`${narrow(-128.9)} ${single(-2147483648.0)} ${unsigned(-0.9)}`)

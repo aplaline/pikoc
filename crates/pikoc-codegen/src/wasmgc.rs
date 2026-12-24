@@ -233,6 +233,7 @@ pub fn emit(p: &Program, tzdata: &[u8]) -> R<Vec<u8>> {
         fn_index: HashMap::new(),
         extra: Vec::new(),
         extra_keys: HashMap::new(),
+        copying: Vec::new(),
         first_extra: 0,
         closure_targets: std::collections::HashSet::new(),
         itable_base: Vec::new(),
@@ -567,6 +568,8 @@ enum Def {
 enum Key {
     Ty(Ty),
     Raw(ValType),
+    /// A growable array over this raw one.
+    Grow(u32),
     Opt(ValType),
     Func(Vec<ValType>, Vec<ValType>),
     Enum(EnumId),
@@ -602,6 +605,8 @@ struct Gen<'p> {
     fn_index: HashMap<FnId, u32>,
     extra: Vec<Extra>,
     extra_keys: HashMap<String, u32>,
+    /// The enum types whose copy functions are being made ([`Self::copy_fn`]).
+    copying: Vec<Ty>,
     /// The function index of the first on-demand helper.
     first_extra: u32,
     /// Functions made into closures: they take their environment as `anyref`.
@@ -793,8 +798,9 @@ impl<'p> Gen<'p> {
                     .map(|(i, ((_, declared), ft))| {
                         weak[i] != 0
                             || base_idx.is_some_and(|b| self.erased_field(b, i as u32 + 1))
+                            // (One of its own instances would need this type's key first.)
                             || generic
-                                && declared != ft
+                                && (declared != ft || self.names_generic_class(ft))
                                 && !matches!(
                                     ft.erase(),
                                     Ty::Int(_) | Ty::Float(_) | Ty::Bool | Ty::Char
@@ -839,6 +845,20 @@ impl<'p> Gen<'p> {
                 class: false,
             }),
             _ => unreachable!("struct_type of {t}"),
+        }
+    }
+
+    /// Whether the type of a `t` depends on a generic class's.
+    fn names_generic_class(&self, t: &Ty) -> bool {
+        match t.erase() {
+            t @ Ty::Class(..) => !self.root_class(&t).type_args().is_empty(),
+            Ty::Nullable(t) | Ty::Array(t) | Ty::Fixed(t, _) | Ty::Ref(t) => {
+                self.names_generic_class(&t)
+            }
+            Ty::Fn(ps, r, _) => {
+                ps.iter().any(|t| self.names_generic_class(t)) || self.names_generic_class(&r)
+            }
+            _ => false,
         }
     }
 
@@ -1662,11 +1682,12 @@ impl<'p> Gen<'p> {
                 let e = self.elem_ty(&elem)?;
                 ref_to(self.raw_type(e))
             }
-            t @ Ty::Array(_) => {
-                let Ty::Array(elem) = &t else { unreachable!() };
-                let e = self.elem_ty(elem)?;
+            Ty::Array(elem) => {
+                let e = self.elem_ty(&elem)?;
                 let raw = self.raw_type(e);
-                ref_to(self.register(Key::Ty(t.clone()), |_| Def::Grow(raw)))
+                // (By how elements are stored: a `Promise<Dog>`'s `Dog[]` has to fit where it's
+                // used as a `Promise<Animal>`.)
+                ref_to(self.register(Key::Grow(raw), |_| Def::Grow(raw)))
             }
             // A reference to a value aggregate is the aggregate; to anything else, a cell.
             Ty::Ref(inner) if Self::is_value_aggregate(&inner) => self.wasm_ty(&inner)?,
@@ -1856,7 +1877,7 @@ impl<'p> Gen<'p> {
         let raw = self.raw_type(e);
         let gv = self.wasm_ty(at).expect("an array");
         let grow = heap_index(gv).expect("a ref");
-        let key = format!("array {op} {at}");
+        let key = format!("array {op} {at:?}");
         use ValType::*;
         Ok(match op {
             "push" => self.extra_fn(key, vec![gv, e], vec![], |_| {
@@ -2884,20 +2905,9 @@ impl<'p> Gen<'p> {
             }
             cur = self.proj_ty(&cur, pr)?;
         }
-        if copy
-            && Self::is_value_aggregate(&t)
-            && !(p.proj.is_empty() && matches!(p.base, mir::Base::Deref(_)))
-        {
-            self.clone_struct(fx, s, &t)?;
+        if copy && let Some(f) = self.copy_fn(&t)? {
+            s.call(f);
         }
-        Ok(())
-    }
-
-    /// Copies the value aggregate on the stack (a struct, tuple, range or fixed array; what
-    /// they hold of those too), so it keeps value semantics.
-    fn clone_struct(&mut self, _fx: &mut FnCx, s: &mut InstructionSink, t: &Ty) -> R<()> {
-        let f = self.clone_fn(t)?;
-        s.call(f);
         Ok(())
     }
 
@@ -2909,20 +2919,89 @@ impl<'p> Gen<'p> {
         )
     }
 
+    /// The function that copies a `t` when it's read from a place, if it's a value held by
+    /// reference here: a value aggregate, a nullable one, or a union (an enum) holding one.
+    fn copy_fn(&mut self, t: &Ty) -> R<Option<u32>> {
+        let t = t.erase();
+        Ok(match &t {
+            _ if Self::is_value_aggregate(&t) => Some(self.clone_fn(&t)?),
+            Ty::Nullable(inner) if is_ref_like(inner) => self.copy_fn(inner)?,
+            Ty::Enum(eid, _, _) => {
+                let n = self.p.enum_layout(*eid).variants.len() as u32;
+                let holds = (0..n).any(|v| {
+                    self.variant_fields(&t, v).iter().any(|f| match f.erase() {
+                        Ty::Nullable(i) => Self::is_value_aggregate(&i),
+                        f => Self::is_value_aggregate(&f),
+                    })
+                });
+                // (One inside itself, through a struct: shared, as it can't be changed there.)
+                if !holds || self.copying.contains(&t) {
+                    None
+                } else {
+                    self.copying.push(t.clone());
+                    let f = self.clone_enum_fn(&t, n);
+                    self.copying.pop();
+                    Some(f?)
+                }
+            }
+            _ => None,
+        })
+    }
+
+    /// The copy function of an enum type with value aggregates in some variants' fields.
+    fn clone_enum_fn(&mut self, t: &Ty, n: u32) -> R<u32> {
+        let vt = self.ty_or_err(t)?.expect("a value");
+        let base = heap_index(vt).expect("a ref");
+        let mut variants = Vec::new();
+        for v in 0..n {
+            let mut fields = Vec::new();
+            for f in self.variant_fields(t, v) {
+                fields.push(self.copy_fn(&f)?);
+            }
+            if fields.iter().any(Option::is_some) {
+                variants.push((v, self.variant_type(t, v), fields));
+            }
+        }
+        Ok(
+            self.extra_fn(format!("clone {t:?}"), vec![vt], vec![vt], |_| {
+                let mut f = Function::new_with_locals_types(Vec::<ValType>::new());
+                let mut s = f.instructions();
+                for (v, idx, fields) in variants {
+                    s.local_get(0).ref_is_null().if_(BlockType::Empty);
+                    s.local_get(0).return_().end();
+                    s.local_get(0).struct_get(base, 0).i32_const(v as i32);
+                    s.i32_eq().if_(BlockType::Empty);
+                    s.i32_const(v as i32);
+                    for (i, c) in fields.iter().enumerate() {
+                        s.local_get(0)
+                            .ref_cast_nullable(HeapType::Concrete(idx))
+                            .struct_get(idx, i as u32 + 1);
+                        if let Some(c) = c {
+                            s.call(*c);
+                        }
+                    }
+                    s.struct_new(idx).return_().end();
+                }
+                s.local_get(0).end();
+                f
+            }),
+        )
+    }
+
     /// The copy function of a value aggregate type (null stays null).
     fn clone_fn(&mut self, t: &Ty) -> R<u32> {
         let t = t.erase();
         let vt = self.ty_or_err(&t)?.expect("a value");
-        let key = format!("clone {t}");
+        // (`Debug` shows its id: two modules can have a struct of the same name.)
+        let key = format!("clone {t:?}");
+        if let Some(&f) = self.extra_keys.get(&key) {
+            return Ok(f);
+        }
         if let Ty::Fixed(elem, _) = &t {
             let elem = (**elem).clone();
             let e = self.elem_storage(&elem)?;
             let raw = self.raw_type(e);
-            let inner = if Self::is_value_aggregate(&elem) {
-                Some(self.clone_fn(&elem)?)
-            } else {
-                None
-            };
+            let inner = self.copy_fn(&elem)?;
             return Ok(self.extra_fn(key, vec![vt], vec![vt], |_| {
                 // locals: 1 the copy, 2 i, 3 n
                 let mut f = Function::new_with_locals_types(vec![vt, ValType::I32, ValType::I32]);
@@ -2963,11 +3042,7 @@ impl<'p> Gen<'p> {
         let (idx, fields) = self.struct_of(&t)?;
         let mut inner: Vec<Option<u32>> = Vec::new();
         for ft in &fields {
-            inner.push(if Self::is_value_aggregate(ft) {
-                Some(self.clone_fn(ft)?)
-            } else {
-                None
-            });
+            inner.push(self.copy_fn(ft)?);
         }
         Ok(self.extra_fn(key, vec![vt], vec![vt], |_| {
             let mut f = Function::new_with_locals_types(Vec::<ValType>::new());
@@ -4527,7 +4602,12 @@ impl<'p> Gen<'p> {
                 };
                 let hi = ti.max() as f64 + 1.0;
                 s.f64_const(Ieee64::from(lo));
-                s.f64_gt();
+                if lo == ti.min() as f64 {
+                    // (`i64`: its minimum less one rounds to the minimum, which fits.)
+                    s.f64_ge();
+                } else {
+                    s.f64_gt();
+                }
                 s.local_get(v);
                 s.f64_const(Ieee64::from(hi));
                 s.f64_lt();
@@ -4596,7 +4676,7 @@ impl<'p> Gen<'p> {
         use pikoc_sema::format::{FormatSpec, Kind};
         let t = t.erase();
         let vt = self.ty_or_err(&t)?.expect("a value");
-        let key = format!("debug {t}");
+        let key = format!("debug {t:?}");
         if let Some(&i) = self.extra_keys.get(&key) {
             return Ok(i);
         }
@@ -4992,7 +5072,7 @@ impl<'p> Gen<'p> {
     fn assign_fn(&mut self, t: &Ty) -> R<u32> {
         let t = t.erase();
         let vt = self.ty_or_err(&t)?.expect("a value");
-        let key = format!("assign {t}");
+        let key = format!("assign {t:?}");
         if let Ty::Fixed(elem, _) = &t {
             let e = self.elem_storage(elem)?;
             let raw = self.raw_type(e);
@@ -5029,7 +5109,7 @@ impl<'p> Gen<'p> {
     fn eq_fn(&mut self, t: &Ty) -> R<u32> {
         let t = t.erase();
         let vt = self.ty_or_err(&t)?.expect("a value");
-        let key = format!("eq {t}");
+        let key = format!("eq {t:?}");
         if let Some(&i) = self.extra_keys.get(&key) {
             return Ok(i);
         }

@@ -1,0 +1,10 @@
+struct S { n: int }
+function make(): S { return S { n: 1 } }
+export function results(): string {
+  const a = make()
+  let b = a
+  b.n = 2
+  const xs = [a, b]
+  xs.push(a)
+  return `${a == b} ${a:?} ${xs.length} ${[1, 2].includes(2)}`
+}

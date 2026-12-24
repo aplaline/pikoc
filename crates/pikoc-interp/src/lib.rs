@@ -951,7 +951,18 @@ impl Interp<'_, '_> {
             )),
             Rvalue::Ref(place) => {
                 let (c, path) = self.locate(frame, place);
-                Ok(Value::Ref(c, path.into()))
+                // (Into an object or an array on the heap: from there, so it stays the same place
+                // when a variable or field on the way to it changes, as an address does.)
+                let heap = path
+                    .iter()
+                    .rposition(|s| matches!(s, Step::ObjField(_) | Step::Elem(_)));
+                Ok(match heap {
+                    Some(k) => {
+                        let holder = read_path(&c.borrow(), &path[..k]);
+                        Value::Ref(cell(holder), path[k..].into())
+                    }
+                    None => Value::Ref(c, path.into()),
+                })
             }
             // A pointer is a place: moving it moves the last index (array elements, or the
             // elements of a fixed array).
@@ -1469,7 +1480,17 @@ fn values_eq(a: &Value, b: &Value) -> bool {
         }
         (Value::Float(x), Value::Float(y)) => x == y,
         // Pointers: the same place.
-        (Value::Ref(c, p), Value::Ref(d, q)) => Rc::ptr_eq(c, d) && p == q,
+        (Value::Ref(c, p), Value::Ref(d, q)) => {
+            p == q
+                && (Rc::ptr_eq(c, d)
+                    || match (p.first(), &*c.borrow(), &*d.borrow()) {
+                        (Some(Step::ObjField(_)), Value::Object(x), Value::Object(y)) => {
+                            Rc::ptr_eq(x, y)
+                        }
+                        (Some(Step::Elem(_)), Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
+                        _ => false,
+                    })
+        }
         _ => a == b,
     }
 }

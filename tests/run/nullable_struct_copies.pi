@@ -1,0 +1,56 @@
+// Nullable structs, tuples and fixed arrays, and unions holding a struct, are values: a copy is one.
+// expect: 1 5
+// expect: 1 1 9
+// expect: 1 6
+// expect: 1 100
+// expect: 1 7 1 9
+// expect: 1 4
+// expect: 4 5 50 51
+struct S { n: int; m: int }
+struct W { s: S?; k: int }
+let a: S? = S { n: 1, m: 2 }
+let b = a
+b!.n = 5
+println(`${a!.n} ${b!.n}`)
+const w = W { s: a, k: 1 }
+const w2 = w
+let w3 = w
+w3.s!.n = 9
+println(`${w.s!.n} ${w2.s!.n} ${w3.s!.n}`)
+const xs: S?[] = [a, a]
+xs[0]!.n = 6
+println(`${xs[1]!.n} ${xs[0]!.n}`)
+function f(p: S?): int {
+  let q = p
+  q!.n = 100
+  return q!.n
+}
+const r = f(a)
+println(`${a!.n} ${r}`)
+let t: [int, int]? = [1, 2]
+let t2 = t
+t2![0] = 7
+const aa: [int; 3]? = [1, 2, 3]
+let bb = aa
+bb![0] = 9
+println(`${t![0]} ${t2![0]} ${aa![0]} ${bb![0]}`)
+let u: S | int = S { n: 1, m: 1 }
+let v = u
+if (v is S) v.n = 4
+println(`${if (u is S) u.n else 0} ${if (v is S) v.n else 0}`)
+// A generator of a struct works on a copy of it.
+struct Steps {
+  n: int
+    * iter(): Iterator<int> {
+      n += 1
+      yield n
+      n += 1
+      yield n
+    }
+}
+let s = Steps { n: 3 }
+const it = s.iter()
+const first = it.next()
+s.n = 50
+const second = it.next()
+println(`${first} ${second} ${s.n} ${s.n + 1}`)

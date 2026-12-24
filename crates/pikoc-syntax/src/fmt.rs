@@ -512,6 +512,12 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
                 out.push('\n');
             }
         }
+        // The last `=` of `===` or `!==`, which are two tokens.
+        let triple = matches!(kind, TokenKind::Punct(Punct::Eq))
+            && prev.is_some_and(|p| {
+                toks[p].2 == start
+                    && matches!(toks[p].0, TokenKind::Punct(Punct::EqEq | Punct::NotEq))
+            });
         if line_start {
             let mut d = stack.last().map_or(0, |l| l + 1);
             if closer {
@@ -554,14 +560,14 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
             // One space around a binary operator (#79): `a+b` is `a + b`.
             let around_binary = !in_operator_name
                 && ((binary_op(kind) && ends_operand(pk, prev_closed_ctl)) || prev_binary);
-            if matches!(pk, TokenKind::Punct(Punct::Comma)) || !none || around_binary {
+            if matches!(pk, TokenKind::Punct(Punct::Comma)) || !none || (around_binary && !triple) {
                 out.push(' ');
             }
         }
         // (Whether this token is a binary operator: then the next one is spaced from it.)
         let this_binary = !in_operator_name
             && binary_op(kind)
-            && prev.is_some_and(|p| ends_operand(&toks[p].0, prev_closed_ctl));
+            && (triple || prev.is_some_and(|p| ends_operand(&toks[p].0, prev_closed_ctl)));
         // `operator []=(…)`, `operator +(…)`: an operator's name, as written.
         match kind {
             TokenKind::Kw(crate::token::Kw::Operator) => in_operator_name = true,
@@ -1025,6 +1031,7 @@ mod tests {
             f("x+=1\ny=x??0\nz=(a)-1\n"),
             "x += 1\ny = x ?? 0\nz = (a) - 1\n"
         );
+        assert_eq!(f("a===1\na !== -2\n"), "a === 1\na !== -2\n");
         // Unary after a condition, generics, `>>` closing them, operator names: as written.
         assert_eq!(
             f("const v = if (n<0) -1 else 1\n"),

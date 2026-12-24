@@ -264,6 +264,11 @@ fn from_program(
         .values()
         .chain(t.getters.values())
         .chain(t.setters.values())
+        .chain(
+            t.element_ops
+                .values()
+                .flat_map(|(g, s)| g.iter().chain([s])),
+        )
     {
         r.fns.insert(*f);
     }

@@ -1,0 +1,5 @@
+// `as` doesn't look at an array's elements: a `match` still never runs off its end.
+// panic: no arm of the `match` is for this value
+type W = "a" | "b"
+const xs = ["zz"] as W[]
+println(match (xs[0]) { "a" => "one", "b" => "two" })

@@ -2832,7 +2832,24 @@ impl<'ctx> Gen<'ctx, '_> {
                                         )
                                         .unwrap(),
                                 };
-                                self.b.build_bit_cast(d, i64t, "").unwrap().into_int_value()
+                                // (`-0.0 == 0.0`: adding 0.0 makes them one. So are all NaNs.)
+                                let zero = self.cx.f64_type().const_zero();
+                                let d = self.b.build_float_add(d, zero, "").unwrap();
+                                let bits =
+                                    self.b.build_bit_cast(d, i64t, "").unwrap().into_int_value();
+                                let nan = self
+                                    .b
+                                    .build_float_compare(FloatPredicate::UNO, d, d, "")
+                                    .unwrap();
+                                self.b
+                                    .build_select(
+                                        nan,
+                                        i64t.const_int(f64::NAN.to_bits(), false),
+                                        bits,
+                                        "",
+                                    )
+                                    .unwrap()
+                                    .into_int_value()
                             }
                             _ => self
                                 .b

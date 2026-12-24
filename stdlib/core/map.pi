@@ -16,8 +16,9 @@ class __MapEntry<K, V> {
 }
 
 /// A hash table from keys to values, iterated in insertion order like JavaScript's (spec §13.1).
-/// Keys are compared with `==` and hashed with `hashCode()`: numbers, strings, `bool`, `char`, and
-/// classes or structs with a `hashCode(): u64` method (the `Hashable` protocol, spec §2.8).
+/// Keys are compared with `==` (NaN is one key, too) and hashed with `hashCode()`: numbers, strings,
+/// `bool`, `char`, and classes or structs with a `hashCode(): u64` method (the `Hashable` protocol,
+/// spec §2.8).
 /// `for (const [k, v] of map)` walks the entries.
 ///
 /// @example
@@ -81,6 +82,16 @@ class Map<K extends Hashable<K>, V> implements Iterable<[K, V]> {
       const e = this.items[i]
       if (e.live && e.key == key) {
         return i
+      }
+    }
+    // NaN isn't `==` itself, but it's one key (as in JavaScript).
+    if (key != key) {
+      const h = key.hashCode()
+      for (const i of this.buckets[this.bucket(key)]) {
+        const e = this.items[i]
+        if (e.live && e.key != e.key && e.key.hashCode() == h) {
+          return i
+        }
       }
     }
     return -1

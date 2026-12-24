@@ -1,0 +1,19 @@
+// `-0.0` and `0.0` are equal, so they're one key (as in JavaScript); and so is NaN, as `includes`
+// finds it.
+// expect: 1 1 1 1
+// expect: zero true
+// expect: 1 true false
+// expect: 2
+struct P { x: f64 }
+const minus = (x: f64): f64 => -x
+const z = minus(0.0)
+const f = z as f32
+println(`${new Set<f64>([0.0, z]).size} ${new Set<f32>([0.0 as f32, f]).size} ${new Set<P>([P { x: 0.0 }, P { x: z }]).size} ${new Set<P>([P { x: 1.0 }, P { x: 1.0 }]).size}`)
+const m = new Map<f64, string>()
+m.set(z, "zero")
+println(`${m.get(0.0) ?? "none"} ${0.0.hashCode() == z.hashCode()}`)
+const NaN = z / 0.0
+const nan = new Set<f64>([NaN, minus(NaN)])
+println(`${nan.size} ${nan.has(NaN)} ${nan.has(1.0)}`)
+nan.add(2.0)
+println(nan.size)

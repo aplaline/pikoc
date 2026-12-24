@@ -6833,7 +6833,7 @@ impl Resolver {
             A::Instanceof { expr, ty } => {
                 let e2 = self.lower_expr(expr);
                 match self.resolve_type(ty) {
-                    Ty::Class(class, _, _) => ExprKind::InstanceOf {
+                    class @ Ty::Class(..) => ExprKind::InstanceOf {
                         expr: Box::new(e2),
                         class,
                     },
@@ -7828,16 +7828,23 @@ impl Resolver {
     }
 
     /// A type named in a pattern (`x is string`, `p is Point`), if `name` is one.
-    fn pattern_type(&self, name: &str) -> Option<Ty> {
+    fn pattern_type(&mut self, name: &ast::Ident) -> Option<Ty> {
+        let (span, name) = (name.span, name.name.as_str());
         if let Some(t) = Ty::from_name(name) {
             return Some(t);
+        }
+        if self.aliases.outside_prelude(&self.mods, name) {
+            return Some(self.alias(name, span));
         }
         if let Some(id) = self.top_structs.get(&self.mods, name) {
             return Some(self.struct_ty(*id));
         }
-        self.top_enums
-            .get(&self.mods, name)
-            .map(|id| self.enum_ty(*id))
+        if let Some(id) = self.top_enums.get(&self.mods, name) {
+            return Some(self.enum_ty(*id));
+        }
+        self.aliases
+            .contains_key(&self.mods, name)
+            .then(|| self.alias(name, span))
     }
 
     fn field_patterns(&mut self, fields: &[ast::FieldPat], b: &mut Binds) -> Vec<FieldPat> {
@@ -7875,9 +7882,9 @@ impl Resolver {
                 name_span: n.span,
                 args: VariantPatArgs::None,
             },
-            P::Ident(n) if !self.is_value_name(&n.name) && self.pattern_type(&n.name).is_some() => {
+            P::Ident(n) if !self.is_value_name(&n.name) && self.pattern_type(n).is_some() => {
                 PatKind::Type {
-                    ty: self.pattern_type(&n.name).expect("checked"),
+                    ty: self.pattern_type(n).expect("checked"),
                     bind: None,
                     fields: None,
                 }

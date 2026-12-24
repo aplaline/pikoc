@@ -1,0 +1,22 @@
+// A type alias as a bare pattern tests for its type. (It was a new variable, which matches anything.)
+// expect: false true
+// expect: false true
+// expect: int words shape other
+type I = int
+type Words = string[]
+class Shape {}
+type S = Shape
+const u: unknown = "str"
+const n: unknown = 5
+println(`${u is I} ${n is I}`)
+const w: unknown = ["a"]
+println(`${u is Words} ${w is Words}`)
+function name(x: unknown): string {
+  return match (x) {
+    I => "int"
+    Words => "words"
+    S => "shape"
+    _ => "other"
+  }
+}
+println(`${name(1)} ${name(["a"])} ${name(new Shape())} ${name(true)}`)

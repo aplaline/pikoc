@@ -1399,8 +1399,12 @@ fn write_path(v: &mut Value, path: &[Step], new: Value) {
 fn hash_value(v: &Value, t: &Ty) -> u64 {
     match (v, t.erase()) {
         (Value::Int(x), _) => splitmix64(*x as i64 as u64),
-        (Value::Float(x), Ty::Float(FloatTy::F32)) => splitmix64((*x as f32 as f64).to_bits()),
-        (Value::Float(x), _) => splitmix64(x.to_bits()),
+        (Value::Float(x), _) if x.is_nan() => splitmix64(f64::NAN.to_bits()),
+        // (`-0.0 == 0.0`: adding 0.0 makes them one.)
+        (Value::Float(x), Ty::Float(FloatTy::F32)) => {
+            splitmix64((*x as f32 as f64 + 0.0).to_bits())
+        }
+        (Value::Float(x), _) => splitmix64((x + 0.0).to_bits()),
         (Value::Bool(b), _) => splitmix64(u64::from(*b)),
         (Value::Char(c), _) => splitmix64(u64::from(*c as u32)),
         (Value::Str(s), _) => {

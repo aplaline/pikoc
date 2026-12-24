@@ -1,0 +1,43 @@
+// Fields of type `Reactive<T>`: an initializer, a parameter property and the constructor give them
+// their cell; other assignments write it.
+// expect: 2 4
+// expect: 1 5 6
+// expect: 6 7 8
+// expect: 14 16 9
+reactive n = 1
+class Computed {
+  public dbl: Reactive<int> = computed(() => n * 2)
+}
+const c = new Computed()
+const before = c.dbl
+n = 2
+println(`${before} ${c.dbl}`)
+n = 1
+class Property {
+  constructor(public cell: Reactive<int>) {}
+}
+const p = new Property(n)
+const one = p.cell
+n = 5
+const five = p.cell
+p.cell = 6
+println(`${one} ${five} ${n}`)
+class Assigned {
+  public cell: Reactive<int>
+  public twice: Reactive<int>
+  constructor(from: Reactive<int>) {
+    cell = from
+    twice = computed(() => cell * 2)
+  }
+  public step(): void { cell++ }
+}
+const a = new Assigned(n)
+const six = a.cell
+a.step()
+const seven = n
+const twice = a.twice
+n = 8
+println(`${six} ${seven} ${a.cell}`)
+const sixteen = a.twice
+a.step()
+println(`${twice} ${sixteen} ${n}`)

@@ -95,6 +95,14 @@ function show(id: Id): string {
   if (typeof id == "string") id else id.toString()
 }
 ```
+A value of a literal type is one of its base type in arithmetic, `+` and `<`: with `n: 1 | 2`, `n + 3`
+is an `int`, and `n += 1` and `n++` are errors (the result needn't be `1` or `2`). `k as N` with a
+literal type `N` panics when `k` isn't one of its values.
+
+An object doesn't know its type arguments, so a test for a generic class (`instanceof Box<int>`, a
+pattern) is an error unless they follow from the type tested: with `class Leaf<T> extends Tree<T>`, a
+`Tree<int>` can be a `Leaf<int>`.
+
 Narrowing works with `typeof`, `instanceof`, `==` against literals, discriminant fields and
 `match`. A value of a member type goes where its union is expected, and so does a union all of
 whose members are members of the wider one (`string | i64` where `string | i64 | bool` is

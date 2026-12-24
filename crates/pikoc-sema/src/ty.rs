@@ -299,6 +299,21 @@ impl Ty {
     }
 
     /// Whether any type parameter occurs in this type.
+    /// Whether the type parameter `p` is in this type.
+    pub fn mentions(&self, p: &Ty) -> bool {
+        let Ty::Param(owner, i, _) = p else {
+            return false;
+        };
+        let n = *i as usize + 1;
+        // (Replacing it changes the type.)
+        let mut args: Vec<Ty> = (0..n)
+            .map(|k| Ty::Param(*owner, k as u32, "".into()))
+            .collect();
+        let before = self.subst(*owner, &args);
+        args[n - 1] = Ty::Never;
+        self.subst(*owner, &args) != before
+    }
+
     pub fn has_any_params(&self) -> bool {
         match self {
             Ty::Param(..) | Ty::FixedN(..) => true,

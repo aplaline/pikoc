@@ -1309,7 +1309,8 @@ pub enum ExprKind {
     /// `expr instanceof C`
     InstanceOf {
         expr: Box<Expr>,
-        class: StructId,
+        /// The class, with its type arguments.
+        class: Ty,
     },
     /// `const { a, ...rest } = object`: the fields of `object` (a struct or a class instance)
     /// other than `without`, as an anonymous object (#53).

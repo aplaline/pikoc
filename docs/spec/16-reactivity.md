@@ -33,6 +33,8 @@ class Counter {
   before the constructor runs, so assigning it in the constructor is a write. A constructor
   parameter property can be reactive (`constructor(public reactive count: int)`, #71): its cell
   is made from the argument.
+- A field of type `Reactive<T>` gets its cell from its initializer, its parameter property or the
+  constructor, which has to give it one (`this.total = computed(…)`) before it reads or writes it.
 - `T` comes from the type annotation or the initializer, as for `let` (§4). Reactive bindings
   can't be destructuring patterns, `comptime`, or fields of structs (structs are values, §2).
 

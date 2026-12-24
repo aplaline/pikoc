@@ -1,0 +1,7 @@
+// error: E0308
+// error: E0320
+// A `Reactive<T>` field has no cell before the constructor gives it one.
+reactive n = 1
+class A { public d: Reactive<int>; constructor() { d = 5 } }
+class B { public d: Reactive<int>; constructor(x: Reactive<int>) { d += 1; d = x } }
+println(new A().d + new B(n).d)

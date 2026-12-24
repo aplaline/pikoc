@@ -2946,6 +2946,16 @@ enum Through {
         setter: FnId,
         ty: Ty,
     },
+    /// `obj[i]` of a type with `operator []` and `operator []=`.
+    Element {
+        /// The object, or the struct's place.
+        object: Place,
+        object_ty: Ty,
+        index: Operand,
+        get: Option<FnId>,
+        set: FnId,
+        ty: Ty,
+    },
     /// A field, at `path`, of a struct in a reactive cell.
     CellField {
         cell: Operand,
@@ -4718,6 +4728,11 @@ impl FnBuilder<'_, '_> {
         }
         // (Read only where `ok`: the payload is another type's otherwise.)
         let v = Place::local(self.temp(t.clone()));
+        // (For a literal type, the tag is its base type's: the value is looked at too.)
+        let all = matches!(t, Ty::Lits(..)).then(|| Place::local(self.temp(Ty::Bool)));
+        if let Some(all) = &all {
+            self.assign(all.clone(), Rvalue::Use(ok.clone()), span);
+        }
         let (yes, done) = (self.new_block(), self.new_block());
         self.terminate(Terminator::Branch {
             cond: ok.clone(),
@@ -4727,9 +4742,66 @@ impl FnBuilder<'_, '_> {
         self.switch_to(yes);
         let inner = self.unknown_value(u, t, span);
         self.assign(v.clone(), Rvalue::Use(Operand::Copy(inner)), span);
+        if let (Ty::Lits(base, vals), Some(all)) = (t, &all) {
+            let is = self.is_one_of(&Operand::Copy(v.clone()), base, vals, span);
+            self.assign(all.clone(), Rvalue::Use(is), span);
+        }
         self.terminate(Terminator::Goto(done));
         self.switch_to(done);
-        (ok, v)
+        (all.map_or(ok, Operand::Copy), v)
+    }
+
+    /// Whether `v` is one of a literal type's values.
+    fn is_one_of(&mut self, v: &Operand, base: &Ty, vals: &[LitVal], span: Span) -> Operand {
+        let mut any = Operand::Const(Const::Bool(false));
+        for l in vals {
+            let c = match l {
+                LitVal::Int(n) => int_const(*n, &base.erase()),
+                LitVal::Bool(b) => Operand::Const(Const::Bool(*b)),
+                LitVal::Str(s) => Operand::Const(Const::Str(s.to_string())),
+            };
+            let eq = Rvalue::Binary(mir::BinOp::Eq, v.clone(), c);
+            let eq = self.rvalue_to_temp(eq, Ty::Bool, span);
+            any = self.rvalue_to_temp(Rvalue::Binary(mir::BinOp::BitOr, any, eq), Ty::Bool, span);
+        }
+        any
+    }
+
+    /// `v as to` where `to` is a literal type: a panic unless it's one of its values.
+    fn check_literal(&mut self, v: Operand, from: &Ty, to: &Ty, span: Span) -> Operand {
+        let Some((base, vals)) = literal_values(to) else {
+            return v;
+        };
+        if from.widens_to(to) {
+            return v;
+        }
+        let v = self.rvalue_to_temp(Rvalue::Use(v), to.clone(), span);
+        let done = self.new_block();
+        let mut one = v.clone();
+        if matches!(to, Ty::Nullable(_)) {
+            let some = self.new_block();
+            let null = self.rvalue_to_temp(Rvalue::IsNull(v.clone()), Ty::Bool, span);
+            self.terminate(Terminator::Branch {
+                cond: null,
+                then: done,
+                else_: some,
+            });
+            self.switch_to(some);
+            let t = Ty::Lits(Box::new(base.clone()), vals.into());
+            one = self.rvalue_to_temp(Rvalue::Unwrap(v.clone()), t, span);
+        }
+        let ok = self.is_one_of(&one, base, vals, span);
+        let bad = self.new_block();
+        self.terminate(Terminator::Branch {
+            cond: ok,
+            then: done,
+            else_: bad,
+        });
+        self.switch_to(bad);
+        self.panic_with(format!("the value isn't a `{to}`"), span);
+        self.terminate(Terminator::Unreachable);
+        self.switch_to(done);
+        v
     }
 
     /// Whether the `unknown` value `u` holds a `t` by its tag (#53; not a class or interface:
@@ -5098,6 +5170,20 @@ impl FnBuilder<'_, '_> {
                 let ExprKind::Call { callee, args, .. } = &inner.kind else {
                     return Operand::Const(Const::Void);
                 };
+                let pending = !self.finallies.is_empty()
+                    || !self.handlers.is_empty()
+                    || !self.guards.is_empty();
+                if pending && self.cx.reported.insert((e.span.start, e.span.end)) {
+                    self.cx.diags.push(
+                        Diagnostic::error(
+                            codes::BAD_TAILCALL,
+                            "`tailcall` leaves a `try`, `using`, `arena` or `for`-`of` that isn't done",
+                        )
+                        .primary(e.span, "can't be a guaranteed tail call")
+                        .note("what they do at their end would have to run after the call")
+                        .help("call it without `tailcall`, or after them"),
+                    );
+                }
                 let id = match &callee.kind {
                     ExprKind::Fn(id) => *id,
                     _ => self.cx.types.overloads[&inner.id],
@@ -5391,7 +5477,8 @@ impl FnBuilder<'_, '_> {
             }
             ExprKind::InstanceOf { expr, class } => {
                 let v = self.expr(expr);
-                let c = self.cx.bare_class(*class);
+                // (With its type arguments: each instance is a type of its own in WasmGC.)
+                let c = self.mono(class);
                 self.rvalue_to_temp(Rvalue::InstanceOf(v, c), Ty::Bool, e.span)
             }
             ExprKind::New { args, .. } => {
@@ -5859,6 +5946,9 @@ impl FnBuilder<'_, '_> {
                 {
                     return Operand::Const(Const::Int(*n, *it));
                 }
+                if from.erase() == to.erase() && literal_values(to).is_some() {
+                    return self.check_literal(v, &from, to, e.span);
+                }
                 let raw = |t: &Ty| match t {
                     Ty::Ref(_) => true,
                     Ty::Nullable(t) => matches!(**t, Ty::Ref(_)),
@@ -5869,7 +5959,8 @@ impl FnBuilder<'_, '_> {
                     // that may be 0, so null stays null).
                     return self.rvalue_to_temp(Rvalue::Use(v), to.clone(), e.span);
                 }
-                self.rvalue_to_temp(Rvalue::Cast(v, to.clone()), to.clone(), e.span)
+                let v = self.rvalue_to_temp(Rvalue::Cast(v, to.clone()), to.clone(), e.span);
+                self.check_literal(v, &from, to, e.span)
             }
         }
     }
@@ -6430,9 +6521,12 @@ impl FnBuilder<'_, '_> {
             self.switch_to(next);
         }
         // Exhaustiveness was checked: no value gets here (except past a switch statement).
-        let _ = span;
         if switch {
             self.terminate(Terminator::Goto(join));
+        } else if holds_lits(&self.ty(scrutinee)) {
+            // (`xs as Dir[]` doesn't look at each element, and C may give any number.)
+            self.panic_with("no arm of the `match` is for this value".to_string(), span);
+            self.terminate(Terminator::Unreachable);
         } else {
             self.terminate(Terminator::Unreachable);
         }
@@ -6690,12 +6784,8 @@ impl FnBuilder<'_, '_> {
                 self.bind(*l, place, p.span);
                 self.match_pattern(sub, place, fail);
             }
-            PatKind::Type {
-                ty: want,
-                bind,
-                fields,
-            } => {
-                let place = &self.downcast(p, want, place, fail);
+            PatKind::Type { bind, fields, .. } => {
+                let place = &self.downcast(p, place, fail);
                 if let Some(l) = bind {
                     self.bind(*l, place, p.span);
                 }
@@ -6761,9 +6851,8 @@ impl FnBuilder<'_, '_> {
                 self.branch_unless(eq, fail);
                 self.variant_fields_match(p, args, place, vi, fail);
             }
-            PatKind::Struct { sid, fields } => {
-                let st = self.cx.program.struct_ty(*sid);
-                let place = &self.downcast(p, &st, place, fail);
+            PatKind::Struct { fields, .. } => {
+                let place = &self.downcast(p, place, fail);
                 let idx = self.cx.types.pat_fields[&p.id].clone();
                 for (f, i) in fields.iter().zip(idx) {
                     self.match_pattern(&f.pat, &place.field(i), fail);
@@ -6865,10 +6954,11 @@ impl FnBuilder<'_, '_> {
 
     /// For a downcast pattern: checks the runtime class (failing otherwise) and returns the
     /// object in a temporary of the subclass type. Other patterns keep their place.
-    fn downcast(&mut self, p: &hir::Pattern, to: &Ty, place: &Place, fail: BlockId) -> Place {
-        if !self.cx.types.downcasts.contains(&p.id) {
+    fn downcast(&mut self, p: &hir::Pattern, place: &Place, fail: BlockId) -> Place {
+        let Some(to) = self.cx.types.downcasts.get(&p.id) else {
             return place.clone();
-        }
+        };
+        let to = &self.mono(to);
         let Ty::Class(..) = to else {
             return place.clone();
         };
@@ -9475,7 +9565,14 @@ impl FnBuilder<'_, '_> {
         let Some((place, tmp)) = back else {
             return;
         };
-        let checks: Vec<Check> = place
+        let checks = self.index_checks(&place, span);
+        self.emit_checks(&checks);
+        self.assign(place, Rvalue::Use(Operand::Copy(Place::local(tmp))), span);
+    }
+
+    /// The bounds checks of every index in `place`.
+    fn index_checks(&self, place: &Place, span: Span) -> Vec<Check> {
+        place
             .proj
             .iter()
             .enumerate()
@@ -9490,9 +9587,7 @@ impl FnBuilder<'_, '_> {
                 }),
                 _ => None,
             })
-            .collect();
-        self.emit_checks(&checks);
-        self.assign(place, Rvalue::Use(Operand::Copy(Place::local(tmp))), span);
+            .collect()
     }
 
     /// The receiver argument for a method of the type of `place`'s value: a reference for a
@@ -9846,8 +9941,12 @@ impl FnBuilder<'_, '_> {
 
     /// Whether assigning `target` calls code instead of writing a place (see [`Through`]).
     fn is_through(&self, target: &hir::Target) -> bool {
-        let hir::Target::Field { id, object, .. } = target else {
-            return false;
+        let (id, object) = match target {
+            hir::Target::Field { id, object, .. } => (id, object),
+            hir::Target::Index { index, .. } => {
+                return self.cx.types.element_ops.contains_key(&index.id);
+            }
+            hir::Target::Var(_) => return false,
         };
         self.cx.types.records.contains(id)
             || self.cx.types.setters.contains_key(id)
@@ -9856,6 +9955,37 @@ impl FnBuilder<'_, '_> {
 
     /// `target` (an [`Self::is_through`] one), its object evaluated.
     fn through(&mut self, target: &hir::Target, span: Span) -> Through {
+        if let hir::Target::Index { object, index } = target {
+            let (get, set) = self.cx.types.element_ops[&index.id];
+            let object_ty = self.ty_of(object);
+            let mut place = self.place_of(object);
+            if matches!(object_ty, Ty::Class(..)) {
+                // (Kept: evaluating the index or the value may change the variable.)
+                let o = Rvalue::Use(Operand::Copy(place));
+                place = Place::local(self.temp(object_ty.clone()));
+                self.assign(place.clone(), o, span);
+            }
+            let i = self.expr(index);
+            let it = self.ty_of(index);
+            let index = Place::local(self.temp(it));
+            self.assign(index.clone(), Rvalue::Use(i), span);
+            let ty = self.cx.sig(set).params[1].clone();
+            let ty = match self.cx.program.func(set).owner {
+                Some(o) => {
+                    let args = self.cx.program.owner_args(&object_ty, o);
+                    self.mono(&ty.subst(Ty::type_owner(o), &args))
+                }
+                None => ty,
+            };
+            return Through::Element {
+                object: place,
+                index: Operand::Copy(index),
+                get: get.map(|g| self.method_of(g, &object_ty)),
+                set: self.method_of(set, &object_ty),
+                object_ty,
+                ty,
+            };
+        }
         let hir::Target::Field {
             id, object, name, ..
         } = target
@@ -9931,6 +10061,32 @@ impl FnBuilder<'_, '_> {
         (copy, field)
     }
 
+    /// Calls `operator []` or `operator []=` for [`Through::Element`].
+    fn element_call(
+        &mut self,
+        m: FnId,
+        object: &Place,
+        object_ty: &Ty,
+        args: Vec<Operand>,
+        ty: Ty,
+        span: Span,
+    ) -> Operand {
+        let (recv, back) = match object_ty {
+            Ty::Class(..) => (Operand::Copy(object.clone()), None),
+            _ => {
+                // (The value may have shrunk the array the struct is in.)
+                let checks = self.index_checks(object, span);
+                self.emit_checks(&checks);
+                self.struct_receiver(object.clone(), object_ty, span)
+            }
+        };
+        let mut ops = vec![recv];
+        ops.extend(args);
+        let v = self.call_fn_value(m, ops, ty, span);
+        self.write_back(back, span);
+        v
+    }
+
     /// The current value of `t`, in a temporary, and its type.
     fn read_through(&mut self, t: &Through, span: Span) -> (Operand, Ty) {
         match t {
@@ -9950,6 +10106,19 @@ impl FnBuilder<'_, '_> {
             } => {
                 let getter = getter.expect("type-checked: read and written");
                 let cur = self.call_fn_value(getter, vec![recv.clone()], ty.clone(), span);
+                (cur, ty.clone())
+            }
+            Through::Element {
+                object,
+                object_ty,
+                index,
+                get,
+                ty,
+                ..
+            } => {
+                let get = get.expect("type-checked: read and written");
+                let args = vec![index.clone()];
+                let cur = self.element_call(get, object, object_ty, args, ty.clone(), span);
                 (cur, ty.clone())
             }
             Through::CellField {
@@ -9980,6 +10149,16 @@ impl FnBuilder<'_, '_> {
             }
             Through::Accessor { recv, setter, .. } => {
                 self.call_fn_value(*setter, vec![recv.clone(), v], Ty::Void, span);
+            }
+            Through::Element {
+                object,
+                object_ty,
+                index,
+                set,
+                ..
+            } => {
+                let args = vec![index.clone(), v];
+                self.element_call(*set, object, object_ty, args, Ty::Void, span);
             }
             Through::CellField {
                 cell,
@@ -11211,6 +11390,25 @@ impl FnBuilder<'_, '_> {
             }
             _ => Operand::Const(Const::Void),
         }
+    }
+}
+
+/// The base and values of a literal type (`1 | 2`), or a nullable one.
+fn literal_values(t: &Ty) -> Option<(&Ty, &[LitVal])> {
+    match t {
+        Ty::Lits(base, vals) => Some((base, vals)),
+        Ty::Nullable(t) if !matches!(**t, Ty::Nullable(_)) => literal_values(t),
+        _ => None,
+    }
+}
+
+/// Whether values of `t` hold one of a literal type (`1 | 2`), itself or in a tuple.
+fn holds_lits(t: &Ty) -> bool {
+    match t {
+        Ty::Lits(..) => true,
+        Ty::Nullable(t) => holds_lits(t),
+        Ty::Tuple(ts) => ts.iter().any(holds_lits),
+        _ => false,
     }
 }
 

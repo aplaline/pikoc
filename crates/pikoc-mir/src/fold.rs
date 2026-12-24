@@ -398,7 +398,14 @@ fn constant_globals(p: &Program) -> HashMap<u32, Const> {
                             if scalar(c).is_some() || matches!(c, Const::Str(_)) =>
                         {
                             let e = value.entry(g.0).or_insert_with(|| Some(c.clone()));
-                            if e.as_ref() != Some(c) {
+                            // (`-0.0 == 0.0`, but they aren't the same value.)
+                            let same = match (e.as_ref(), c) {
+                                (Some(Const::Float(a, _)), Const::Float(b, _)) => {
+                                    a.to_bits() == b.to_bits()
+                                }
+                                (e, c) => e == Some(c),
+                            };
+                            if !same {
                                 *e = None;
                             }
                         }

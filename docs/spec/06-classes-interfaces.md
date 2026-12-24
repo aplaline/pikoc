@@ -38,7 +38,8 @@ class Dog extends Animal {
   and `constructor(s: string)`, §5.1). One constructor can delegate to another with
   `this(...)`. `super(...)` calls the base constructor. Constructor parameter properties
   (`public name: string`) declare and assign a field.
-- Every field must be definitely assigned by the end of each constructor.
+- Every field must be definitely assigned by the end of each constructor, and before the constructor
+  reads it.
 - **String form**: a class instance converts to a string silently in templates (`${p}`),
   `print`/`println`, `p.toString()` and `+` with a string (§3.3). It uses the class's
   `toString(): string` (no parameters, or only defaulted ones; no `throws`; any visibility; inherited ones count). Without

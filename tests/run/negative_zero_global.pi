@@ -1,0 +1,7 @@
+// A variable that is 0.0 and then -0.0 isn't a constant.
+// expect: Infinity
+// expect: -Infinity
+let x = 0.0
+println(1.0 / x)
+x = -0.0
+println(1.0 / x)

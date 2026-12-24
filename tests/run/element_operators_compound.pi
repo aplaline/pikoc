@@ -1,0 +1,83 @@
+// `x[i] op= v` and `x[i]++` through `operator []` and `operator []=`: the object and the index are
+// evaluated once.
+// expect: 6 7 7 6 12
+// expect: get 1 set 1=15 get 1 set 1=16 15
+// expect: idx get 2 set 2=5 5
+// expect: 11 2 | 1 7
+// expect: a! null-b
+// expect: 3 9
+// expect: caught bad index 9
+const d = new Uint8Array(4)
+d[0] = 5
+d[0] += 1
+const a = d[0]
+const b = ++d[0]
+const c = d[0]--
+println(`${a} ${b} ${c} ${d[0]} ${d[0] * 2}`)
+let log: string[] = []
+class Grid {
+  public cells: int[] = [0, 10, 0]
+  public operator [](i: int): int {
+    log.push(`get ${i}`)
+    return cells[i]
+  }
+  public operator []=(i: int, v: int): void {
+    log.push(`set ${i}=${v}`)
+    cells[i] = v
+  }
+}
+let g = new Grid()
+g[1] += 5
+const old = g[1]++
+println(`${log.join(" ")} ${old}`)
+log = []
+function idx(): int {
+  log.push("idx")
+  return 2
+}
+g[idx()] |= 5
+println(`${log.join(" ")} ${g.cells[2]}`)
+struct Pair {
+  a: int
+  b: int
+  operator [](i: int): int { return if (i == 0) a else b }
+  operator []=(i: int, v: int): void { if (i == 0) a = v else b = v }
+}
+let p = Pair { a: 1, b: 2 }
+p[0] += 10
+const ps = [Pair { a: 1, b: 2 }]
+ps[0][1] += 5
+println(`${p.a} ${p.b} | ${ps[0].a} ${ps[0].b}`)
+class Names {
+  items: Map<int, string> = new Map<int, string>()
+  public operator [](i: int): string? { return items.get(i) }
+  public operator []=(i: int, v: string?): void { if (v != null) items.set(i, v) }
+}
+const names = new Names()
+names[0] ??= "a!"
+names[0] ??= "b"
+println(`${names[0] ?? "?"} ${names[1] ?? "null-b"}`)
+// The value replacing the variable: the old object is written.
+const g1 = g
+function swap(): int {
+  g = new Grid()
+  return 3
+}
+g1.cells[0] = 6
+const before = g.cells[2]
+g[0] += swap()
+println(`${before - 2} ${g1.cells[0]}`)
+class Bad extends Error {}
+class Checked {
+  public operator [](i: int): int throws Bad {
+    if (i > 5) throw new Bad(`bad index ${i}`)
+    return i
+  }
+  public operator []=(_i: int, _v: int): void {}
+}
+try {
+  const k = new Checked()
+  k[9] += 1
+} catch (e: Bad) {
+  println(`caught ${e.message}`)
+}

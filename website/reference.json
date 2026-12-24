@@ -5732,14 +5732,14 @@
           "name": "Map",
           "kind": "class",
           "signature": "class Map<K extends Hashable<K>, V> implements Iterable<[K, V]>",
-          "doc": "<p>A hash table from keys to values, iterated in insertion order like JavaScript's (spec §13.1).\nKeys are compared with <code>==</code> and hashed with <code>hashCode()</code>: numbers, strings, <code>bool</code>, <code>char</code>, and\nclasses or structs with a <code>hashCode(): u64</code> method (the <code>Hashable</code> protocol, spec §2.8).\n<code>for (const [k, v] of map)</code> walks the entries.</p>\n",
+          "doc": "<p>A hash table from keys to values, iterated in insertion order like JavaScript's (spec §13.1).\nKeys are compared with <code>==</code> (NaN is one key, too) and hashed with <code>hashCode()</code>: numbers, strings,\n<code>bool</code>, <code>char</code>, and classes or structs with a <code>hashCode(): u64</code> method (the <code>Hashable</code> protocol,\nspec §2.8).\n<code>for (const [k, v] of map)</code> walks the entries.</p>\n",
           "examples": [
             {
               "caption": "",
               "code": "const ages = new Map<string, int>()\nages.set(\"ann\", 31).set(\"bob\", 27)\nfor (const [name, age] of ages) {\n  println(`${name}: ${age}`)\n}\n// ann: 31\n// bob: 27"
             }
           ],
-          "source": "core/map.pi:33",
+          "source": "core/map.pi:34",
           "members": [
             {
               "name": "constructor",
@@ -5752,7 +5752,7 @@
                   "code": "const m = new Map<string, int>()\nprintln(m.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:53",
+              "source": "core/map.pi:54",
               "members": []
             },
             {
@@ -5766,7 +5766,7 @@
                   "code": "const m = new Map([[\"a\", 1], [\"b\", 2]])\nprintln(m.get(\"b\"))   // 2\nconst copy = new Map(m)\ncopy.set(\"c\", 3)\nprintln(m.size)       // 2"
                 }
               ],
-              "source": "core/map.pi:67",
+              "source": "core/map.pi:68",
               "members": []
             },
             {
@@ -5780,7 +5780,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2)\nprintln(m.size)   // 2"
                 }
               ],
-              "source": "core/map.pi:121",
+              "source": "core/map.pi:132",
               "members": []
             },
             {
@@ -5794,7 +5794,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1)\nprintln(m.has(\"a\"))   // true\nprintln(m.has(\"z\"))   // false"
                 }
               ],
-              "source": "core/map.pi:135",
+              "source": "core/map.pi:146",
               "members": []
             },
             {
@@ -5808,7 +5808,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1)\nprintln(m.get(\"a\"))   // 1\nprintln(m.get(\"z\"))   // null"
                 }
               ],
-              "source": "core/map.pi:149",
+              "source": "core/map.pi:160",
               "members": []
             },
             {
@@ -5822,7 +5822,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2).set(\"a\", 3)\nprintln(m)   // Map { \"a\" => 3, \"b\" => 2 }"
                 }
               ],
-              "source": "core/map.pi:167",
+              "source": "core/map.pi:178",
               "members": []
             },
             {
@@ -5836,7 +5836,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1)\nprintln(m.delete(\"a\"))   // true\nprintln(m.delete(\"a\"))   // false"
                 }
               ],
-              "source": "core/map.pi:199",
+              "source": "core/map.pi:210",
               "members": []
             },
             {
@@ -5850,7 +5850,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2)\nm.clear()\nprintln(m.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:234",
+              "source": "core/map.pi:245",
               "members": []
             },
             {
@@ -5864,7 +5864,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"b\", 2).set(\"a\", 1)\nprintln(m.keys().toArray().join(\", \"))   // b, a\nfor (const k of m.keys()) println(k)\n// b\n// a"
                 }
               ],
-              "source": "core/map.pi:255",
+              "source": "core/map.pi:266",
               "members": []
             },
             {
@@ -5878,7 +5878,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"b\", 2).set(\"a\", 1)\nprintln(m.values().toArray().join(\", \"))   // 2, 1"
                 }
               ],
-              "source": "core/map.pi:273",
+              "source": "core/map.pi:284",
               "members": []
             },
             {
@@ -5892,7 +5892,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2)\nfor (const [k, v] of m.entries()) {\n  println(`${k}=${v}`)\n}\n// a=1\n// b=2"
                 }
               ],
-              "source": "core/map.pi:295",
+              "source": "core/map.pi:306",
               "members": []
             },
             {
@@ -5906,7 +5906,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"x\", 1).set(\"y\", 2)\nfor (const [k, v] of m) println(`${k}: ${v}`)\n// x: 1\n// y: 2"
                 }
               ],
-              "source": "core/map.pi:382",
+              "source": "core/map.pi:393",
               "members": []
             },
             {
@@ -5920,7 +5920,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2)\nm.forEach((value, key) => println(`${key} -> ${value}`))\n// a -> 1\n// b -> 2"
                 }
               ],
-              "source": "core/map.pi:396",
+              "source": "core/map.pi:407",
               "members": []
             },
             {
@@ -5934,7 +5934,7 @@
                   "code": "const m = new Map<string, int>()\nm.set(\"a\", 1).set(\"b\", 2)\nprintln(m.toString())   // Map { \"a\" => 1, \"b\" => 2 }"
                 }
               ],
-              "source": "core/map.pi:416",
+              "source": "core/map.pi:427",
               "members": []
             }
           ]
@@ -9358,7 +9358,7 @@
               "code": "const seen = new Set<string>()\nseen.add(\"a\").add(\"b\").add(\"a\")\nprintln(seen.size)   // 2\nfor (const x of seen) {\n  println(x)\n}\n// a\n// b"
             }
           ],
-          "source": "core/map.pi:455",
+          "source": "core/map.pi:466",
           "members": [
             {
               "name": "constructor",
@@ -9371,7 +9371,7 @@
                   "code": "const s = new Set<int>()\nprintln(s.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:465",
+              "source": "core/map.pi:476",
               "members": []
             },
             {
@@ -9385,7 +9385,7 @@
                   "code": "const s = new Set([3, 1, 3, 2])\nprintln(s.size)   // 3"
                 }
               ],
-              "source": "core/map.pi:475",
+              "source": "core/map.pi:486",
               "members": []
             },
             {
@@ -9399,7 +9399,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2).add(2)\nprintln(s.size)   // 2"
                 }
               ],
-              "source": "core/map.pi:487",
+              "source": "core/map.pi:498",
               "members": []
             },
             {
@@ -9413,7 +9413,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"red\")\nprintln(s.has(\"red\"))    // true\nprintln(s.has(\"blue\"))   // false"
                 }
               ],
-              "source": "core/map.pi:500",
+              "source": "core/map.pi:511",
               "members": []
             },
             {
@@ -9427,7 +9427,7 @@
                   "code": "const s = new Set<int>()\ns.add(3).add(1).add(3)\nprintln(s)   // Set { 3, 1 }"
                 }
               ],
-              "source": "core/map.pi:512",
+              "source": "core/map.pi:523",
               "members": []
             },
             {
@@ -9441,7 +9441,7 @@
                   "code": "const s = new Set<int>()\ns.add(1)\nprintln(s.delete(1))   // true\nprintln(s.delete(1))   // false"
                 }
               ],
-              "source": "core/map.pi:526",
+              "source": "core/map.pi:537",
               "members": []
             },
             {
@@ -9455,7 +9455,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\ns.clear()\nprintln(s.size)   // 0"
                 }
               ],
-              "source": "core/map.pi:539",
+              "source": "core/map.pi:550",
               "members": []
             },
             {
@@ -9469,7 +9469,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"x\").add(\"y\")\nprintln(s.values().toArray().join(\", \"))   // x, y"
                 }
               ],
-              "source": "core/map.pi:552",
+              "source": "core/map.pi:563",
               "members": []
             },
             {
@@ -9483,7 +9483,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\nprintln(s.keys().toArray().join(\", \"))   // 1, 2"
                 }
               ],
-              "source": "core/map.pi:564",
+              "source": "core/map.pi:575",
               "members": []
             },
             {
@@ -9497,7 +9497,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"a\")\nfor (const [k, v] of s.entries()) println(`${k}=${v}`)   // a=a"
                 }
               ],
-              "source": "core/map.pi:577",
+              "source": "core/map.pi:588",
               "members": []
             },
             {
@@ -9511,7 +9511,7 @@
                   "code": "const s = new Set<int>()\ns.add(3).add(1)\nfor (const v of s) println(v)\n// 3\n// 1"
                 }
               ],
-              "source": "core/map.pi:599",
+              "source": "core/map.pi:610",
               "members": []
             },
             {
@@ -9525,7 +9525,7 @@
                   "code": "const s = new Set<string>()\ns.add(\"a\").add(\"b\")\ns.forEach((v) => println(v))\n// a\n// b"
                 }
               ],
-              "source": "core/map.pi:614",
+              "source": "core/map.pi:625",
               "members": []
             },
             {
@@ -9539,7 +9539,7 @@
                   "code": "const s = new Set<int>()\ns.add(1).add(2)\nprintln(s.toString())   // Set { 1, 2 }"
                 }
               ],
-              "source": "core/map.pi:630",
+              "source": "core/map.pi:641",
               "members": []
             },
             {
@@ -9553,7 +9553,7 @@
                   "code": "const u = new Set<int>([1, 2]).union(new Set<int>([2, 3]))\nprintln(Array.from(u).join(\",\"))   // 1,2,3"
                 }
               ],
-              "source": "core/map.pi:647",
+              "source": "core/map.pi:658",
               "members": []
             },
             {
@@ -9567,7 +9567,7 @@
                   "code": "const i = new Set<int>([1, 2]).intersection(new Set<int>([2, 3]))\nprintln(Array.from(i).join(\",\"))   // 2"
                 }
               ],
-              "source": "core/map.pi:660",
+              "source": "core/map.pi:671",
               "members": []
             },
             {
@@ -9581,7 +9581,7 @@
                   "code": "const d = new Set<int>([1, 2]).difference(new Set<int>([2, 3]))\nprintln(Array.from(d).join(\",\"))   // 1"
                 }
               ],
-              "source": "core/map.pi:673",
+              "source": "core/map.pi:684",
               "members": []
             },
             {
@@ -9595,7 +9595,7 @@
                   "code": "const x = new Set<int>([1, 2]).symmetricDifference(new Set<int>([2, 3]))\nprintln(Array.from(x).join(\",\"))   // 1,3"
                 }
               ],
-              "source": "core/map.pi:686",
+              "source": "core/map.pi:697",
               "members": []
             },
             {
@@ -9609,7 +9609,7 @@
                   "code": "println(new Set<int>([1]).isSubsetOf(new Set<int>([1, 2])))   // true"
                 }
               ],
-              "source": "core/map.pi:699",
+              "source": "core/map.pi:710",
               "members": []
             },
             {
@@ -9623,7 +9623,7 @@
                   "code": "println(new Set<int>([1, 2]).isSupersetOf(new Set<int>([2])))   // true"
                 }
               ],
-              "source": "core/map.pi:710",
+              "source": "core/map.pi:721",
               "members": []
             },
             {
@@ -9637,7 +9637,7 @@
                   "code": "println(new Set<int>([1]).isDisjointFrom(new Set<int>([2])))   // true"
                 }
               ],
-              "source": "core/map.pi:720",
+              "source": "core/map.pi:731",
               "members": []
             }
           ]

@@ -1,0 +1,33 @@
+// error: E0331
+// error: E0331
+// error: E0331
+// error: E0331
+// A tail call that would leave out a `finally`, a `catch`, a `dispose()` or closing an iterator.
+class E1 extends Error {}
+class R implements Disposable { public dispose() { println("disposed") } }
+function a(n: int): int {
+  using r = new R()
+  if (n == 0) return 0
+  return tailcall a(n - 1)
+}
+function b(n: int): int {
+  try {
+    return tailcall b(n - 1)
+  } finally {
+    println("done")
+  }
+}
+function c(n: int): int throws E1 {
+  try {
+    if (n == 0) throw new E1("x")
+    return tailcall c(n - 1)
+  } catch (e: E1) {
+    return 1
+  }
+}
+function* g(): Iterator<int> { yield 1 }
+function d(n: int): int {
+  for (const x of g()) return tailcall d(n - x)
+  return 0
+}
+println(a(1) + b(1) + c(1) + d(1))

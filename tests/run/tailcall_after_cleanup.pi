@@ -1,0 +1,15 @@
+// Tail calls where nothing is left to do.
+// expect: 1000000 0
+class R implements Disposable { public dispose(): void { closed++ } }
+let closed = 0
+function count(n: int, acc: int): int {
+  if (n == 0) {
+    using r = new R()
+    return acc
+  }
+  for (const x of [1]) {
+    if (x == n) return tailcall count(0, acc + 1)
+  }
+  return tailcall count(n - 1, acc + 1)
+}
+println(`${count(1000000, 0)} ${closed - 1}`)

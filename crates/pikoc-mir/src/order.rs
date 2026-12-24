@@ -143,8 +143,9 @@ impl Order<'_> {
                     out.calls |= t.setters.contains_key(id);
                     out.vars.extend(root(object));
                 }
-                Target::Index { object, .. } => {
+                Target::Index { object, index } => {
                     out.writes = true;
+                    out.calls |= t.element_ops.contains_key(&index.id);
                     out.vars.extend(root(object));
                 }
             },

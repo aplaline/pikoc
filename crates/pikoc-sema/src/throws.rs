@@ -239,32 +239,11 @@ impl<'a, 'm> Walk<'a, 'm> {
                 self.expr(inner);
             }
             _ => {
+                for callee in self.element_ops(e) {
+                    self.calls(e, callee);
+                }
                 if let Some(callee) = self.callee(e) {
-                    if let Mode::Unwinds(out, _) = &mut self.mode {
-                        if !out.contains(&callee) {
-                            out.push(callee);
-                        }
-                    } else if let Mode::Callees(out) = &mut self.mode {
-                        if self.p.func(callee).infer_throws && !out.contains(&callee) {
-                            out.push(callee);
-                        }
-                    } else {
-                        let mut ts = self.types.fn_throws[callee.0 as usize].clone();
-                        if let Some(args) = self.types.instances.get(&e.id) {
-                            ts = ts.iter().map(|t| t.subst(callee.0, args)).collect();
-                        }
-                        // A generic type's method throwing the type's parameter: seen
-                        // through the receiver's type arguments.
-                        if let (Some(recv), Some(owner)) =
-                            (self.types.recv_args.get(&e.id), self.p.func(callee).owner)
-                        {
-                            let o = Ty::type_owner(owner);
-                            ts = ts.iter().map(|t| t.subst(o, recv)).collect();
-                        }
-                        for t in &ts {
-                            self.raise(t, e.span, Some(callee));
-                        }
-                    }
+                    self.calls(e, callee);
                 } else if let ExprKind::Call { callee, .. } = &e.kind
                     && let Ty::Fn(_, _, ts) = &self.types.exprs[callee.id.0 as usize]
                 {
@@ -275,6 +254,60 @@ impl<'a, 'm> Walk<'a, 'm> {
                 }
                 e.for_each_child(&mut |c| self.expr(c));
             }
+        }
+    }
+
+    /// `e` calls `callee`: what it throws.
+    fn calls(&mut self, e: &Expr, callee: FnId) {
+        if let Mode::Unwinds(out, _) = &mut self.mode {
+            if !out.contains(&callee) {
+                out.push(callee);
+            }
+        } else if let Mode::Callees(out) = &mut self.mode {
+            if self.p.func(callee).infer_throws && !out.contains(&callee) {
+                out.push(callee);
+            }
+        } else {
+            let mut ts = self.types.fn_throws[callee.0 as usize].clone();
+            if let Some(args) = self.types.instances.get(&e.id) {
+                ts = ts.iter().map(|t| t.subst(callee.0, args)).collect();
+            }
+            // A generic type's method throwing the type's parameter: seen
+            // through the receiver's type arguments.
+            if let (Some(recv), Some(owner)) =
+                (self.types.recv_args.get(&e.id), self.p.func(callee).owner)
+            {
+                let o = Ty::type_owner(owner);
+                ts = ts.iter().map(|t| t.subst(o, recv)).collect();
+            }
+            for t in &ts {
+                self.raise(t, e.span, Some(callee));
+            }
+        }
+    }
+
+    /// The operators `obj[i] op= v` and `obj[i]++` call for the element, and the getter
+    /// `obj.name op= v` does.
+    fn element_ops(&self, e: &Expr) -> Vec<FnId> {
+        let (target, reads) = match &e.kind {
+            ExprKind::Assign { target, op, .. } => (target, op.is_some()),
+            ExprKind::IncDec { target, .. } => (target, true),
+            _ => return Vec::new(),
+        };
+        match target {
+            Target::Index { index, .. } => match self.types.element_ops.get(&index.id) {
+                Some((get, set)) => get.iter().copied().chain([*set]).collect(),
+                None => Vec::new(),
+            },
+            Target::Field {
+                id, object, name, ..
+            } if reads && self.types.setters.contains_key(id) => {
+                match self.types.exprs[object.id.0 as usize].strip_immutable() {
+                    Ty::Class(sid, ..) => self.p.struct_def(sid).getter(name).into_iter().collect(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -299,6 +332,10 @@ impl<'a, 'm> Walk<'a, 'm> {
             },
             ExprKind::SuperCall { method, .. } => Some(*method),
             ExprKind::Assign {
+                target: Target::Field { id, .. },
+                ..
+            }
+            | ExprKind::IncDec {
                 target: Target::Field { id, .. },
                 ..
             } => t.setters.get(id).copied(),

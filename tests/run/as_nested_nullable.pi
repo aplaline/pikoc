@@ -1,14 +1,14 @@
 // `?` in the brackets of a type after `as` or `instanceof` is part of the type; after them it
 // starts a ternary. (`Array<int?[]>` didn't parse.)
 // expect: [[1, null]] 1
-// expect: other
-class Shape {}
-class Box<T> extends Shape {
+// expect: list other
+class Shape<T> {}
+class Box<T> extends Shape<T> {
   constructor(public v: T) { super() }
 }
 const rows: Array<int?[]> = [[1, null]]
 const u: unknown = rows
 const xs = u as Array<int?[]>
 println(`${xs:?} ${xs.length}`)
-const name = (x: Shape): string => x instanceof Box<int?[]> ? "list" : "other"
-println(name(new Shape()))
+const name = (x: Shape<int?[]>): string => x instanceof Box<int?[]> ? "list" : "other"
+println(`${name(new Box<int?[]>([1]))} ${name(new Shape<int?[]>())}`)

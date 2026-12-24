@@ -1794,6 +1794,23 @@ impl<'p> Gen<'p> {
                     .end();
                 f
             }),
+            // A float's bits to hash: `-0.0`'s are `0.0`'s (adding that makes them one), and all
+            // NaNs' the same.
+            "float" => self.extra_fn("hash float".into(), vec![F64], vec![I64], |_| {
+                let mut f = Function::new_with_locals_types(Vec::<ValType>::new());
+                f.instructions()
+                    .i64_const(f64::NAN.to_bits() as i64)
+                    .local_get(0)
+                    .f64_const(0.0.into())
+                    .f64_add()
+                    .i64_reinterpret_f64()
+                    .local_get(0)
+                    .local_get(0)
+                    .f64_ne()
+                    .select()
+                    .end();
+                f
+            }),
             "str" => self.extra_fn("hash str".into(), vec![str_ref()], vec![I64], |_| {
                 // FNV-1a over the bytes. locals: 1 h, 2 i, 3 n
                 let mut f = Function::new_with_locals_types(vec![I64, I32, I32]);
@@ -3778,10 +3795,12 @@ impl<'p> Gen<'p> {
                             Ty::Int(it) => self.extend(s, it),
                             Ty::Float(FloatTy::F32) => {
                                 s.f64_promote_f32();
-                                s.i64_reinterpret_f64();
+                                let f = self.hash_fn("float");
+                                s.call(f);
                             }
                             Ty::Float(_) => {
-                                s.i64_reinterpret_f64();
+                                let f = self.hash_fn("float");
+                                s.call(f);
                             }
                             Ty::Bool | Ty::Char => {
                                 s.i64_extend_i32_u();

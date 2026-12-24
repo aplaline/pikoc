@@ -101,7 +101,9 @@ function loopUntil(n: i64, acc: i64): i64 {
   return tailcall loopUntil(n - 1, acc + n)    // guaranteed constant stack, otherwise a compile error
 }
 ```
-Ordinary calls in tail position may be optimized, but only `tailcall` guarantees it.
+Ordinary calls in tail position may be optimized, but only `tailcall` guarantees it. Inside a `try`,
+after a `using`, in an `arena` or in a `for`-`of` that has an iterator to close it's an error (E0331):
+something would be left to do after the call.
 
 ## 5.5 Closures
 Closures capture **by value for `const`** and **by reference for `let`**. The observable

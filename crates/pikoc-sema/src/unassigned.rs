@@ -3,8 +3,13 @@
 //!
 //! The walk keeps the variables that may have no value yet. A loop's body can only take variables
 //! out of that set (one declared in it starts over each time), so one pass over it is enough.
+//!
+//! A constructor's fields are looked at the same way (spec §6.1): `this.x` has no value until it's
+//! assigned, and has to have one wherever the constructor can finish.
 
-use crate::hir::{Block, Expr, ExprKind, FnId, Function, Program, Stmt, Target, Var};
+use crate::hir::{
+    Block, Expr, ExprId, ExprKind, FnId, Function, LocalId, Program, Stmt, StructId, Target, Var,
+};
 use crate::ty::Ty;
 use crate::typeck::Types;
 use pikoc_diag::{Diagnostic, Span, codes};
@@ -15,12 +20,15 @@ use std::collections::BTreeSet;
 type State = Option<BTreeSet<Key>>;
 
 /// A variable, in the order diagnostics want it.
-type Key = (bool, u32);
+type Key = (u8, u32);
+
+/// The kind of [`Key`] that is a field of the constructed object, by index.
+const FIELD: u8 = 2;
 
 fn key(v: Var) -> Key {
     match v {
-        Var::Global(g) => (false, g.0),
-        Var::Local(l) => (true, l.0),
+        Var::Global(g) => (0, g.0),
+        Var::Local(l) => (1, l.0),
     }
 }
 
@@ -61,6 +69,41 @@ pub fn check(program: &Program, types: &Types) -> Vec<Diagnostic> {
         .collect()
 }
 
+/// What's wrong with the fields a constructor assigns.
+#[derive(Default)]
+pub struct Fields {
+    /// Where it can finish with some of them unassigned.
+    pub exits: Vec<(Span, BTreeSet<u32>)>,
+    /// Where it reads one that may have no value yet.
+    pub reads: Vec<(Span, u32)>,
+}
+
+/// Walks the constructor `f` of `own`, whose fields `unassigned` have no value when it starts.
+pub fn constructor(
+    program: &Program,
+    types: &Types,
+    (id, f): (FnId, &Function),
+    this: LocalId,
+    own: StructId,
+    unassigned: impl Iterator<Item = u32>,
+) -> Fields {
+    let mut w = Walk::new(program, types, id, f);
+    w.ctor = Some(Ctor {
+        this,
+        own,
+        out: Fields::default(),
+    });
+    let end = w.block(&f.body, Some(unassigned.map(|i| (FIELD, i)).collect()));
+    w.exit(f.body.span.shrink_to_hi(), &end);
+    w.ctor.expect("just set").out
+}
+
+struct Ctor {
+    this: LocalId,
+    own: StructId,
+    out: Fields,
+}
+
 struct Use {
     name: String,
     decl: Span,
@@ -82,6 +125,8 @@ struct Walk<'a> {
     f: &'a Function,
     loops: Vec<Loop>,
     found: Vec<Use>,
+    /// The constructor being looked at, if its fields are what's wanted.
+    ctor: Option<Ctor>,
 }
 
 impl<'a> Walk<'a> {
@@ -93,6 +138,36 @@ impl<'a> Walk<'a> {
             f,
             loops: Vec::new(),
             found: Vec::new(),
+            ctor: None,
+        }
+    }
+
+    /// The field of the constructed object that `id` (`object.name`) names.
+    fn own_field(&self, id: ExprId, object: &Expr) -> Option<Key> {
+        let this = self.ctor.as_ref()?.this;
+        match object.kind {
+            ExprKind::Var(Var::Local(l)) if l == this => {
+                self.types.fields.get(&id).map(|i| (FIELD, *i))
+            }
+            _ => None,
+        }
+    }
+
+    fn read_field(&mut self, k: Key, at: Span, s: &mut State) {
+        if let (Some(set), Some(c)) = (s, &mut self.ctor)
+            && set.remove(&k)
+        {
+            c.out.reads.push((at, k.1));
+        }
+    }
+
+    /// The constructor can finish at `at`.
+    fn exit(&mut self, at: Span, s: &State) {
+        if let (Some(set), Some(c)) = (s, &mut self.ctor) {
+            let left: BTreeSet<u32> = set.iter().filter(|k| k.0 == FIELD).map(|k| k.1).collect();
+            if !left.is_empty() {
+                c.out.exits.push((at, left));
+            }
         }
     }
 
@@ -178,8 +253,42 @@ impl<'a> Walk<'a> {
                     }
                     s
                 }
+                Target::Field { id, object, .. } if self.own_field(*id, object).is_some() => {
+                    let k = self.own_field(*id, object).expect("checked");
+                    if op.is_some() {
+                        self.read_field(k, e.span, &mut s);
+                    }
+                    s = self.expr(value, s);
+                    if let Some(set) = &mut s {
+                        set.remove(&k);
+                    }
+                    s
+                }
                 _ => self.children(e, s),
             },
+            ExprKind::IncDec {
+                target: Target::Field { id, object, .. },
+                ..
+            } if self.own_field(*id, object).is_some() => {
+                let k = self.own_field(*id, object).expect("checked");
+                self.read_field(k, e.span, &mut s);
+                s
+            }
+            ExprKind::Member { object, .. } if self.own_field(e.id, object).is_some() => {
+                let k = self.own_field(e.id, object).expect("checked");
+                self.read_field(k, e.span, &mut s);
+                s
+            }
+            // `this(…)` runs a constructor of the same class, which assigns everything.
+            ExprKind::CtorCall { class, args }
+                if self.ctor.as_ref().is_some_and(|c| c.own == *class) =>
+            {
+                let mut s = self.all(args, s);
+                if let Some(set) = &mut s {
+                    set.retain(|k| k.0 != FIELD);
+                }
+                s
+            }
             ExprKind::IncDec {
                 target: Target::Var(v),
                 ..
@@ -292,7 +401,8 @@ impl<'a> Walk<'a> {
                 None
             }
             ExprKind::Return(v) => {
-                self.all(v.as_deref(), s);
+                let s = self.all(v.as_deref(), s);
+                self.exit(e.span, &s);
                 None
             }
             ExprKind::Throw(v) | ExprKind::ThrowUnchecked(v) | ExprKind::ExitUncaught(v) => {

@@ -1058,7 +1058,34 @@ export class Command {
     spawnWith(__mode(stdinMode), __mode(stdoutMode), __mode(stderrMode))
   }
 
+  /// Why the program can't be started as it's given, or `null`: the OS ends strings at a NUL
+  /// (so an argument or a variable could smuggle in another), and a name at `=`.
+  invalid(): string? {
+    if (program.includes("\u{0}")) return "its name contains a NUL character"
+    const d = dir
+    if (d != null && d.includes("\u{0}")) return "the working directory contains a NUL character"
+    for (const a of args) {
+      if (a.includes("\u{0}")) return "an argument contains a NUL character"
+    }
+    const vs = vars
+    if (vs != null) {
+      for (const [k, v] of vs) {
+        if (k == "" || k.includes("=") || k.includes("\u{0}")) {
+          return `${k:?} can't be an environment variable's name`
+        }
+        if (v.includes("\u{0}")) return `the environment variable ${k} contains a NUL character`
+      }
+    }
+    return null
+  }
+
   spawnWith(inMode: int, outMode: int, errMode: int): Child {
+    const why = invalid()
+    if (why != null) {
+      const e = new ProcessError(program, `cannot run ${program}: ${why}`, "Other")
+      return new Child(0, program, e, new Writer(-1, "stdin", inMode == 1),
+        new Reader(-1, "stdout", outMode == 1), new Reader(-1, "stderr", errMode == 1))
+    }
     const d = dir
     let t = if (d != null) d else ""
     for (const a of args) {

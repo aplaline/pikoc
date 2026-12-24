@@ -19007,7 +19007,7 @@
               "code": "import { readText, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"read-text-example.txt\")\nawait writeText(path, \"hello\\nworld\\n\")\nconst text = await readText(path)\nprintln(text.split(\"\\n\")[1])   // world\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:66",
+          "source": "fs.pi:72",
           "members": []
         },
         {
@@ -19021,7 +19021,7 @@
               "code": "import { readBytes, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"read-bytes-example.txt\")\nawait writeText(path, \"AB\")\nconst bytes = await readBytes(path)\nprintln(bytes.length)   // 2\nprintln(bytes[0])       // 65\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:85",
+          "source": "fs.pi:91",
           "members": []
         },
         {
@@ -19035,7 +19035,7 @@
               "code": "import { writeText, readText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst log = join(tmpDir(), \"write-text-example.log\")\nawait writeText(log, \"first\\n\")\nawait writeText(log, \"second\\n\", append: true)\nprint(await readText(log))   // first, then second\nawait remove(log)"
             }
           ],
-          "source": "fs.pi:105",
+          "source": "fs.pi:111",
           "members": []
         },
         {
@@ -19049,7 +19049,7 @@
               "code": "import { writeBytes, readBytes, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"write-bytes-example.bin\")\nawait writeBytes(path, Uint8Array.from([1, 2, 3]))\nawait writeBytes(path, Uint8Array.from([4]), append: true)\nprintln((await readBytes(path)).length)   // 4\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:127",
+          "source": "fs.pi:133",
           "members": []
         },
         {
@@ -19063,7 +19063,7 @@
               "code": "import { stat, writeText, remove, FileInfo } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-info-example.txt\")\nawait writeText(path, \"12345\")\nconst info: FileInfo = await stat(path)\nprintln(info.isFile)        // true\nprintln(info.isDirectory)   // false\nprintln(info.size)          // 5\nprintln(info.mtime)         // when it was written, e.g. 1795430400000\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:153",
+          "source": "fs.pi:159",
           "members": [
             {
               "name": "isFile",
@@ -19071,7 +19071,7 @@
               "signature": "isFile: bool",
               "doc": "<p>Whether it's a regular file.</p>\n",
               "examples": [],
-              "source": "fs.pi:155",
+              "source": "fs.pi:161",
               "members": []
             },
             {
@@ -19080,7 +19080,7 @@
               "signature": "isDirectory: bool",
               "doc": "<p>Whether it's a directory.</p>\n",
               "examples": [],
-              "source": "fs.pi:157",
+              "source": "fs.pi:163",
               "members": []
             },
             {
@@ -19089,7 +19089,7 @@
               "signature": "isSymlink: bool",
               "doc": "<p>Whether it's a symbolic link (only with <code>followLinks: false</code>; otherwise the link's target is\ndescribed).</p>\n",
               "examples": [],
-              "source": "fs.pi:160",
+              "source": "fs.pi:166",
               "members": []
             },
             {
@@ -19098,7 +19098,7 @@
               "signature": "size: int",
               "doc": "<p>In bytes.</p>\n",
               "examples": [],
-              "source": "fs.pi:162",
+              "source": "fs.pi:168",
               "members": []
             },
             {
@@ -19107,7 +19107,7 @@
               "signature": "mtime: int",
               "doc": "<p>The last modification, in milliseconds since 1970 (UTC).</p>\n",
               "examples": [],
-              "source": "fs.pi:164",
+              "source": "fs.pi:170",
               "members": []
             }
           ]
@@ -19123,7 +19123,7 @@
               "code": "import { stat } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\n\nconst info = await stat(tmpDir())\nprintln(info.isDirectory)   // true\n\ntry {\n  const missing = await stat(\"/no/such/path\")\n  println(missing.size)\n} catch (e: IoError) {\n  println(e.kind)           // NotFound\n}"
             }
           ],
-          "source": "fs.pi:198",
+          "source": "fs.pi:204",
           "members": []
         },
         {
@@ -19137,7 +19137,7 @@
               "code": "import { exists, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"exists-example.txt\")\nprintln(await exists(path))   // false\nawait writeText(path, \"\")\nprintln(await exists(path))   // true\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:225",
+          "source": "fs.pi:231",
           "members": []
         },
         {
@@ -19151,7 +19151,7 @@
               "code": "import { mkdir, exists, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst root = join(tmpDir(), \"mkdir-example\")\nawait mkdir(join(root, \"a\", \"b\"), recursive: true)\nprintln(await exists(join(root, \"a\", \"b\")))   // true\nawait remove(root, recursive: true)"
             }
           ],
-          "source": "fs.pi:248",
+          "source": "fs.pi:254",
           "members": []
         },
         {
@@ -19165,7 +19165,7 @@
               "code": "import { mkdir, writeText, remove, exists } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"remove-example\")\nawait mkdir(dir)\nawait writeText(join(dir, \"a.txt\"), \"a\")\nawait remove(join(dir, \"a.txt\"))     // a file\nawait writeText(join(dir, \"b.txt\"), \"b\")\nawait remove(dir, recursive: true)   // a directory and what's in it\nprintln(await exists(dir))           // false"
             }
           ],
-          "source": "fs.pi:268",
+          "source": "fs.pi:274",
           "members": []
         },
         {
@@ -19179,7 +19179,7 @@
               "code": "import { rename, writeText, readText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst from = join(tmpDir(), \"rename-example.tmp\")\nconst to = join(tmpDir(), \"rename-example.txt\")\nawait writeText(from, \"moved\")\nawait rename(from, to)\nprintln(await readText(to))   // moved\nawait remove(to)"
             }
           ],
-          "source": "fs.pi:287",
+          "source": "fs.pi:293",
           "members": []
         },
         {
@@ -19193,7 +19193,7 @@
               "code": "import { copy, writeText, readText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst original = join(tmpDir(), \"copy-example.txt\")\nconst backup = join(tmpDir(), \"copy-example.bak\")\nawait writeText(original, \"keep me\")\nawait copy(original, backup)\nprintln(await readText(backup))   // keep me\nawait remove(original)\nawait remove(backup)"
             }
           ],
-          "source": "fs.pi:308",
+          "source": "fs.pi:314",
           "members": []
         },
         {
@@ -19207,7 +19207,7 @@
               "code": "import { symlink, readText, writeText, remove, stat } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst target = join(tmpDir(), \"symlink-example.txt\")\nconst link = join(tmpDir(), \"symlink-example.link\")\nawait writeText(target, \"through the link\")\nawait symlink(\"symlink-example.txt\", link)   // relative to the link's directory\nprintln(await readText(link))                // through the link\nprintln((await stat(link, followLinks: false)).isSymlink)   // true\nawait remove(link)\nawait remove(target)"
             }
           ],
-          "source": "fs.pi:330",
+          "source": "fs.pi:336",
           "members": []
         },
         {
@@ -19221,7 +19221,7 @@
               "code": "import { symlink, readlink, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst link = join(tmpDir(), \"readlink-example.link\")\nawait symlink(\"../somewhere/else\", link)\nprintln(await readlink(link))   // ../somewhere/else\nawait remove(link)"
             }
           ],
-          "source": "fs.pi:347",
+          "source": "fs.pi:353",
           "members": []
         },
         {
@@ -19235,7 +19235,7 @@
               "code": "import { chmod, writeText, remove } from \"std/fs\"\nimport { Command } from \"std/process\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst script = join(tmpDir(), \"chmod-example.sh\")\nawait writeText(script, \"#!/bin/sh\\necho it runs\\n\")\nawait chmod(script, 0o755)\nprintln((await new Command(script).output()).stdout.trim())   // it runs\nawait remove(script)"
             }
           ],
-          "source": "fs.pi:367",
+          "source": "fs.pi:373",
           "members": []
         },
         {
@@ -19249,7 +19249,7 @@
               "code": "import { readDir, mkdir, writeText, remove, DirEntry } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"dir-entry-example\")\nawait mkdir(join(dir, \"sub\"), recursive: true)\nawait writeText(join(dir, \"a.txt\"), \"\")\nfor await (const e of readDir(dir)) {\n  const entry: DirEntry = e\n  println(`${entry.name} ${if (entry.isDirectory) \"dir\" else \"file\"}`)   // a.txt file, then sub dir\n}\nawait remove(dir, recursive: true)"
             }
           ],
-          "source": "fs.pi:388",
+          "source": "fs.pi:394",
           "members": [
             {
               "name": "name",
@@ -19257,7 +19257,7 @@
               "signature": "name: string",
               "doc": "<p>The entry's name (not a path).</p>\n",
               "examples": [],
-              "source": "fs.pi:390",
+              "source": "fs.pi:396",
               "members": []
             },
             {
@@ -19266,7 +19266,7 @@
               "signature": "isFile: bool",
               "doc": "<p>Whether it's a regular file.</p>\n",
               "examples": [],
-              "source": "fs.pi:392",
+              "source": "fs.pi:398",
               "members": []
             },
             {
@@ -19275,7 +19275,7 @@
               "signature": "isDirectory: bool",
               "doc": "<p>Whether it's a directory.</p>\n",
               "examples": [],
-              "source": "fs.pi:394",
+              "source": "fs.pi:400",
               "members": []
             },
             {
@@ -19284,7 +19284,7 @@
               "signature": "isSymlink: bool",
               "doc": "<p>Whether it's a symbolic link (not followed: a link to a directory is neither <code>isFile</code> nor\n<code>isDirectory</code>).</p>\n",
               "examples": [],
-              "source": "fs.pi:397",
+              "source": "fs.pi:403",
               "members": []
             }
           ]
@@ -19300,7 +19300,7 @@
               "code": "import { readDir, mkdir, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"read-dir-example\")\nawait mkdir(dir)\nawait writeText(join(dir, \"b.txt\"), \"\")\nawait writeText(join(dir, \"a.txt\"), \"\")\nfor await (const e of readDir(dir)) {\n  println(e.name)   // a.txt, then b.txt\n}\nawait remove(dir, recursive: true)"
             }
           ],
-          "source": "fs.pi:430",
+          "source": "fs.pi:436",
           "members": []
         },
         {
@@ -19314,7 +19314,7 @@
               "code": "import { open, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-example.bin\")\nconst f = await open(path, write: true, create: true, truncate: true)\nawait f.write(new TextEncoder().encode(\"hello\"))\nawait f.seek(0)\nconst bytes = await f.read(5)\nif (bytes != null) {\n  println(new TextDecoder().decode(bytes))   // hello\n}\nawait f.close()\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:465",
+          "source": "fs.pi:471",
           "members": [
             {
               "name": "path",
@@ -19322,7 +19322,7 @@
               "signature": "public readonly path: string",
               "doc": "<p>The path the file was opened with.</p>\n",
               "examples": [],
-              "source": "fs.pi:468",
+              "source": "fs.pi:474",
               "members": []
             },
             {
@@ -19336,7 +19336,7 @@
                   "code": "import { open, File, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-ctor-example.txt\")\nawait writeText(path, \"x\")\nconst f: File = await open(path)   // `open` makes Files\nprintln(f.path == path)            // true\nawait f.close()\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:486",
+              "source": "fs.pi:492",
               "members": []
             },
             {
@@ -19350,7 +19350,7 @@
                   "code": "import { open, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-read-example.txt\")\nawait writeText(path, \"abcdef\")\nconst f = await open(path)\nprintln((await f.read(4))?.length)   // 4\nprintln((await f.read(4))?.length)   // 2\nprintln(await f.read(4))             // null\nawait f.close()\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:514",
+              "source": "fs.pi:520",
               "members": []
             },
             {
@@ -19364,7 +19364,7 @@
                   "code": "import { open, writeText, remove } from \"std/fs\"\nimport { textDecoderStream } from \"std/streams\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-readable-example.txt\")\nawait writeText(path, \"streamed text\")\nconst f = await open(path)\nlet text = \"\"\nfor await (const piece of f.readable.pipeThrough(textDecoderStream())) {\n  text = text + piece\n}\nprintln(text)   // streamed text\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:547",
+              "source": "fs.pi:553",
               "members": []
             },
             {
@@ -19378,7 +19378,7 @@
                   "code": "import { open, readText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-write-example.txt\")\nconst f = await open(path, write: true, create: true, truncate: true)\nprintln(await f.write(new TextEncoder().encode(\"written\")))   // 7\nawait f.close()\nprintln(await readText(path))   // written\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:579",
+              "source": "fs.pi:585",
               "members": []
             },
             {
@@ -19392,7 +19392,7 @@
                   "code": "import { open, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-seek-example.txt\")\nawait writeText(path, \"0123456789\")\nconst f = await open(path)\nprintln(await f.seek(7))   // 7\nconst rest = await f.read(10)\nif (rest != null) {\n  println(new TextDecoder().decode(rest))   // 789\n}\nawait f.close()\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:604",
+              "source": "fs.pi:610",
               "members": []
             },
             {
@@ -19406,7 +19406,7 @@
                   "code": "import { open, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-close-example.txt\")\nawait writeText(path, \"x\")\nconst f = await open(path)\nawait f.close()\nawait f.close()   // twice is fine\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:624",
+              "source": "fs.pi:630",
               "members": []
             },
             {
@@ -19420,7 +19420,7 @@
                   "code": "import { open, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-using-example.txt\")\nawait writeText(path, \"auto-closed\")\n{\n  await using f = await open(path)\n  println((await f.read(100))?.length)   // 11\n}   // f.disposeAsync() closes it here\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:650",
+              "source": "fs.pi:656",
               "members": []
             }
           ]
@@ -19436,7 +19436,7 @@
               "code": "import { open, readText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"open-example.log\")\nconst f = await open(path, write: true, create: true, append: true)\nawait f.write(new TextEncoder().encode(\"one line\\n\"))\nawait f.close()\nprint(await readText(path))   // one line\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:688",
+          "source": "fs.pi:694",
           "members": []
         },
         {
@@ -19450,7 +19450,7 @@
               "code": "import { watch, writeText, remove, mkdir, WatchEvent } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watch-event-example\")\nawait mkdir(dir, recursive: true)\nconst w = await watch(dir)\nawait writeText(join(dir, \"new.txt\"), \"hi\")\nconst e: WatchEvent? = await w.next()\nif (e != null) {\n  println(e.kind)                                // create\n  println(e.path == join(dir, \"new.txt\"))        // true\n}\nw.close()\nawait remove(dir, recursive: true)"
             }
           ],
-          "source": "fs.pi:725",
+          "source": "fs.pi:731",
           "members": [
             {
               "name": "kind",
@@ -19458,7 +19458,7 @@
               "signature": "kind: string",
               "doc": "<p><code>\"create\"</code>, <code>\"modify\"</code> or <code>\"remove\"</code>.</p>\n",
               "examples": [],
-              "source": "fs.pi:727",
+              "source": "fs.pi:733",
               "members": []
             },
             {
@@ -19467,7 +19467,7 @@
               "signature": "path: string",
               "doc": "<p>The watched path joined with the changed entry's path (the watched path itself when watching a\nfile).</p>\n",
               "examples": [],
-              "source": "fs.pi:730",
+              "source": "fs.pi:736",
               "members": []
             }
           ]
@@ -19483,7 +19483,7 @@
               "code": "import { watch, writeText, remove, mkdir } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-example\")\nawait mkdir(dir, recursive: true)\nconst w = await watch(dir)\nawait writeText(join(dir, \"a.txt\"), \"1\")\nfor await (const e of w) {\n  println(`${e.kind} a.txt`)   // create a.txt\n  w.close()                    // ends the loop\n}\nawait remove(dir, recursive: true)"
             }
           ],
-          "source": "fs.pi:763",
+          "source": "fs.pi:769",
           "members": [
             {
               "name": "path",
@@ -19491,7 +19491,7 @@
               "signature": "public readonly path: string",
               "doc": "<p>The path being watched, as given to <code>watch</code>.</p>\n",
               "examples": [],
-              "source": "fs.pi:766",
+              "source": "fs.pi:772",
               "members": []
             },
             {
@@ -19505,7 +19505,7 @@
                   "code": "import { watch, Watcher, mkdir, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-ctor-example\")\nawait mkdir(dir, recursive: true)\nconst w: Watcher = await watch(dir)   // `watch` makes Watchers\nprintln(w.path == dir)                // true\nw.close()\nawait remove(dir, recursive: true)"
                 }
               ],
-              "source": "fs.pi:790",
+              "source": "fs.pi:796",
               "members": []
             },
             {
@@ -19519,7 +19519,7 @@
                   "code": "import { watch, writeText, remove, mkdir } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-next-example\")\nawait mkdir(dir, recursive: true)\nconst w = await watch(dir)\nconst next = w.next()\nawait writeText(join(dir, \"f.txt\"), \"x\")\nprintln((await next)?.kind)   // create\nw.close()\nprintln(await w.next() == null)   // true: closed\nawait remove(dir, recursive: true)"
                 }
               ],
-              "source": "fs.pi:813",
+              "source": "fs.pi:819",
               "members": []
             },
             {
@@ -19533,7 +19533,7 @@
                   "code": "import { watch, writeText, remove, mkdir } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-iter-example\")\nawait mkdir(dir, recursive: true)\nconst w = await watch(dir)\nawait writeText(join(dir, \"f.txt\"), \"x\")\nfor await (const e of w.asyncIterator()) {\n  println(e.kind)   // create\n  w.close()\n}\nawait remove(dir, recursive: true)"
                 }
               ],
-              "source": "fs.pi:839",
+              "source": "fs.pi:845",
               "members": []
             },
             {
@@ -19547,7 +19547,7 @@
                   "code": "import { watch, mkdir, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-close-example\")\nawait mkdir(dir, recursive: true)\nconst w = await watch(dir)\nconst pending = w.next()\nw.close()\nprintln(await pending == null)   // true\nawait remove(dir, recursive: true)"
                 }
               ],
-              "source": "fs.pi:859",
+              "source": "fs.pi:865",
               "members": []
             },
             {
@@ -19561,7 +19561,7 @@
                   "code": "import { watch, mkdir, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watcher-using-example\")\nawait mkdir(dir, recursive: true)\n{\n  using w = await watch(dir)\n  println(w.path == dir)   // true\n}   // w.dispose() stops watching here\nawait remove(dir, recursive: true)"
                 }
               ],
-              "source": "fs.pi:885",
+              "source": "fs.pi:891",
               "members": []
             }
           ]
@@ -19577,7 +19577,7 @@
               "code": "import { watch, writeText, remove, mkdir } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst dir = join(tmpDir(), \"watch-example\")\nawait mkdir(join(dir, \"src\"), recursive: true)\nconst w = await watch(dir, recursive: true)\nawait writeText(join(dir, \"src\", \"main.pi\"), \"println(1)\")\nconst e = await w.next()\nprintln(e?.kind)   // create\nw.close()\nawait remove(dir, recursive: true)"
             }
           ],
-          "source": "fs.pi:951",
+          "source": "fs.pi:957",
           "members": []
         },
         {
@@ -19591,7 +19591,7 @@
               "code": "import { FileStream, writeBytes, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-stream-example.bin\")\nawait writeBytes(path, Uint8Array.from([1, 2, 3, 4, 5]))\nconst stream = new FileStream(path, chunkSize: 2)\nlet chunk = await stream.read()\nwhile (chunk != null) {\n  println(chunk.length)   // 2, 2, then 1\n  chunk = await stream.read()\n}\nawait remove(path)"
             }
           ],
-          "source": "fs.pi:985",
+          "source": "fs.pi:991",
           "members": [
             {
               "name": "path",
@@ -19599,7 +19599,7 @@
               "signature": "public readonly path: string",
               "doc": "<p>The file's path.</p>\n",
               "examples": [],
-              "source": "fs.pi:987",
+              "source": "fs.pi:993",
               "members": []
             },
             {
@@ -19613,7 +19613,7 @@
                   "code": "import { FileStream, writeText, remove } from \"std/fs\"\nimport { ByteStream } from \"std/streams\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-stream-ctor-example.bin\")\nawait writeText(path, \"recorded\")\nconst replay: ByteStream = new FileStream(path)\nprintln((await replay.read())?.length)   // 8\nreplay.close()\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:1006",
+              "source": "fs.pi:1012",
               "members": []
             },
             {
@@ -19627,7 +19627,7 @@
                   "code": "import { FileStream, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-stream-read-example.txt\")\nawait writeText(path, \"abc\")\nconst stream = new FileStream(path)\nconst bytes = await stream.read()\nif (bytes != null) {\n  println(new TextDecoder().decode(bytes))   // abc\n}\nprintln(await stream.read())   // null: the end\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:1027",
+              "source": "fs.pi:1033",
               "members": []
             },
             {
@@ -19641,7 +19641,7 @@
                   "code": "import { FileStream, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-stream-write-example.txt\")\nawait writeText(path, \"data\")\nconst stream = new FileStream(path)\nawait stream.write(Uint8Array.from([1, 2]))   // discarded: the file is unchanged\nprintln((await stream.read())?.length)          // 4\nstream.close()\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:1057",
+              "source": "fs.pi:1063",
               "members": []
             },
             {
@@ -19655,7 +19655,7 @@
                   "code": "import { FileStream, writeText, remove } from \"std/fs\"\nimport { tmpDir } from \"std/os\"\nimport { join } from \"std/path\"\n\nconst path = join(tmpDir(), \"file-stream-close-example.txt\")\nawait writeText(path, \"data\")\nconst stream = new FileStream(path)\nstream.close()\nprintln(await stream.read())   // null\nawait remove(path)"
                 }
               ],
-              "source": "fs.pi:1074",
+              "source": "fs.pi:1080",
               "members": []
             }
           ]
@@ -27889,7 +27889,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst out = await new Command(\"ls\", [\"/\"]).output()\nprintln(out.success)                     // true\nprintln(out.stdout.split(\"\\n\").length > 1)   // true"
                 }
               ],
-              "source": "process.pi:1102",
+              "source": "process.pi:1129",
               "members": []
             },
             {
@@ -27903,7 +27903,7 @@
                   "code": "import { Command } from \"std/process\"\n\nconst s = await new Command(\"true\").status()\nprintln(s.success)   // true\nconst f = await new Command(\"false\").status()\nprintln(f.code)      // 1"
                 }
               ],
-              "source": "process.pi:1117",
+              "source": "process.pi:1144",
               "members": []
             }
           ]

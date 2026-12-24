@@ -1003,7 +1003,7 @@ pub fn build_cached(checked: &Checked, opts: BuildOptions) -> Result<PathBuf, St
     let now = std::time::SystemTime::now();
     let built = !exe.is_file();
     if built {
-        build_native(checked, &exe, opts)?;
+        build_entry(&exe, |exe| build_native(checked, exe, opts))?;
     }
     if let Some(dir) = exe.parent() {
         run_cache::mark_used(dir, now);
@@ -1013,6 +1013,35 @@ pub fn build_cached(checked: &Checked, opts: BuildOptions) -> Result<PathBuf, St
         }
     }
     Ok(exe)
+}
+
+/// Makes the cache entry (directory) of `exe`: `build` writes the executable into a directory of
+/// its own, renamed into place when it's complete, so that another `pikoc run` of the same
+/// program neither runs a half-written executable nor writes the same files.
+fn build_entry(exe: &Path, build: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    let (Some(dir), Some(name)) = (exe.parent(), exe.file_name()) else {
+        return Err(format!("{} isn't in a directory", exe.display()));
+    };
+    let tmp = dir.with_extension(format!("tmp{}", tmp_suffix()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    if let Err(e) = build(&tmp.join(name)) {
+        let _ = std::fs::remove_dir_all(&tmp);
+        return Err(e);
+    }
+    if std::fs::rename(&tmp, dir).is_ok() {
+        return Ok(());
+    }
+    // Another process got there first, or an entry without its executable is in the way.
+    if !exe.is_file() {
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::rename(&tmp, dir);
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    if exe.is_file() {
+        Ok(())
+    } else {
+        Err(format!("cannot create {}", dir.display()))
+    }
 }
 
 /// `new Worker(…)` in the program's own code on wasm32-wasi or wasm32-browser, which have no

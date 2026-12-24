@@ -1808,6 +1808,7 @@ impl Cx<'_> {
             handlers: Vec::new(),
             finallies: Vec::new(),
             guards: Vec::new(),
+            panicking: None,
             propagate: None,
             generator: None,
             read_early: HashSet::new(),
@@ -2701,6 +2702,7 @@ impl Cx<'_> {
             handlers: Vec::new(),
             finallies: Vec::new(),
             guards: Vec::new(),
+            panicking: None,
             propagate: None,
             generator: None,
             read_early: HashSet::new(),
@@ -2868,6 +2870,7 @@ struct Check {
     span: Span,
 }
 
+#[derive(Clone)]
 struct LoopTarget {
     brk: BlockId,
     cont: BlockId,
@@ -2893,6 +2896,8 @@ struct FnBuilder<'c, 'a> {
     /// The handlers of the panic guards around the code being lowered, outermost first: a
     /// generator's `yield` leaves them (the step returns) and re-arms them on resuming.
     guards: Vec<BlockId>,
+    /// In a `finally` that runs for a panic: the block that lets the panic go on.
+    panicking: Option<BlockId>,
     /// The block that passes an exception on to the caller (made when first needed).
     propagate: Option<BlockId>,
     /// A generator step function's state machine.
@@ -3499,6 +3504,18 @@ impl FnBuilder<'_, '_> {
         (Operand::Copy(name), Operand::Copy(msg))
     }
 
+    /// `break` and `continue` of a loop outside a `finally` that runs for a panic: the panic goes
+    /// on instead.
+    fn resume_panic(&mut self) -> bool {
+        match self.panicking {
+            Some(resume) if self.loops.is_empty() => {
+                self.diverge(Terminator::Goto(resume));
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Runs the enclosing `finally` blocks (innermost first) whose `try` is inside the
     /// innermost `min_loops` loops… i.e. those entered at a loop depth of at least
     /// `min_loops`, on the way out of them.
@@ -3506,6 +3523,7 @@ impl FnBuilder<'_, '_> {
         let saved_f = self.finallies.clone();
         let saved_h = self.handlers.clone();
         let saved_g = self.guards.clone();
+        let saved_l = self.loops.clone();
         for i in (0..saved_f.len()).rev() {
             let (fin, loops, handlers) = saved_f[i];
             if loops < min_loops {
@@ -3513,6 +3531,8 @@ impl FnBuilder<'_, '_> {
             }
             self.finallies.truncate(i);
             self.handlers.truncate(handlers);
+            // (A `break` in it leaves the loop around the `try`, not one inside.)
+            self.loops.truncate(loops);
             match fin {
                 Fin::Finally(fin, outer_guards) => {
                     self.guards.truncate(outer_guards);
@@ -3528,6 +3548,7 @@ impl FnBuilder<'_, '_> {
         self.finallies = saved_f;
         self.handlers = saved_h;
         self.guards = saved_g;
+        self.loops = saved_l;
     }
 
     /// `it.return()` on a `for-of`'s iterator that's left early (#424).
@@ -3711,13 +3732,19 @@ impl FnBuilder<'_, '_> {
             let body = self.new_block();
             let handler = self.new_block();
             self.terminate(Terminator::Guard { body, handler });
-            let saved_h = std::mem::take(&mut self.handlers);
+            // Whatever way it leaves by (`return`, `break`, an error), the panic goes on (spec §7.5).
+            let resume = self.new_block();
+            let saved_h = std::mem::replace(&mut self.handlers, vec![resume]);
             let saved_f = std::mem::take(&mut self.finallies);
             let saved_l = std::mem::take(&mut self.loops);
             let saved_g = std::mem::take(&mut self.guards);
+            let saved_r = self.panicking.replace(resume);
             self.switch_to(handler);
             self.expr(f);
+            self.terminate(Terminator::Goto(resume));
+            self.switch_to(resume);
             self.terminate(Terminator::Resume);
+            self.panicking = saved_r;
             self.handlers = saved_h;
             self.finallies = saved_f;
             self.loops = saved_l;
@@ -5711,6 +5738,9 @@ impl FnBuilder<'_, '_> {
                     v => v,
                 };
                 self.run_finallies(self.loops.len());
+                if self.resume_panic() {
+                    return Operand::Const(Const::Void);
+                }
                 let target = self.loops.last().expect("resolver checked break placement");
                 let (brk, result) = (target.brk, target.result.clone());
                 if let (Some((v, vt)), Some(r)) = (v, result)
@@ -5723,6 +5753,9 @@ impl FnBuilder<'_, '_> {
             }
             ExprKind::Continue => {
                 self.run_finallies(self.loops.len());
+                if self.resume_panic() {
+                    return Operand::Const(Const::Void);
+                }
                 let cont = self
                     .loops
                     .last()
@@ -5741,6 +5774,10 @@ impl FnBuilder<'_, '_> {
                     v => v,
                 };
                 self.run_finallies(0);
+                if let Some(resume) = self.panicking {
+                    self.diverge(Terminator::Goto(resume));
+                    return Operand::Const(Const::Void);
+                }
                 if self.generator.is_some() {
                     self.generator_done(e.span);
                     let dead = self.new_block();

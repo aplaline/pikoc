@@ -1,0 +1,89 @@
+// `break`, `continue`, `return` and `throw` in a `finally`: they take the place of what was on its
+// way out, but for a panic, which goes on. (They crashed the compiler, or swallowed the panic.)
+// expect: 7
+// expect: 7
+// expect: 3,3
+// expect: 0 1 2 done
+// expect: inner done
+// expect: outer finally
+// panic: boom
+class E1 extends Error {}
+function returned(): int {
+  while (true) {
+    try {
+      return 1
+    } finally {
+      break
+    }
+  }
+  return 7
+}
+println(returned())
+function thrown(): int {
+  for (let i = 0; i < 3; i++) {
+    try {
+      throw new E1("x")
+    } finally {
+      if (i < 2) continue
+      break
+    }
+  }
+  return 7
+}
+println(thrown())
+function nested(): int[] {
+  const out: int[] = []
+  for (let i = 0; i < 2; i++) {
+    try {
+      // (The inner loop isn't the one `continue` goes on with.)
+      while (true) return [i]
+    } finally {
+      out.push(3)
+      continue
+    }
+  }
+  return out
+}
+println(nested().join(","))
+function own(): string {
+  let s = ""
+  try {
+    return s
+  } finally {
+    for (let i = 0; i < 9; i++) {
+      if (i == 3) break
+      s += `${i} `
+    }
+    println(`${s}done`)
+  }
+}
+own()
+function panics(k: int): int throws E1 {
+  while (true) {
+    try {
+      panic("boom")
+    } finally {
+      for (const x of [1, 2]) {
+        if (x == 1) continue
+        println(if (k == 0) "inner done" else "outer finally")
+      }
+      if (k == 0) return 1
+      if (k == 1) break
+      if (k == 2) continue
+      throw new E1("instead")
+    }
+  }
+  return 2
+}
+try {
+  println(panics(0))
+} catch (e: E1) {
+  println("swallowed")
+} finally {
+  try {
+    println(panics(3))
+  } catch (e: E1) {
+    println("swallowed too")
+  }
+}
+println("not reached")

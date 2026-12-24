@@ -142,7 +142,8 @@ The checker tracks the `throws` set together with the `Promise`: the function ab
 A panic means a bug. Overflow, out-of-bounds indexing, division by zero, `x!` on null, failed
 `assert`, out-of-range `as`, and an explicit `panic("msg")` all panic. Panics:
 - unwind the current thread and run `finally` blocks;
-- can't be caught by `catch`;
+- can't be caught by `catch`, nor stopped by a `finally` that leaves with `return`, `break`,
+  `continue` or `throw`: the panic goes on once it has run;
 - terminate the process when they happen on the main thread, printing the message and the stack trace;
 - in a worker, surface to the parent as a `WorkerPanicked` event/error (§10).
 

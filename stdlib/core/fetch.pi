@@ -1684,18 +1684,37 @@ async function __fetchFollowing(
     if (redirects > 20) {
       throw new TypeError("fetch: too many redirects")
     }
-    const next = new URL(loc, req.url).href
+    const to = new URL(loc, req.url)
+    const next = to.href
     const asGet = s == 303 || ((s == 301 || s == 302) && req.method == "POST")
+    // What proves who we are is for the server it was given for, not wherever that sends us.
+    const sameOrigin = to.origin == new URL(req.url).origin
+    const headers = new Headers(req.headers)
+    if (!sameOrigin) {
+      for (const name of ["authorization", "cookie", "proxy-authorization"]) headers.delete(name)
+    }
+    if (asGet) {
+      for (const name of [
+        "content-type",
+        "content-encoding",
+        "content-language",
+        "content-location"
+      ]) {
+        headers.delete(name)
+      }
+    }
+    const clientCert = if (sameOrigin) req.__clientCert else ""
+    const clientKey = if (sameOrigin) req.__clientKey else ""
     if (asGet) {
       req = new Request(
         next,
         {
           method: if (req.method == "HEAD") "HEAD" else "GET",
-          headers: req.headers,
+          headers,
           redirect: req.redirect,
           caCerts: req.__caCerts,
-          clientCert: req.__clientCert,
-          clientKey: req.__clientKey,
+          clientCert,
+          clientKey,
         }
       )
     } else {
@@ -1710,12 +1729,12 @@ async function __fetchFollowing(
           next,
           {
             method: req.method,
-            headers: req.headers,
+            headers,
             body: bb,
             redirect: req.redirect,
             caCerts: req.__caCerts,
-            clientCert: req.__clientCert,
-            clientKey: req.__clientKey,
+            clientCert,
+            clientKey,
           }
         )
       } else {
@@ -1723,11 +1742,11 @@ async function __fetchFollowing(
           next,
           {
             method: req.method,
-            headers: req.headers,
+            headers,
             redirect: req.redirect,
             caCerts: req.__caCerts,
-            clientCert: req.__clientCert,
-            clientKey: req.__clientKey,
+            clientCert,
+            clientKey,
           }
         )
       }

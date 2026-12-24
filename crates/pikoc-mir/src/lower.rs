@@ -1810,6 +1810,7 @@ impl Cx<'_> {
             guards: Vec::new(),
             propagate: None,
             generator: None,
+            read_early: HashSet::new(),
         };
         let (name, params, ret, value) = match what {
             Synth::Show(t) => {
@@ -2702,6 +2703,7 @@ impl Cx<'_> {
             guards: Vec::new(),
             propagate: None,
             generator: None,
+            read_early: HashSet::new(),
         };
         for (i, (l, t)) in f.locals.iter().zip(local_tys.iter()).enumerate() {
             // A struct's `this` is passed by reference (a class's is already one).
@@ -2895,6 +2897,8 @@ struct FnBuilder<'c, 'a> {
     propagate: Option<BlockId>,
     /// A generator step function's state machine.
     generator: Option<GenState>,
+    /// Operands to copy as they're read: a later one may change what they were read from.
+    read_early: HashSet<hir::ExprId>,
 }
 
 /// Code that runs whenever control leaves a region (`return`, `break`, `continue`).
@@ -3968,6 +3972,19 @@ impl FnBuilder<'_, '_> {
     /// Like [`Self::place_of`], but leaves the bounds checks in `checks` (an assignment checks
     /// after evaluating its value, which might change the array).
     fn place_deferred(&mut self, e: &Expr, checks: &mut Vec<Check>) -> Place {
+        let p = self.place_deferred_now(e, checks);
+        // The object of `x.f = { x = y; 1 }`: the `x` before (a struct is a place to write to).
+        if self.read_early.contains(&e.id) && self.ty(e).is_ref() {
+            let v = self.rvalue_to_temp(Rvalue::Use(Operand::Copy(p)), self.ty(e), e.span);
+            let Operand::Copy(p) = v else {
+                unreachable!("rvalue_to_temp gives a place")
+            };
+            return p;
+        }
+        p
+    }
+
+    fn place_deferred_now(&mut self, e: &Expr, checks: &mut Vec<Check>) -> Place {
         if let Some(cell_ty) = self.cx.cell_read(e.id) {
             // A reactive binding's value (spec §16.2), not the cell.
             let cell = self.place_deferred_raw(e, checks);
@@ -4286,6 +4303,29 @@ impl FnBuilder<'_, '_> {
 
     /// Lowers `e` and applies its recorded coercion.
     fn expr(&mut self, e: &Expr) -> Operand {
+        let v = self.converted(e);
+        if let Operand::Copy(_) = v
+            && self.read_early.contains(&e.id)
+        {
+            let t = self.ty_of(e);
+            if has_value(&t) {
+                return self.rvalue_to_temp(Rvalue::Use(v), t, e.span);
+            }
+        }
+        v
+    }
+
+    fn order(&self) -> crate::order::Order<'_> {
+        crate::order::Order {
+            program: self.cx.program,
+            types: self.cx.types,
+            f: self.hir_fn,
+        }
+    }
+
+    fn converted(&mut self, e: &Expr) -> Operand {
+        let early = self.order().read_early(e);
+        self.read_early.extend(early);
         let mut v = self.expr_inner(e);
         if let Some(cell) = self.cx.cell_read(e.id) {
             v = self.cell_get(v, &cell, e.span);
@@ -9666,17 +9706,22 @@ impl FnBuilder<'_, '_> {
                 self.switch_to(join);
             }
             Some(op) => {
+                // (`total += bump()`: the `total` before `bump` changes it.)
+                let mut old = Operand::Copy(place.clone());
+                if let ExprKind::Assign { target, .. } = &e.kind
+                    && self.order().changes_target(target, value)
+                {
+                    self.emit_checks(&checks);
+                    let t = self.place_ty(&place);
+                    old = self.rvalue_to_temp(Rvalue::Use(old), t, e.span);
+                }
                 let mut v = self.expr(value);
                 if *op == ast::BinOp::Add && self.place_ty(&place).erase() == Ty::Str {
                     let vt = self.cx.final_ty(value.id);
                     v = self.stringify(v, &vt, value.span);
                 }
                 self.emit_checks(&checks);
-                self.assign(
-                    place.clone(),
-                    Rvalue::Binary(bin_op(*op), Operand::Copy(place), v),
-                    e.span,
-                );
+                self.assign(place.clone(), Rvalue::Binary(bin_op(*op), old, v), e.span);
             }
         }
         Operand::Const(Const::Void)

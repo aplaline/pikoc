@@ -1,0 +1,66 @@
+// Operands are evaluated from left to right, each read when its turn comes: a later one that
+// changes a variable or a field doesn't change what an earlier one was.
+// expect: 25 15
+// expect: 5 10 1
+// expect: 1,2,2
+// expect: 1 2 3
+// expect: abc1 5
+// expect: 11 12
+// expect: 3 true
+// expect: a=1 b=2 | 1-2
+// expect: 7 old 1 new 0
+// expect: 3
+let total = 10
+function bump(): int {
+  total += 5
+  return total
+}
+println(`${total + bump()} ${total}`)
+total = 0
+total += { bump(); 5 }
+let i = 5
+println(`${total} ${i++ + (i - 1)} ${{ i = 1; i }}`)
+let k = 1
+println([k, ++k, k].join(","))
+class Counter {
+  public n: int = 1
+  public next(): int {
+    this.n += 1
+    return this.n
+  }
+  public both(): string { return `${this.n} ${this.next()} ${this.next()}` }
+}
+println(new Counter().both())
+// (A narrowed union, whose other member's bits it read as a string.)
+type U = int | string
+function f(s: string, n: int): string { return s + n }
+function g(b: U): string {
+  let u = b
+  if (typeof u == "string") return f(u, { u = 5; 1 })
+  return ""
+}
+println(`${g("abc")} ${total}`)
+struct P {
+  x: int
+  bump(): int {
+    this.x += 1
+    return this.x
+  }
+}
+let p = P { x: 5 }
+println(`${p.x + p.bump()} ${p.bump() + { p.x = 5; p.x }}`)
+let xs = [1, 2, 3]
+const was = [xs.length, { xs = []; 0 }][0]
+println(`${was} ${xs.length == 0}`)
+let s = "a=1"
+function join(a: string, b: string): string { return `${a} ${b}` }
+println(`${join(s, { s = "b=2"; s })} | ${{ k = 1; k }}-${++k}`)
+class Box { constructor(public name: string, public v: int = 0) {} }
+let box = new Box("old")
+const old = box
+box.v = { box = new Box("new"); 7 }
+println(`${old.v} ${old.name} ${{ i = 1; i }} ${box.name} ${box.v}`)
+let ys = [1, 2]
+const first = ys
+ys[0] += { ys = [9]; 2 }
+println(first[0])

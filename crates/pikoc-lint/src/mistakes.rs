@@ -298,10 +298,6 @@ fn simple(e: &Expr) -> bool {
     }
 }
 
-fn norm(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect()
-}
-
 /// Whether a type can't hold `null` (`None`: not known for certain).
 fn non_null(t: &Ty) -> bool {
     matches!(
@@ -441,7 +437,7 @@ impl Mistakes<'_, '_, '_> {
         let mut seen: Vec<String> = Vec::new();
         let mut cur = e;
         while let ExprKind::If { cond, else_, .. } = &cur.kind {
-            let c = norm(self.cx.src(strip_parens(cond).span));
+            let c = self.cx.code(strip_parens(cond).span);
             if seen.contains(&c) {
                 self.out.push(
                     self.cx
@@ -458,7 +454,7 @@ impl Mistakes<'_, '_, '_> {
             let mut ors = Vec::new();
             or_operands(strip_parens(cond), &mut ors);
             if ors.len() > 1 {
-                seen.extend(ors.iter().map(|o| norm(self.cx.src(o.span))));
+                seen.extend(ors.iter().map(|o| self.cx.code(o.span)));
             }
             match else_ {
                 Some(x) => cur = x,
@@ -713,8 +709,7 @@ impl<'a> Visit<'a> for Mistakes<'_, '_, '_> {
                     && self.cx.on("selfCompare").is_some()
                     && !float
                     && simple(lhs)
-                    && norm(self.cx.src(strip_parens(lhs).span))
-                        == norm(self.cx.src(strip_parens(rhs).span))
+                    && self.cx.code(strip_parens(lhs).span) == self.cx.code(strip_parens(rhs).span)
                 {
                     self.out.push(
                         self.cx
@@ -735,8 +730,8 @@ impl<'a> Visit<'a> for Mistakes<'_, '_, '_> {
                 if op.is_none()
                     && self.cx.on("selfAssign").is_some()
                     && simple(target)
-                    && norm(self.cx.src(strip_parens(target).span))
-                        == norm(self.cx.src(strip_parens(value).span))
+                    && self.cx.code(strip_parens(target).span)
+                        == self.cx.code(strip_parens(value).span)
                 {
                     self.out.push(
                         self.cx

@@ -1023,3 +1023,15 @@ fn prefer_const_knows_destructuring_assignments() {
     let out = rule("preferConst", swap);
     assert!(out.starts_with("3:5 ") && out.lines().count() == 1, "{out}");
 }
+
+#[test]
+fn same_conditions_have_the_same_strings() {
+    let chain = |b: &str| {
+        let text = format!(
+            "function f(s: string) {{\n  if (s == \"a b\") println(1) else if ({b}) println(2)\n}}\nf(\"\")\n"
+        );
+        rule("dupeElseIf", &text).lines().count()
+    };
+    assert_eq!(chain("s == \"ab\""), 0);
+    assert_eq!(chain("s==\"a b\""), 1);
+}

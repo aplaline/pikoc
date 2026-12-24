@@ -143,7 +143,8 @@ is a `.pi` file builds it first, and lldb loads pikoc's formatters. Decisions 28
 ## 14.6 Builds
 - **Incremental**: `pikoc build` keeps a fingerprint of each output: the compiler, the options and
   target, and the content of every input (the entry, the modules it imports, the standard
-  library modules it uses, files read by `comptime` code, `project.json`). When none changed and
+  library modules it uses, files read by `comptime` code, `project.json` and
+  `project.lock`). When none changed, no new file takes an imported module's place (`x.linux.pi`), and
   the output is still the one it built, the build does nothing (`--force` builds anyway).
   Programs that import C headers or JavaScript modules, and browser builds, always build.
   Planned: code generation per module (the core library and each module as object files of

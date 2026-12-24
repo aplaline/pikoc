@@ -372,7 +372,20 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
     let mut pos = 0;
     for i in 0..=toks.len() {
         let next_start = toks.get(i).map_or(src.len(), |t| t.1);
-        let gap = &src[pos..next_start];
+        let mut gap = &src[pos..next_start];
+        // A template's format spec (`${x:03}`, `${d:yyyy//MM}`): part of the code, kept as it is.
+        if gap.trim_start().starts_with(':')
+            && toks.get(i).is_some_and(|t| {
+                matches!(
+                    t.0,
+                    TokenKind::TemplateMiddle { .. } | TokenKind::TemplateTail { .. }
+                )
+            })
+        {
+            out.push_str(gap);
+            line_start = false;
+            gap = "";
+        }
         // The gap: whitespace and comments.
         let mut newlines = 0usize;
         let mut pieces: Vec<(usize, &str)> = Vec::new(); // (newlines before, comment)
@@ -420,20 +433,6 @@ fn format_once(src: &str, opts: FmtOptions) -> Result<String, String> {
         }
         let tok = toks.get(i);
         let closer = tok.is_some_and(|t| closes(&t.0));
-        // A gap holding more than whitespace and comments (a template's format spec, `:x`)
-        // is part of the code: kept as it is.
-        if gap.chars().any(|c| !c.is_whitespace()) && pieces.is_empty() {
-            out.push_str(gap);
-            if let Some(&(ref kind, start, end)) = tok {
-                out.push_str(&src[start..end]);
-                stack_update(&mut stack, kind, &mut line_indent);
-                prev = Some(i);
-                pos = end;
-                line_start = false;
-                continue;
-            }
-            break;
-        }
         // Comments first.
         for (nl, c) in &pieces {
             if prev.is_none() && out.is_empty() {
@@ -923,6 +922,20 @@ mod tests {
         assert_eq!(
             f(src),
             "// head\nconst x = foo   // trailing\n  .bar()\n  .baz()\n/* block */\nif (x) {\n  // inside\n  println(1)\n}\n"
+        );
+    }
+
+    #[test]
+    fn format_specs_are_kept() {
+        let src = "println(`${d:yyyy//MM} ${d:a/*b}`)\nconst t =\n  `a ${k:03}`\nconst z = 2\n";
+        assert_eq!(f(src), src);
+        let on = FmtOptions {
+            semicolons: true,
+            ..FmtOptions::default()
+        };
+        assert_eq!(
+            format("const a = `${k:03}`\nconst b = 1\n", on).unwrap(),
+            "const a = `${k:03}`;\nconst b = 1;\n"
         );
     }
 

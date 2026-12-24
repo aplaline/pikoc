@@ -67,10 +67,22 @@ pub fn lint(checked: &Checked, file: FileId, cfg: &Config) -> Vec<Diagnostic> {
     out
 }
 
+/// `text`, the file `path` (absolute), as `pikoc fmt` and the editor format it under its project's
+/// configuration: laid out, then with the blank lines `blankLines` asks for (#79), then laid out
+/// again.
+pub fn format(path: &Path, text: &str) -> Result<String, String> {
+    let opts = pikoc_driver::fmt_options(path.parent().unwrap_or(Path::new(".")));
+    let once = pikoc_syntax::fmt::format(text, opts)?;
+    match blank_line_fixes(path, &once) {
+        Some(spaced) => pikoc_syntax::fmt::format(&spaced, opts),
+        None => Ok(once),
+    }
+}
+
 /// `text` (the file at `path`) with the blank lines the `blankLines` rule asks for, if it's
 /// on in the file's lint configuration: what `pikoc fmt` adds (#79). `None` if nothing changes
 /// or the text doesn't parse.
-pub fn blank_line_fixes(path: &Path, text: &str) -> Option<String> {
+fn blank_line_fixes(path: &Path, text: &str) -> Option<String> {
     let (cfg, _) = Config::for_file(path);
     let file = FileId(0);
     let (module, diags) = pikoc_syntax::parse_module(file, text);

@@ -1042,16 +1042,7 @@ fn fmt(paths: &[PathBuf], check: bool) -> ExitCode {
         }
         // (Absolute: `pikoc fmt a.pi`'s parent is "", where no `project.json` is found.)
         let abs = std::path::absolute(f).unwrap_or_else(|_| f.clone());
-        let dir = abs.parent().unwrap_or(Path::new("."));
-        let opts = pikoc_driver::fmt_options(dir);
-        // Laid out, then the blank lines `blankLines` asks for (#79), then laid out again.
-        let formatted = pikoc_syntax::fmt::format(&text, opts).and_then(|once| {
-            match pikoc_lint::blank_line_fixes(&abs, &once) {
-                Some(spaced) => pikoc_syntax::fmt::format(&spaced, opts),
-                None => Ok(once),
-            }
-        });
-        match formatted {
+        match pikoc_lint::format(&abs, &text) {
             Ok(out) if out == text => {}
             Ok(out) => {
                 unformatted += 1;

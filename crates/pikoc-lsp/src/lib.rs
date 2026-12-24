@@ -141,9 +141,9 @@ struct Server {
     docs: HashMap<String, String>,
     /// Documents changed since they were last checked.
     dirty: BTreeSet<String>,
-    /// For each checked document, the URIs it published diagnostics for (cleared when they
-    /// have none any more).
-    published: HashMap<String, BTreeSet<String>>,
+    /// For each checked document, the diagnostics its check found, by URI: its own and those of
+    /// the files it imports, which may be open and checked themselves.
+    found: HashMap<String, BTreeMap<String, Vec<Value>>>,
     /// The last symbol index of each open document.
     indexes: HashMap<String, index::Index>,
     shutdown: bool,
@@ -216,8 +216,8 @@ impl Server {
                 self.docs.remove(uri);
                 self.dirty.remove(uri);
                 self.indexes.remove(uri);
-                for u in self.published.remove(uri).unwrap_or_default() {
-                    send(publish(&u, Vec::new()));
+                for u in self.found.remove(uri).unwrap_or_default().into_keys() {
+                    self.publish(&u, send);
                 }
             }
             ("textDocument/formatting", Some(id)) => {
@@ -356,17 +356,28 @@ impl Server {
             if let Some(i) = index {
                 self.indexes.insert(uri.clone(), i);
             }
-            let old = self.published.remove(&uri).unwrap_or_default();
-            for u in old.difference(&by_uri.keys().cloned().collect()) {
-                send(publish(u, Vec::new()));
+            let now: BTreeSet<String> = by_uri.keys().cloned().collect();
+            let old = self.found.insert(uri, by_uri).unwrap_or_default();
+            for u in old.keys().filter(|u| !now.contains(*u)).chain(&now) {
+                self.publish(u, send);
             }
-            let mut now = BTreeSet::new();
-            for (u, diags) in by_uri {
-                now.insert(u.clone());
-                send(publish(&u, diags));
-            }
-            self.published.insert(uri, now);
         }
+    }
+
+    /// Sends what's known of `uri`: what its own check found, then what others found in it.
+    fn publish(&self, uri: &str, send: &mut impl FnMut(Value)) {
+        let mut all: Vec<Value> = Vec::new();
+        let own = self.found.get(uri).and_then(|f| f.get(uri));
+        for d in own
+            .into_iter()
+            .chain(self.found.values().filter_map(|f| f.get(uri)))
+            .flatten()
+        {
+            if !all.contains(d) {
+                all.push(d.clone());
+            }
+        }
+        send(publish(uri, all));
     }
 
     /// The indexed name at an LSP position of an open document. An index older than the
@@ -422,10 +433,8 @@ impl Server {
         if diags.iter().any(Diagnostic::is_error) {
             return Value::Null;
         }
-        let dir = uri_to_path(uri)
-            .and_then(|p| p.parent().map(Path::to_path_buf))
-            .unwrap_or_else(|| PathBuf::from("."));
-        match pikoc_syntax::fmt::format(text, pikoc_driver::fmt_options(&dir)) {
+        let path = uri_to_path(uri).unwrap_or_else(|| PathBuf::from("untitled.pi"));
+        match pikoc_lint::format(&path, text) {
             Ok(out) if out == *text => json!([]),
             Ok(out) => {
                 let file = pikoc_diag::SourceFile::new("", text.clone());

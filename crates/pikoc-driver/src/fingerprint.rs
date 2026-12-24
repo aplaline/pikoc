@@ -252,5 +252,5 @@ pub fn cache_dir() -> PathBuf {
     } else if let Some(h) = env("HOME") {
         return h.join(".cache");
     }
-    std::env::temp_dir()
+    pikoc_runtime::cache_dir()
 }

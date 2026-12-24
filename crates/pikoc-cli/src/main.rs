@@ -627,7 +627,7 @@ impl TestRun {
     /// Where the runs' coverage counts go (one directory per `pikoc test`).
     fn coverage_dir(&self) -> Option<PathBuf> {
         self.coverage
-            .then(|| std::env::temp_dir().join(format!("pikoc-coverage-{}", std::process::id())))
+            .then(|| pikoc_runtime::cache_dir().join(format!("coverage-{}", std::process::id())))
     }
 
     fn run_files(&self, files: &[PathBuf]) -> ExitCode {

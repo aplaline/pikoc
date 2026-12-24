@@ -1143,8 +1143,7 @@ pub(crate) fn cached_build(
         for p in inputs {
             std::fs::read(p).unwrap_or_default().hash(&mut h);
         }
-        std::env::temp_dir()
-            .join("pikoc-cache")
+        pikoc_runtime::cache_dir()
             .join(kind)
             .join(format!("{name}-{:016x}", h.finish()))
     };

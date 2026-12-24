@@ -576,7 +576,7 @@ fn file_uri(sm: &SourceMap, file: pikoc_diag::FileId) -> Option<String> {
             }
         })
         .collect();
-    let dir = std::env::temp_dir().join(format!("pikoc-lsp-{}", env!("CARGO_PKG_VERSION")));
+    let dir = pikoc_runtime::cache_dir().join(format!("lsp-{}", env!("CARGO_PKG_VERSION")));
     let path = dir.join(if name.ends_with(".pi") {
         name
     } else {

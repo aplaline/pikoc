@@ -999,8 +999,7 @@ pub fn cached_executable(checked: &Checked, opts: BuildOptions) -> PathBuf {
         // (The glue; the module is next to it.)
         stem.push_str(".js");
     }
-    std::env::temp_dir()
-        .join("pikoc-cache")
+    pikoc_runtime::cache_dir()
         .join(format!("{:016x}", h.finish()))
         .join(stem)
 }

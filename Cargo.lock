@@ -599,6 +599,7 @@ dependencies = [
  "pikoc-diag",
  "pikoc-driver",
  "pikoc-lint",
+ "pikoc-runtime",
  "pikoc-sema",
  "pikoc-syntax",
  "serde_json",
@@ -620,6 +621,7 @@ version = "0.15.3"
 dependencies = [
  "cc",
  "flate2",
+ "libc",
  "pikoc-interp",
 ]
 

@@ -134,6 +134,8 @@ cargo run -p pikoc-cli -- build --emit mir hello.pi     # or --emit llvm-ir
 `pikoc run` keeps each built program in `$TMPDIR/pikoc-cache/<hash>/` (one per program and compiler
 build). A build evicts entries unused for 7 days, then the least recently used ones until the
 entries fit in `PIKOC_RUN_CACHE_MB` (default 1024); entries used in the last 10 minutes always stay.
+The cache is the user's alone (`pikoc_runtime::cache_dir`): when another user has that name in a
+shared `/tmp`, it's `pikoc-cache-<uid>`.
 
 On Linux, native builds (host and `--target linux-x64` / `linux-arm64`) are linked by the lld
 inside pikoc against generated glibc stubs (default glibc 2.31, `--target linux-x64.2.35` for

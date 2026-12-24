@@ -161,7 +161,7 @@ fn project_json(dir: &Path) -> Option<(PathBuf, Value)> {
 fn temp_c_file(name: &str) -> std::path::PathBuf {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    std::env::temp_dir().join(format!("pikoc-cheader-{}-{n}-{name}.c", std::process::id()))
+    pikoc_runtime::cache_dir().join(format!("cheader-{}-{n}-{name}.c", std::process::id()))
 }
 
 /// The pikoc module for `c:<header>` (a system header like `math.h`, or `./x.h` relative to

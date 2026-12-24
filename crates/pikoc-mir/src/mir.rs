@@ -64,6 +64,8 @@ pub struct Program {
     /// Interface method tables: for one implementing type and interface, the function for
     /// each interface method slot. Every entry takes the interface value as its first argument.
     pub itables: Vec<Vec<FnId>>,
+    /// The tag each itable's implementing type has as an `unknown` (see `Rvalue::ToUnknown`).
+    pub itable_tags: Vec<u32>,
     /// `@export`ed functions (spec §12.3, §12.4), each called through a wrapper.
     pub exports: Vec<Export>,
     /// Functions declared in `extern "C"` blocks: their bodies (a panic, for the
@@ -661,6 +663,9 @@ pub enum Rvalue {
     ToIface(Operand, u32),
     /// The object reference (or the boxed struct's reference) inside an interface value.
     IfaceData(Operand),
+    /// An interface value as an `unknown`: the same payload, with the tag of the type that
+    /// implements the interface (`Program::itable_tags`).
+    IfaceToUnknown(Operand),
     /// A function value: the (lifted) function and the captured values, in order (its
     /// environment, which the function receives as its first parameter).
     Closure(FnId, Vec<Operand>),
@@ -721,6 +726,7 @@ macro_rules! rvalue_operands {
             | ShowLeave(a)
             | ToIface(a, _)
             | IfaceData(a)
+            | IfaceToUnknown(a)
             | BoxNew(_, a)
             | ToUnknown(a, _)
             | UnknownTag(a)
@@ -1023,6 +1029,7 @@ impl fmt::Display for Rvalue {
             Rvalue::InstanceOf(a, c) => write!(f, "InstanceOf({a}, class#{})", class_id(c).0),
             Rvalue::ToIface(a, i) => write!(f, "ToIface({a}, itable#{i})"),
             Rvalue::IfaceData(a) => write!(f, "IfaceData({a})"),
+            Rvalue::IfaceToUnknown(a) => write!(f, "IfaceToUnknown({a})"),
             Rvalue::FnAddr(id) => write!(f, "FnAddr(fn#{})", id.0),
             Rvalue::Closure(id, ops) => {
                 let ops: Vec<String> = ops.iter().map(|o| o.to_string()).collect();

@@ -76,6 +76,8 @@ pub struct Fields {
     pub exits: Vec<(Span, BTreeSet<u32>)>,
     /// Where it reads one that may have no value yet.
     pub reads: Vec<(Span, u32)>,
+    /// Where it first uses the object itself with some of them unassigned (one is named).
+    pub this: Option<(Span, u32)>,
 }
 
 /// Walks the constructor `f` of `own`, whose fields `unassigned` have no value when it starts.
@@ -161,6 +163,16 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// The object itself is used at `at`: called, passed on or stored, so any field may be read.
+    fn use_this(&mut self, at: Span, s: &State) {
+        if let (Some(set), Some(c)) = (s, &mut self.ctor)
+            && c.out.this.is_none()
+            && let Some(k) = set.iter().find(|k| k.0 == FIELD)
+        {
+            c.out.this = Some((at, k.1));
+        }
+    }
+
     /// The constructor can finish at `at`.
     fn exit(&mut self, at: Span, s: &State) {
         if let (Some(set), Some(c)) = (s, &mut self.ctor) {
@@ -239,6 +251,11 @@ impl<'a> Walk<'a> {
     fn expr(&mut self, e: &Expr, mut s: State) -> State {
         match &e.kind {
             ExprKind::Var(v) => {
+                if let (Var::Local(l), Some(c)) = (v, &self.ctor)
+                    && *l == c.this
+                {
+                    self.use_this(e.span, &s);
+                }
                 self.read(*v, e.span, false, &mut s);
                 s
             }
@@ -258,7 +275,10 @@ impl<'a> Walk<'a> {
                     if op.is_some() {
                         self.read_field(k, e.span, &mut s);
                     }
-                    s = self.expr(value, s);
+                    // (A function that's only stored runs later, `this.onClick = () => this.n++`.)
+                    if !matches!(value.kind, ExprKind::Closure(_)) {
+                        s = self.expr(value, s);
+                    }
                     if let Some(set) = &mut s {
                         set.remove(&k);
                     }
@@ -454,6 +474,25 @@ impl<'a> Walk<'a> {
         let Some(set) = s else { return };
         let f = self.program.func(id);
         let Some(info) = &f.closure else { return };
+        if let Some(c) = &self.ctor
+            && let Some(this) = info.captures.iter().find(|x| x.outer == c.this)
+        {
+            let mut w = Walk::new(self.program, self.types, id, f);
+            w.ctor = Some(Ctor {
+                this: this.inner,
+                own: c.own,
+                out: Fields::default(),
+            });
+            let fields = set.iter().filter(|k| k.0 == FIELD).copied().collect();
+            w.block(&f.body, Some(fields));
+            let out = w.ctor.expect("just set").out;
+            let c = self.ctor.as_mut().expect("just seen");
+            for (at, i) in out.reads {
+                set.remove(&(FIELD, i));
+                c.out.reads.push((at, i));
+            }
+            c.out.this = c.out.this.or(out.this);
+        }
         let captured: Vec<_> = info
             .captures
             .iter()
@@ -478,4 +517,126 @@ impl<'a> Walk<'a> {
             self.read(v, at, true, s);
         }
     }
+}
+
+/// Reads of a class's fields by its methods while a base class's constructor calls them, before
+/// the class's own constructor has assigned the fields (spec §6.1).
+pub fn during_super(program: &Program, types: &Types) -> Vec<Diagnostic> {
+    let mut diags: Vec<Diagnostic> = Vec::new();
+    let mut said = BTreeSet::new();
+    for (i, class) in program.structs.iter().enumerate() {
+        let sid = StructId(i as u32);
+        if !class.is_class || class.base.is_none() {
+            continue;
+        }
+        // The constructors of the classes above, each with the methods it can reach.
+        let mut base = class.base;
+        while let Some(b) = base {
+            let above = program.struct_def(b);
+            base = above.base;
+            for (ctor, _) in &above.ctors {
+                let mut seen = BTreeSet::from([ctor.0]);
+                let mut todo = vec![*ctor];
+                while let Some(id) = todo.pop() {
+                    let f = program.func(id);
+                    let (Some((this, _)), Some(owner)) = (f.this, f.owner) else {
+                        continue;
+                    };
+                    if owner != b && program.is_subclass(owner, b) {
+                        let own = above.fields.len() as u32..class.fields.len() as u32;
+                        let unset = own.filter(|i| {
+                            !matches!(
+                                class.fields[*i as usize].ty.strip_immutable(),
+                                Ty::Nullable(_) | Ty::Error
+                            )
+                        });
+                        let found = constructor(program, types, (id, f), this, sid, unset);
+                        for (at, field) in found.reads {
+                            if said.insert((at.file.0, at.start)) {
+                                let fd = &class.fields[field as usize];
+                                diags.push(
+                                    Diagnostic::error(
+                                        codes::UNASSIGNED_FIELD,
+                                        format!("field `{}` is used before it's assigned", fd.name),
+                                    )
+                                    .primary(
+                                        at,
+                                        format!(
+                                            "`{}`'s constructor calls this before `{}`'s assigns the field",
+                                            above.name, class.name
+                                        ),
+                                    )
+                                    .secondary(fd.span, "declared here")
+                                    .help("make the field nullable, or call the method after `super(…)` instead"),
+                                );
+                            }
+                        }
+                    }
+                    let mut next = Vec::new();
+                    on_this(program, types, sid, this, &f.body, &mut next);
+                    todo.extend(next.into_iter().filter(|n| seen.insert(n.0)));
+                }
+            }
+        }
+    }
+    diags
+}
+
+/// The methods and accessors code calls on `this`, an instance of `class`.
+fn on_this(
+    program: &Program,
+    types: &Types,
+    class: StructId,
+    this: LocalId,
+    body: &Block,
+    out: &mut Vec<FnId>,
+) {
+    fn is_this(e: &Expr, this: LocalId) -> bool {
+        matches!(e.kind, ExprKind::Var(Var::Local(l)) if l == this)
+    }
+    let def = program.struct_def(class);
+    let mut visit = |e: &Expr| {
+        calls(e, &mut |e| match &e.kind {
+            ExprKind::Call { callee, .. } => {
+                if let (ExprKind::Member { object, .. }, Some(m)) =
+                    (&callee.kind, types.methods.get(&e.id))
+                    && is_this(object, this)
+                {
+                    let over =
+                        (types.virtual_calls.get(&e.id)).and_then(|s| def.vtable.get(*s as usize));
+                    out.push(*over.unwrap_or(m));
+                }
+            }
+            ExprKind::SuperCall { method, .. } => out.push(*method),
+            ExprKind::Member { object, name, .. }
+                if is_this(object, this) && types.getters.contains_key(&e.id) =>
+            {
+                out.extend(def.getter(name));
+            }
+            ExprKind::Assign {
+                target: Target::Field {
+                    id, object, name, ..
+                },
+                ..
+            } if is_this(object, this) && types.setters.contains_key(id) => {
+                out.extend(def.setter(name));
+            }
+            _ => {}
+        })
+    };
+    for s in &body.stmts {
+        match s {
+            Stmt::Let { init: Some(e), .. } | Stmt::Expr(e) => visit(e),
+            Stmt::Let { .. } => {}
+        }
+    }
+    if let Some(t) = &body.tail {
+        visit(t);
+    }
+}
+
+/// `f` on `e` and everything in it.
+fn calls(e: &Expr, f: &mut dyn FnMut(&Expr)) {
+    f(e);
+    e.for_each_child(&mut |c| calls(c, f));
 }

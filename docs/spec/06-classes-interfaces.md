@@ -39,7 +39,12 @@ class Dog extends Animal {
   `this(...)`. `super(...)` calls the base constructor. Constructor parameter properties
   (`public name: string`) declare and assign a field.
 - Every field must be definitely assigned by the end of each constructor, and before the constructor
-  reads it.
+  reads it (E0320). Until then `this` can only be used to assign and read fields: calling a method,
+  passing `this` on, or giving a function that reads an unassigned field to something that may call it
+  is an error (decision 415). A function that's only stored (`this.onClick = () => this.count++`) is
+  fine. Parameter properties, then initializers in declaration order, come before the constructor's body.
+- A base class's constructor runs before the subclass's fields are assigned, so a method it calls on
+  `this` can't read them where a subclass overrides it (E0320).
 - **String form**: a class instance converts to a string silently in templates (`${p}`),
   `print`/`println`, `p.toString()` and `+` with a string (§3.3). It uses the class's
   `toString(): string` (no parameters, or only defaulted ones; no `throws`; any visibility; inherited ones count). Without

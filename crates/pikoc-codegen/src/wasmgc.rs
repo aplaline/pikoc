@@ -266,7 +266,8 @@ pub fn emit(p: &Program, tzdata: &[u8]) -> R<Vec<u8>> {
     let mut base = 0u32;
     for t in &p.itables {
         g.itable_base.push(base);
-        base += t.len() as u32;
+        // (One without methods takes a slot too, so each has a base of its own.)
+        base += t.len().max(1) as u32;
     }
     let mut code = CodeSection::new();
     g.helpers(&mut code);
@@ -436,8 +437,12 @@ pub fn emit(p: &Program, tzdata: &[u8]) -> R<Vec<u8>> {
         let funcs: Vec<u32> = p
             .itables
             .iter()
-            .flatten()
-            .map(|f| g.fn_index.get(f).copied().unwrap_or(0))
+            .flat_map(|t| {
+                let fill = t.is_empty().then_some(0);
+                t.iter()
+                    .map(|f| g.fn_index.get(f).copied().unwrap_or(0))
+                    .chain(fill)
+            })
             .collect();
         elements.active(
             Some(0),
@@ -3585,6 +3590,24 @@ impl<'p> Gen<'p> {
                     _ => self.operand(fx, s, o)?,
                 }
                 s.i32_const(*tag as i32);
+                s.struct_new(it);
+            }
+            Rvalue::IfaceToUnknown(o) => {
+                // The table's offset says which type it's for.
+                let it = self.register(Key::Iface, |_| Def::Iface);
+                let table = fx.scratch(ValType::I32);
+                self.operand(fx, s, o)?;
+                let v = fx.scratch(ref_to(it));
+                s.local_tee(v).struct_get(it, 1).local_set(table);
+                s.local_get(v).struct_get(it, 0).i32_const(0);
+                for (base, tag) in self.itable_base.iter().zip(&self.p.itable_tags) {
+                    // `tag` if it's this one, else what the ones before gave.
+                    s.i32_const(*tag as i32)
+                        .local_get(table)
+                        .i32_const(*base as i32)
+                        .i32_ne()
+                        .select();
+                }
                 s.struct_new(it);
             }
             Rvalue::UnknownTag(o) => {

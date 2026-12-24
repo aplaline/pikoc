@@ -493,7 +493,7 @@ struct Gen<'ctx, 'p> {
     /// LLVM types of instantiated generic structs and classes.
     generic_structs: std::cell::RefCell<HashMap<Ty, inkwell::types::StructType<'ctx>>>,
     /// Interface method tables, by itable index.
-    itables: Vec<GlobalValue<'ctx>>,
+    itables: Vec<PointerValue<'ctx>>,
     /// `PikocLayout` constants by type (`true`: a class's objects).
     layouts: std::cell::RefCell<HashMap<(Ty, bool), PointerValue<'ctx>>>,
     /// Debug info, in debug builds.
@@ -963,14 +963,27 @@ impl<'ctx> Gen<'ctx, '_> {
                 .iter()
                 .map(|f| self.fns[f.0 as usize].as_global_value().as_pointer_value())
                 .collect();
-            let arr = ptr.const_array(&slots);
+            // The implementing type's `unknown` tag, then the methods, which the pointer in an
+            // interface value points at (`Rvalue::IfaceToUnknown` looks before them).
+            let word = if self.ptr == 4 {
+                self.i32()
+            } else {
+                self.i64()
+            };
+            let tag = word.const_int(u64::from(self.p.itable_tags[i]), false);
+            let table = self
+                .cx
+                .const_struct(&[tag.into(), ptr.const_array(&slots).into()], false);
             let g = self
                 .m
-                .add_global(arr.get_type(), None, &format!("pikoc.itable.{i}"));
+                .add_global(table.get_type(), None, &format!("pikoc.itable.{i}"));
             g.set_linkage(Linkage::Internal);
             g.set_constant(true);
-            g.set_initializer(&arr);
-            self.itables.push(g);
+            g.set_initializer(&table);
+            let one = self.i32().const_int(1, false);
+            // (In bounds: the word after the tag, or the end of a table without methods.)
+            let methods = unsafe { g.as_pointer_value().const_gep(word, &[one]) };
+            self.itables.push(methods);
         }
     }
 
@@ -2741,7 +2754,7 @@ impl<'ctx> Gen<'ctx, '_> {
                 };
                 let fat = self.iface_ty().get_undef();
                 let fat = self.b.build_insert_value(fat, data, 0, "").unwrap();
-                let table = self.itables[*it as usize].as_pointer_value();
+                let table = self.itables[*it as usize];
                 Some(
                     self.b
                         .build_insert_value(fat, table, 1, "")
@@ -2985,6 +2998,34 @@ impl<'ctx> Gen<'ctx, '_> {
                     )
                     .unwrap();
                 let v = self.b.build_insert_value(v, payload, 1, "").unwrap();
+                Some(v.into_struct_value().into())
+            }
+            Rvalue::IfaceToUnknown(o) => {
+                let fat = self.operand(fx, o)?.into_struct_value();
+                let data = self.b.build_extract_value(fat, 0, "data").unwrap();
+                let table = self
+                    .b
+                    .build_extract_value(fat, 1, "itable")
+                    .unwrap()
+                    .into_pointer_value();
+                let word = if self.ptr == 4 {
+                    self.i32()
+                } else {
+                    self.i64()
+                };
+                let back = word.const_int(u64::MAX, true);
+                let at = unsafe { self.b.build_gep(word, table, &[back], "tag").unwrap() };
+                let tag = self.b.build_load(word, at, "tag").unwrap().into_int_value();
+                let tag = self
+                    .b
+                    .build_int_truncate_or_bit_cast(tag, self.i32(), "tag")
+                    .unwrap();
+                let t = self.ty(&Ty::Unknown).expect("a type").into_struct_type();
+                let v = self
+                    .b
+                    .build_insert_value(t.get_undef(), tag, 0, "")
+                    .unwrap();
+                let v = self.b.build_insert_value(v, data, 1, "").unwrap();
                 Some(v.into_struct_value().into())
             }
             Rvalue::FromUnknown(o, _) => {

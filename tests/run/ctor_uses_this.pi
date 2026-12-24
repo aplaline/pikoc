@@ -1,0 +1,23 @@
+// expect: made sq square
+// expect: 4
+// expect: 0
+// expect: 1
+// expect: 3
+// Constructors that use `this` once every field has a value, or store functions that run later.
+abstract class Shape { public label: string
+  constructor(l: string) { this.label = l; this.register() }
+  private register(): void { println("made ${this.label}".length > 0 ? `made ${this.label} ${this.kind()}` : "") }
+  abstract kind(): string }
+class Sq extends Shape { public side: int
+  constructor(s: int) { super("sq"); this.side = s; this.show() }
+  override kind(): string { "square" }
+  show(): void { println(this.side) } }
+class Btn { public onClick: () => void = () => { this.count++ }
+  public later: () => int
+  public count: int = 0
+  public next: Btn? = null
+  constructor() {
+    this.later = () => this.name.length; this.name = "btn"; const f = () => this.count; println(f())
+  }
+  public name: string }
+new Sq(4); const b = new Btn(); b.onClick(); println(b.count); println(b.later())

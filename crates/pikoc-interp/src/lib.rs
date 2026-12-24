@@ -1214,6 +1214,13 @@ impl Interp<'_, '_> {
                 };
                 Ok(Value::Enum(*tag, vec![v]))
             }
+            Rvalue::IfaceToUnknown(o) => match self.operand(frame, o) {
+                Value::Iface(iv) => {
+                    let tag = self.p.itable_tags[iv.1 as usize];
+                    Ok(Value::Enum(tag, vec![iv.0.clone()]))
+                }
+                v => unreachable!("an interface value: {v:?}"),
+            },
             Rvalue::FromUnknown(o, _) => match self.operand(frame, o) {
                 Value::Enum(_, mut fields) => Ok(fields.pop().unwrap_or(Value::Null)),
                 v => unreachable!("payload of {v:?}"),

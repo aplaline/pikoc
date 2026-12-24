@@ -61,6 +61,7 @@ pub fn lower(
         diags: Vec::new(),
         reported: HashSet::new(),
         itables: Vec::new(),
+        itable_tags: Vec::new(),
         instances: Vec::new(),
         cur_subst: Vec::new(),
         fn_values: Vec::new(),
@@ -341,6 +342,7 @@ pub fn lower(
         structs,
         enums,
         itables,
+        itable_tags: std::mem::take(&mut cx.itable_tags),
         sources: Vec::new(),
     };
     erase_program(&mut mir);
@@ -1248,6 +1250,8 @@ struct Cx<'a> {
     /// The (implementing type, interface) pairs that need an itable, by itable index.
     /// (implementer, its type arguments when it's generic (#51), interface).
     itables: Vec<(Imp, StructId)>,
+    /// The `unknown` tag of each itable's implementing type.
+    itable_tags: Vec<u32>,
     /// The MIR id of the function being lowered.
     cur_mir: FnId,
     /// Generator step functions (by MIR id): the frame slots after the captures in their
@@ -2304,6 +2308,12 @@ impl Cx<'_> {
                 }
             }
         }
+        let mut ty = self.program.struct_ty(imp);
+        if let Ty::Class(_, _, a) | Ty::Struct(_, _, a) = &mut ty {
+            *a = args.to_vec().into();
+        }
+        let tag = self.unknown_tag(&ty);
+        self.itable_tags.push(tag);
         self.itables.push((key, iface));
         self.itables.len() as u32 - 1
     }
@@ -2332,6 +2342,9 @@ impl Cx<'_> {
                 }
             }
         }
+        let name = self.program.enums[eid.0 as usize].name.as_str().into();
+        let tag = self.unknown_tag(&Ty::Enum(eid, name, args.to_vec().into()));
+        self.itable_tags.push(tag);
         self.itables.push((key, iface));
         self.itables.len() as u32 - 1
     }
@@ -4473,6 +4486,8 @@ impl FnBuilder<'_, '_> {
                 self.switch_to(join);
                 Operand::Copy(res)
             }
+            // (What it is, not that it was seen through the interface: decision 415.)
+            Ty::Iface(..) => self.rvalue_to_temp(Rvalue::IfaceToUnknown(v), Ty::Unknown, span),
             t @ Ty::Class(..) => {
                 let tag = self.cx.unknown_tag(&t);
                 self.rvalue_to_temp(Rvalue::ToUnknown(v, tag), Ty::Unknown, span)
@@ -4542,10 +4557,6 @@ impl FnBuilder<'_, '_> {
                 a.iter().map(|x| x.subst(owner, args)).collect::<Vec<_>>() == want_args
             })
         };
-        if iface {
-            let k = self.cx.unknown_tag(t);
-            cands.push((k, None, t.clone()));
-        }
         // Non-generic classes (tag 1), deepest first so a subclass's own table is used.
         let mut classes: Vec<StructId> = (0..p.structs.len())
             .map(|i| StructId(i as u32))
@@ -4734,8 +4745,9 @@ impl FnBuilder<'_, '_> {
         }
         // (Read only where `ok`: the payload is another type's otherwise.)
         let v = Place::local(self.temp(t.clone()));
-        // (For a literal type, the tag is its base type's: the value is looked at too.)
-        let all = matches!(t, Ty::Lits(..)).then(|| Place::local(self.temp(Ty::Bool)));
+        // (For a literal type, or an array of one, the tag is its base type's: the value is
+        // looked at too.)
+        let all = lits_in(t).then(|| Place::local(self.temp(Ty::Bool)));
         if let Some(all) = &all {
             self.assign(all.clone(), Rvalue::Use(ok.clone()), span);
         }
@@ -4748,8 +4760,8 @@ impl FnBuilder<'_, '_> {
         self.switch_to(yes);
         let inner = self.unknown_value(u, t, span);
         self.assign(v.clone(), Rvalue::Use(Operand::Copy(inner)), span);
-        if let (Ty::Lits(base, vals), Some(all)) = (t, &all) {
-            let is = self.is_one_of(&Operand::Copy(v.clone()), base, vals, span);
+        if let Some(all) = &all {
+            let is = self.lits_ok(Operand::Copy(v.clone()), t, span);
             self.assign(all.clone(), Rvalue::Use(is), span);
         }
         self.terminate(Terminator::Goto(done));
@@ -4773,31 +4785,102 @@ impl FnBuilder<'_, '_> {
         any
     }
 
-    /// `v as to` where `to` is a literal type: a panic unless it's one of its values.
+    /// Whether the literal types in `t` (itself, or in arrays, tuples and nullables) have only
+    /// their values in `v`, which holds a `t` otherwise.
+    fn lits_ok(&mut self, v: Operand, t: &Ty, span: Span) -> Operand {
+        if !lits_in(t) {
+            return Operand::Const(Const::Bool(true));
+        }
+        let int = |n: i128| Operand::Const(Const::Int(n, IntTy::I64));
+        match t {
+            Ty::Lits(base, vals) => self.is_one_of(&v, base, vals, span),
+            Ty::Nullable(inner) => {
+                let ok = Place::local(self.temp(Ty::Bool));
+                let null = self.rvalue_to_temp(Rvalue::IsNull(v.clone()), Ty::Bool, span);
+                self.assign(ok.clone(), Rvalue::Use(null.clone()), span);
+                let (some, done) = (self.new_block(), self.new_block());
+                self.terminate(Terminator::Branch {
+                    cond: null,
+                    then: done,
+                    else_: some,
+                });
+                self.switch_to(some);
+                let x = self.rvalue_to_temp(Rvalue::Unwrap(v), (**inner).clone(), span);
+                let one = self.lits_ok(x, inner, span);
+                self.assign(ok.clone(), Rvalue::Use(one), span);
+                self.terminate(Terminator::Goto(done));
+                self.switch_to(done);
+                Operand::Copy(ok)
+            }
+            Ty::Tuple(ts) => {
+                let all = self.temp(t.clone());
+                self.assign(Place::local(all), Rvalue::Use(v), span);
+                let mut ok = Operand::Const(Const::Bool(true));
+                for (i, t) in ts.iter().enumerate().filter(|(_, t)| lits_in(t)) {
+                    let x = Operand::Copy(Place::local(all).field(i as u32));
+                    let one = self.lits_ok(x, t, span);
+                    let both = Rvalue::Binary(mir::BinOp::BitAnd, ok, one);
+                    ok = self.rvalue_to_temp(both, Ty::Bool, span);
+                }
+                ok
+            }
+            // Element by element, up to the first that isn't one of them.
+            Ty::Array(elem) | Ty::Fixed(elem, _) => {
+                let xs = self.temp(t.clone());
+                self.assign(Place::local(xs), Rvalue::Use(v), span);
+                let n = match t {
+                    Ty::Fixed(_, n) => int(*n as i128),
+                    _ => {
+                        let len = Rvalue::ArrayLen(Operand::Copy(Place::local(xs)));
+                        self.rvalue_to_temp(len, Ty::INT, span)
+                    }
+                };
+                let i = self.temp(Ty::INT);
+                self.assign(Place::local(i), Rvalue::Use(int(0)), span);
+                let ok = Place::local(self.temp(Ty::Bool));
+                let yes = Rvalue::Use(Operand::Const(Const::Bool(true)));
+                self.assign(ok.clone(), yes, span);
+                let (head, body, next) = (self.new_block(), self.new_block(), self.new_block());
+                let done = self.new_block();
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(head);
+                let at = || Operand::Copy(Place::local(i));
+                let more = Rvalue::Binary(mir::BinOp::Lt, at(), n);
+                let more = self.rvalue_to_temp(more, Ty::Bool, span);
+                self.terminate(Terminator::Branch {
+                    cond: more,
+                    then: body,
+                    else_: done,
+                });
+                self.switch_to(body);
+                let x = Rvalue::Use(Operand::Copy(Place::local(xs).index(i)));
+                let x = self.rvalue_to_temp(x, (**elem).clone(), span);
+                let one = self.lits_ok(x, elem, span);
+                self.assign(ok.clone(), Rvalue::Use(one), span);
+                self.terminate(Terminator::Branch {
+                    cond: Operand::Copy(ok.clone()),
+                    then: next,
+                    else_: done,
+                });
+                self.switch_to(next);
+                let step = Rvalue::Binary(mir::BinOp::Add, at(), int(1));
+                self.assign(Place::local(i), step, span);
+                self.terminate(Terminator::Goto(head));
+                self.switch_to(done);
+                Operand::Copy(ok)
+            }
+            _ => Operand::Const(Const::Bool(true)),
+        }
+    }
+
+    /// `v as to` where `to` has a literal type in it: a panic unless it holds only its values.
     fn check_literal(&mut self, v: Operand, from: &Ty, to: &Ty, span: Span) -> Operand {
-        let Some((base, vals)) = literal_values(to) else {
-            return v;
-        };
-        if from.widens_to(to) {
+        if !lits_in(to) || from.widens_to(to) {
             return v;
         }
         let v = self.rvalue_to_temp(Rvalue::Use(v), to.clone(), span);
-        let done = self.new_block();
-        let mut one = v.clone();
-        if matches!(to, Ty::Nullable(_)) {
-            let some = self.new_block();
-            let null = self.rvalue_to_temp(Rvalue::IsNull(v.clone()), Ty::Bool, span);
-            self.terminate(Terminator::Branch {
-                cond: null,
-                then: done,
-                else_: some,
-            });
-            self.switch_to(some);
-            let t = Ty::Lits(Box::new(base.clone()), vals.into());
-            one = self.rvalue_to_temp(Rvalue::Unwrap(v.clone()), t, span);
-        }
-        let ok = self.is_one_of(&one, base, vals, span);
-        let bad = self.new_block();
+        let ok = self.lits_ok(v.clone(), to, span);
+        let (done, bad) = (self.new_block(), self.new_block());
         self.terminate(Terminator::Branch {
             cond: ok,
             then: done,
@@ -5952,7 +6035,7 @@ impl FnBuilder<'_, '_> {
                 {
                     return Operand::Const(Const::Int(*n, *it));
                 }
-                if from.erase() == to.erase() && literal_values(to).is_some() {
+                if from.erase() == to.erase() && lits_in(to) {
                     return self.check_literal(v, &from, to, e.span);
                 }
                 let raw = |t: &Ty| match t {
@@ -11411,12 +11494,14 @@ impl FnBuilder<'_, '_> {
     }
 }
 
-/// The base and values of a literal type (`1 | 2`), or a nullable one.
-fn literal_values(t: &Ty) -> Option<(&Ty, &[LitVal])> {
+/// Whether `t` is a literal type (`1 | 2`), or an array, tuple or nullable of one: what
+/// `lits_ok` looks at.
+fn lits_in(t: &Ty) -> bool {
     match t {
-        Ty::Lits(base, vals) => Some((base, vals)),
-        Ty::Nullable(t) if !matches!(**t, Ty::Nullable(_)) => literal_values(t),
-        _ => None,
+        Ty::Lits(..) => true,
+        Ty::Nullable(t) | Ty::Array(t) | Ty::Fixed(t, _) => lits_in(t),
+        Ty::Tuple(ts) => ts.iter().any(lits_in),
+        _ => false,
     }
 }
 

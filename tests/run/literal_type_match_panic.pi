@@ -1,5 +1,7 @@
-// `as` doesn't look at an array's elements: a `match` still never runs off its end.
+// `as` checks an array's elements when it runs, not later: a `match` still never runs off its end.
 // panic: no arm of the `match` is for this value
 type W = "a" | "b"
-const xs = ["zz"] as W[]
+const texts = ["a"]
+const xs = texts as W[]
+texts[0] = "zz"
 println(match (xs[0]) { "a" => "one", "b" => "two" })

@@ -324,6 +324,8 @@ pub fn check(program: &Program) -> (Types, Vec<Diagnostic>) {
     {
         c.diags.extend(crate::unassigned::check(program, &c.types));
         c.diags.extend(crate::escape::check(program, &c.types));
+        c.diags
+            .extend(crate::unassigned::during_super(program, &c.types));
         let more = crate::throws::check(program, &mut c.types);
         c.diags.extend(more);
     }
@@ -1907,10 +1909,11 @@ impl<'p> Checker<'p> {
     /// Every field must be assigned on every path through a constructor (spec §6.1).
     fn definite_assignment(&mut self, f: &Function, this: LocalId, sid: StructId) {
         let def = self.program.struct_def(sid);
-        let unassigned = (0..def.fields.len() as u32).filter(|i| {
-            let fd = &def.fields[*i as usize];
-            !fd.preassigned && !fd.ty.is_error()
-        });
+        // (Its own fields: `super(…)` assigned the inherited ones. The initializers are part of the
+        // constructor here, in order.)
+        let inherited = (def.base).map_or(0, |b| self.program.struct_def(b).fields.len() as u32);
+        let unassigned =
+            (inherited..def.fields.len() as u32).filter(|i| !def.fields[*i as usize].ty.is_error());
         let id = self.stack.last().expect("inside a function").id;
         let found = crate::unassigned::constructor(
             self.program,
@@ -1932,9 +1935,22 @@ impl<'p> Checker<'p> {
                 .help("assign it on every path to here, or give it an initializer"),
             );
         }
+        if let Some((span, i)) = found.this {
+            let fd = &def.fields[i as usize];
+            self.diags.push(
+                Diagnostic::error(
+                    codes::UNASSIGNED_FIELD,
+                    "`this` is used before every field is assigned",
+                )
+                .primary(span, format!("`{}` may have no value here", fd.name))
+                .secondary(fd.span, "declared here")
+                .help("assign every field first, then call methods or pass `this` on"),
+            );
+        }
         for (span, missing) in found.exits {
             let mut names: Vec<&str> = missing
                 .iter()
+                .filter(|i| !def.fields[**i as usize].preassigned)
                 .map(|i| def.fields[*i as usize].name.as_str())
                 .collect();
             names.dedup();

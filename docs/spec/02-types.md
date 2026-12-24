@@ -97,7 +97,8 @@ function show(id: Id): string {
 ```
 A value of a literal type is one of its base type in arithmetic, `+` and `<`: with `n: 1 | 2`, `n + 3`
 is an `int`, and `n += 1` and `n++` are errors (the result needn't be `1` or `2`). `k as N` with a
-literal type `N` panics when `k` isn't one of its values.
+literal type `N` panics when `k` isn't one of its values. `xs as N[]` looks at every element (tuples
+and nullables too), and gives the same array, not a copy.
 
 An object doesn't know its type arguments, so a test for a generic class (`instanceof Box<int>`, a
 pattern) is an error unless they follow from the type tested: with `class Leaf<T> extends Tree<T>`, a
@@ -115,7 +116,8 @@ a `_` arm is required, since there are infinitely many types), `is` (`if (u is i
 variable is a `T` where `u is T` is true, as for a union member), or a checked `as` that
 panics when the value has another type. A class object is kept as itself, so `x: Animal` also
 matches a `Dog`, and a test for an interface matches the classes, structs and enums that
-implement it (`x: Named` matches a `User` that `implements Named`). `typeof u` names the type of the value it holds (`"i64[]"`, `"Dog"`, `"null"`; #367), as for a union, so `Array.isArray(u)` sees an array in it. Nothing else applies to an `unknown` (no members, operators or string form).
+implement it (`x: Named` matches a `User` that `implements Named`). An interface value keeps the type
+of what implements it: a `Shape` holding a `Circle` is a `Circle` as an `unknown` (decision 415). `typeof u` names the type of the value it holds (`"i64[]"`, `"Dog"`, `"null"`; #367), as for a union, so `Array.isArray(u)` sees an array in it. Nothing else applies to an `unknown` (no members, operators or string form).
 ```ts
 function describe(u: unknown): string {
   match (u) {

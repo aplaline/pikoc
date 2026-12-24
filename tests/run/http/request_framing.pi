@@ -1,0 +1,71 @@
+// Requests whose end or target could be read in two ways are refused with a 400, and what
+// follows them on the connection isn't taken for another request (request smuggling).
+// expect: plain: 200 | POST /a 5
+// expect: chunked: 200 | POST /a 5
+// expect: the same length twice: 200 | POST /a 5
+// expect: absolute target: 200 | GET /abs 0
+// expect: asterisk: 200 | OPTIONS /* 0
+// expect: length and chunked: 400
+// expect: another coding: 400
+// expect: unknown coding: 400
+// expect: two lengths: 400
+// expect: signed length: 400
+// expect: space before colon: 400
+// expect: folded line: 400
+// expect: bare LF: 400
+// expect: no version: 400
+// expect: target with @: 400
+// expect: host with @: 400
+// expect: host with a path: 400
+// expect: no chunk size: 200 | POST /a failed
+// expect: longer chunk: 200 | POST /a failed
+import { serve } from "std/http"
+import { connect } from "std/net"
+
+const server = await serve({ port: 0 }, async (req) => {
+  const u = new URL(req.url)
+  if (u.hostname != "x") return new Response(`wrong host ${u.hostname}`)
+  try {
+    return new Response(`${req.method} ${u.pathname} ${(await req.text()).length}`)
+  } catch (e) {
+    return new Response(`${req.method} ${u.pathname} failed`)
+  }
+})
+
+// Everything the server answers until it closes (each request says it wants that, or is refused).
+async function ask(name: string, request: string): Promise<void> throws Error {
+  const c = await connect(server.addr.port)
+  await c.writeText(request)
+  const text = await c.text()
+  c.close()
+  const answers: string[] = []
+  for (const part of text.split("HTTP/1.1 ").slice(1)) {
+    const status = part.slice(0, 3)
+    answers.push(if (status == "200") `200 | ${part.split("\r\n\r\n")[1]}` else status)
+  }
+  println(`${name}: ${answers.join(" THEN ")}`)
+}
+const post = "POST /a HTTP/1.1\r\nHost: x\r\nConnection: close\r\n"
+const chunks = "5\r\nhello\r\n0\r\n\r\n"
+const hidden = "GET /hidden HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"
+await ask("plain", `${post}Content-Length: 5\r\n\r\nhello`)
+await ask("chunked", `${post}Transfer-Encoding: chunked\r\n\r\n${chunks}`)
+await ask("the same length twice", `${post}Content-Length: 5\r\nContent-Length: 5\r\n\r\nhello`)
+await ask("absolute target", "GET http://x/abs HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+await ask("asterisk", "OPTIONS * HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+const post2 = "POST /a HTTP/1.1\r\nHost: x\r\n"
+await ask("length and chunked", `${post2}Content-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n${hidden}`)
+await ask("another coding", `${post2}Transfer-Encoding: gzip\r\n\r\n${hidden}`)
+await ask("unknown coding", `${post2}Transfer-Encoding: xchunked\r\n\r\n0\r\n\r\n${hidden}`)
+await ask("two lengths", `${post2}Content-Length: 5\r\nContent-Length: 6\r\n\r\nhello${hidden}`)
+await ask("signed length", `${post2}Content-Length: +5\r\n\r\nhello${hidden}`)
+await ask("space before colon", `${post2}Content-Length : 5\r\n\r\nhello${hidden}`)
+await ask("folded line", `${post2}X: a\r\n Content-Length: 5\r\n\r\n${hidden}`)
+await ask("bare LF", `${post2}X: a\nContent-Length: 5\r\n\r\nhello${hidden}`)
+await ask("no version", `GET /\r\nHost: x\r\n\r\n${hidden}`)
+await ask("target with @", `GET @evil.example/ HTTP/1.1\r\nHost: x\r\n\r\n${hidden}`)
+await ask("host with @", `GET / HTTP/1.1\r\nHost: x@evil.example\r\n\r\n${hidden}`)
+await ask("host with a path", `GET / HTTP/1.1\r\nHost: x/admin?\r\n\r\n${hidden}`)
+await ask("no chunk size", `${post2}Transfer-Encoding: chunked\r\n\r\n\r\n\r\n${hidden}`)
+await ask("longer chunk", `${post2}Transfer-Encoding: chunked\r\n\r\n3\r\nabcJUNK\r\n0\r\n\r\n${hidden}`)
+await server.shutdown()

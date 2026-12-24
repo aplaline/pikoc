@@ -187,16 +187,18 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
         const method = h.first.toUpperCase()
         head = method == "HEAD"
         const version = h.third
+        if (!__isToken(h.first) || (version != "HTTP/1.1" && version != "HTTP/1.0")) {
+          throw new TypeError("bad request line")
+        }
         const connection = h.headers.get("connection")
         keepAlive = version == "HTTP/1.1" &&
           (connection == null || connection.toLowerCase() != "close")
         const host = h.headers.get("host")
         const authority = if (host != null) host else `${server.addr.hostname}:${server.addr.port}`
         // The body streams to the handler as it arrives (#66).
-        const te = h.headers.get("transfer-encoding")
-        const cl = (h.headers.get("content-length") ?? "").trim()
-        const framed = (te != null && te.toLowerCase().includes("chunked")) ||
-          (cl.length > 0 && cl != "0")
+        const length = h.headers.get("content-length")
+        const framed = __isChunked(h.headers, true) ||
+          (length != null && __contentLength(length) > 0)
         let bodyDone = true
         let bodyClean = true
         let stream: ReadableStream<Uint8Array>? = null
@@ -210,7 +212,7 @@ async function __serveConn(server: HttpServer, conn: Conn): Promise<void> {
           // (A body a GET or HEAD can't have: read past it.)
           await r.body(h.headers, false);
         }
-        const url = `http://${authority}${h.second}`
+        const url = __requestUrl(h.second, authority)
         const given = stream
         const req = if (given != null) {
           new Request(url, { method, headers: h.headers, body: given })

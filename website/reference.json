@@ -1220,7 +1220,7 @@
               "code": "const b = new Blob([\"hello, \", Uint8Array.from([119, 111, 114, 108, 100])], type: \"text/plain\")\nprintln(b.size)           // 12\nprintln(b.type)           // text/plain\nprintln(await b.text())   // hello, world"
             }
           ],
-          "source": "core/fetch.pi:1724",
+          "source": "core/fetch.pi:1781",
           "members": [
             {
               "name": "type",
@@ -1228,7 +1228,7 @@
               "signature": "public readonly type: string",
               "doc": "<p>The media type it was given (<code>\"\"</code> for none), lower-cased.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1727",
+              "source": "core/fetch.pi:1784",
               "members": []
             },
             {
@@ -1242,7 +1242,7 @@
                   "code": "const b = new Blob([\"ab\", new Blob([\"c\"])])\nprintln(b.size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1736",
+              "source": "core/fetch.pi:1793",
               "members": []
             },
             {
@@ -1256,7 +1256,7 @@
                   "code": "println(new Blob([\"héllo\"]).size)   // 6"
                 }
               ],
-              "source": "core/fetch.pi:1748",
+              "source": "core/fetch.pi:1805",
               "members": []
             },
             {
@@ -1270,7 +1270,7 @@
                   "code": "println(await new Blob([\"hi\"]).text())   // hi"
                 }
               ],
-              "source": "core/fetch.pi:1758",
+              "source": "core/fetch.pi:1815",
               "members": []
             },
             {
@@ -1284,7 +1284,7 @@
                   "code": "const bytes = await new Blob([\"ab\"]).bytes()\nprintln(bytes.get(0))   // 97"
                 }
               ],
-              "source": "core/fetch.pi:1769",
+              "source": "core/fetch.pi:1826",
               "members": []
             },
             {
@@ -1298,7 +1298,7 @@
                   "code": "const buf = await new Blob([\"abc\"]).arrayBuffer()\nprintln(buf.byteLength)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1780",
+              "source": "core/fetch.pi:1837",
               "members": []
             },
             {
@@ -1312,7 +1312,7 @@
                   "code": "const b = new Blob([\"hello\"])\nprintln(await b.slice(1, 3).text())   // el\nprintln(await b.slice(-2).text())     // lo"
                 }
               ],
-              "source": "core/fetch.pi:1793",
+              "source": "core/fetch.pi:1850",
               "members": []
             },
             {
@@ -1326,7 +1326,7 @@
                   "code": "for await (const chunk of new Blob([\"abc\"]).stream()) {\n  println(chunk.length)   // 3\n}"
                 }
               ],
-              "source": "core/fetch.pi:1807",
+              "source": "core/fetch.pi:1864",
               "members": []
             }
           ]
@@ -1337,7 +1337,7 @@
           "signature": "type BlobPart = string | BufferSource | Blob",
           "doc": "<p>What a <code>Blob</code> is made of, as in browsers: text (UTF-8), binary data, or another blob.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1688",
+          "source": "core/fetch.pi:1745",
           "members": []
         },
         {
@@ -1369,7 +1369,7 @@
           "signature": "type BufferSource = ArrayBuffer | Uint8Array | Int32Array | Uint32Array | Float32Array | Float64Array | DataView",
           "doc": "<p>Binary data as Web APIs take it: an <code>ArrayBuffer</code>, or a view of one (a typed array or a\n<code>DataView</code>).</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1684",
+          "source": "core/fetch.pi:1741",
           "members": []
         },
         {
@@ -3824,7 +3824,7 @@
               "code": "const f = new File([\"hello\"], \"hello.txt\", { type: \"text/plain\" })\nprintln(`${f.name} ${f.size} ${f.type}`)   // hello.txt 5 text/plain"
             }
           ],
-          "source": "core/fetch.pi:1834",
+          "source": "core/fetch.pi:1891",
           "members": [
             {
               "name": "name",
@@ -3832,7 +3832,7 @@
               "signature": "public readonly name: string",
               "doc": "<p>The file's name.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1836",
+              "source": "core/fetch.pi:1893",
               "members": []
             },
             {
@@ -3841,7 +3841,7 @@
               "signature": "public readonly lastModified: int",
               "doc": "<p>When it was last modified, in milliseconds since the epoch.</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1838",
+              "source": "core/fetch.pi:1895",
               "members": []
             },
             {
@@ -3855,7 +3855,7 @@
                   "code": "println(new File([new Uint8Array(3)], \"data.bin\").size)   // 3"
                 }
               ],
-              "source": "core/fetch.pi:1846",
+              "source": "core/fetch.pi:1903",
               "members": []
             }
           ]
@@ -3871,7 +3871,7 @@
               "code": "const opts: FilePropertyBag = { type: \"text/plain\", lastModified: 0 }\nprintln(new File([\"hi\"], \"a.txt\", opts).lastModified)   // 0"
             }
           ],
-          "source": "core/fetch.pi:1819",
+          "source": "core/fetch.pi:1876",
           "members": [
             {
               "name": "type",
@@ -3879,7 +3879,7 @@
               "signature": "type?: string",
               "doc": "<p>The media type (empty unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1821",
+              "source": "core/fetch.pi:1878",
               "members": []
             },
             {
@@ -3888,7 +3888,7 @@
               "signature": "lastModified?: int",
               "doc": "<p>When it was last modified (now unless given).</p>\n",
               "examples": [],
-              "source": "core/fetch.pi:1823",
+              "source": "core/fetch.pi:1880",
               "members": []
             }
           ]
@@ -4255,7 +4255,7 @@
               "code": "const form = new FormData()\nform.append(\"tag\", \"a\")\nform.append(\"tag\", \"b\")\nform.set(\"name\", \"ann\")\nprintln(form.getAll(\"tag\").length)   // 2\nprintln(form.get(\"name\"))            // ann"
             }
           ],
-          "source": "core/fetch.pi:1868",
+          "source": "core/fetch.pi:1925",
           "members": [
             {
               "name": "constructor",
@@ -4268,7 +4268,7 @@
                   "code": "println(new FormData().has(\"x\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:1878",
+              "source": "core/fetch.pi:1935",
               "members": []
             },
             {
@@ -4282,7 +4282,7 @@
                   "code": "const form = new FormData()\nform.append(\"q\", \"pikoc\")\nmatch (form.get(\"q\")) {\n  s: string => println(s)   // pikoc\n  _ => println(\"no q\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1891",
+              "source": "core/fetch.pi:1948",
               "members": []
             },
             {
@@ -4296,7 +4296,7 @@
                   "code": "const form = new FormData()\nform.append(\"doc\", new Blob([\"x\"]), \"x.txt\")\nmatch (form.get(\"doc\")) {\n  f: File => println(f.name)   // x.txt\n  _ => println(\"not a file\")\n}"
                 }
               ],
-              "source": "core/fetch.pi:1906",
+              "source": "core/fetch.pi:1963",
               "members": []
             },
             {
@@ -4310,7 +4310,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"a\", \"2\")\nform.set(\"a\", \"3\")\nprintln(form.getAll(\"a\").length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:1920",
+              "source": "core/fetch.pi:1977",
               "members": []
             },
             {
@@ -4324,7 +4324,7 @@
                   "code": "const form = new FormData()\nform.set(\"f\", new Blob([\"y\"]), \"y.txt\")\nprintln(form.has(\"f\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:1932",
+              "source": "core/fetch.pi:1989",
               "members": []
             },
             {
@@ -4338,7 +4338,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.delete(\"a\")\nprintln(form.has(\"a\"))   // false"
                 }
               ],
-              "source": "core/fetch.pi:1963",
+              "source": "core/fetch.pi:2020",
               "members": []
             },
             {
@@ -4352,7 +4352,7 @@
                   "code": "const form = new FormData()\nprintln(form.get(\"missing\"))   // null"
                 }
               ],
-              "source": "core/fetch.pi:1974",
+              "source": "core/fetch.pi:2031",
               "members": []
             },
             {
@@ -4366,7 +4366,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nform.append(\"x\", \"2\")\nprintln(form.getAll(\"x\").length)   // 2"
                 }
               ],
-              "source": "core/fetch.pi:1990",
+              "source": "core/fetch.pi:2047",
               "members": []
             },
             {
@@ -4380,7 +4380,7 @@
                   "code": "const form = new FormData()\nform.append(\"x\", \"1\")\nprintln(form.has(\"x\"))   // true"
                 }
               ],
-              "source": "core/fetch.pi:2004",
+              "source": "core/fetch.pi:2061",
               "members": []
             },
             {
@@ -4394,7 +4394,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nform.append(\"b\", \"2\")\nprintln(form.keys().toArray().join(\",\"))   // a,b"
                 }
               ],
-              "source": "core/fetch.pi:2017",
+              "source": "core/fetch.pi:2074",
               "members": []
             },
             {
@@ -4408,7 +4408,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.values().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2029",
+              "source": "core/fetch.pi:2086",
               "members": []
             },
             {
@@ -4422,7 +4422,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nprintln(form.entries().toArray().length)   // 1"
                 }
               ],
-              "source": "core/fetch.pi:2041",
+              "source": "core/fetch.pi:2098",
               "members": []
             },
             {
@@ -4436,7 +4436,7 @@
                   "code": "const form = new FormData()\nform.append(\"a\", \"1\")\nfor (const [name, value] of form) println(name)   // a"
                 }
               ],
-              "source": "core/fetch.pi:2053",
+              "source": "core/fetch.pi:2110",
               "members": []
             }
           ]
@@ -4447,7 +4447,7 @@
           "signature": "type FormDataEntryValue = string | File",
           "doc": "<p>A form field's value: text, or a file.</p>\n",
           "examples": [],
-          "source": "core/fetch.pi:1854",
+          "source": "core/fetch.pi:1911",
           "members": []
         },
         {
@@ -13668,7 +13668,7 @@
               "code": "import { serve } from \"std/http\"\n\nasync function handle(req: Request): Promise<Response> throws Error {\n  new Response(`you asked for ${new URL(req.url).pathname}`)\n}\n\nconst server = await serve({ port: 0 }, handle)\nconst res = await fetch(`http://127.0.0.1:${server.addr.port}/hello`)\nprintln(res.status)         // 200\nprintln(await res.text())   // you asked for /hello\nawait server.shutdown()"
             }
           ],
-          "source": "core/fetch.pi:1572",
+          "source": "core/fetch.pi:1629",
           "members": []
         },
         {
@@ -20020,7 +20020,7 @@
               "code": "import { serve } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const url = new URL(req.url)\n  if (url.pathname == \"/hello\") {\n    return new Response(`hello, ${url.searchParams.get(\"name\") ?? \"world\"}`)\n  }\n  return new Response(\"not found\", { status: 404 })\n})\nconst base = `http://127.0.0.1:${server.addr.port}`\nprintln(await (await fetch(`${base}/hello?name=pikoc`)).text())   // hello, pikoc\nprintln((await fetch(`${base}/nope`)).status)                    // 404\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:315",
+          "source": "http.pi:317",
           "members": []
         },
         {
@@ -20034,7 +20034,7 @@
               "code": "import { serve, upgradeWebSocket } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const up = upgradeWebSocket(req)\n  up.socket.onmessage = (e) => up.socket.send(e.data)   // echo\n  return up.response\n})\nconst done = Promise.withResolvers<bool, Error>()\nconst ws = new WebSocket(`ws://127.0.0.1:${server.addr.port}/`)\nws.onopen = (e) => ws.send(\"hello\")\nws.onmessage = (e) => {\n  println(`echo: ${e.data}`)   // echo: hello\n  ws.close()\n}\nws.onclose = (e) => done.resolve(true)\nawait done.promise\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:360",
+          "source": "http.pi:362",
           "members": [
             {
               "name": "socket",
@@ -20042,7 +20042,7 @@
               "signature": "socket: WebSocket",
               "doc": "<p>The server's end of the connection, usable once <code>response</code> has been sent.</p>\n",
               "examples": [],
-              "source": "http.pi:362",
+              "source": "http.pi:364",
               "members": []
             },
             {
@@ -20051,7 +20051,7 @@
               "signature": "response: Response",
               "doc": "<p>The <code>101 Switching Protocols</code> response to return from the handler.</p>\n",
               "examples": [],
-              "source": "http.pi:364",
+              "source": "http.pi:366",
               "members": []
             }
           ]
@@ -20067,7 +20067,7 @@
               "code": "import { serve, upgradeWebSocket } from \"std/http\"\n\nconst server = await serve({ port: 0 }, async (req) => {\n  const up = try? upgradeWebSocket(req)   // throws a TypeError for a plain request\n  if (up == null) {\n    return new Response(\"WebSocket only\", { status: 400 })\n  }\n  const socket = up.socket\n  socket.onmessage = (e) => socket.send(`got ${e.data}`)\n  return up.response\n})\nconst res = await fetch(`http://127.0.0.1:${server.addr.port}/`)\nprintln(`${res.status} ${await res.text()}`)   // 400 WebSocket only\nconst done = Promise.withResolvers<bool, Error>()\nconst ws = new WebSocket(`ws://127.0.0.1:${server.addr.port}/`)\nws.onopen = (e) => ws.send(\"hi\")\nws.onmessage = (e) => {\n  println(e.data)   // got hi\n  ws.close()\n}\nws.onclose = (e) => done.resolve(true)\nawait done.promise\nawait server.shutdown()"
             }
           ],
-          "source": "http.pi:397",
+          "source": "http.pi:399",
           "members": []
         }
       ]

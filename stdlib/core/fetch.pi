@@ -750,7 +750,9 @@ function __wireNumber(t: string): int {
 /// The size in a chunk's first line (`1a;name=value`).
 function __chunkSize(line: string): int throws TypeError {
   const semi = line.indexOf(";")
-  const digits = (if (semi >= 0) line.slice(0, semi) else line).trim()
+  // (Space is allowed before an extension only. No digits at all is no size, not 0.)
+  const digits = (if (semi >= 0) line.slice(0, semi) else line).trimEnd()
+  if (digits.length == 0) throw new TypeError(`bad chunk size: ${line}`)
   let size = 0
   for (const c of digits) {
     const v = __hexValue(c)
@@ -762,12 +764,54 @@ function __chunkSize(line: string): int throws TypeError {
   return size
 }
 
-/// The number in a `content-length` header.
+/// The number in a `content-length` header (sent more than once, all must agree).
 function __contentLength(value: string): int throws TypeError {
-  const t = value.trim()
-  const n = if (t.length == 0) 0 else __wireNumber(t)
-  if (n < 0) throw new TypeError(`bad content-length: ${value}`)
+  let n = -1
+  for (const part of value.split(",")) {
+    const v = __wireNumber(part.trim())
+    if (v < 0 || (n >= 0 && v != n)) throw new TypeError(`bad content-length: ${value}`)
+    n = v
+  }
   return n
+}
+
+/// Whether the body `headers` describe is chunked. A server and a proxy in front of it must see
+/// the same end of a message, or one request hides another (request smuggling): a `request`
+/// whose framing could be read in two ways is refused (RFC 9112 §6.1, §6.3).
+function __isChunked(headers: Headers, request: bool): bool throws TypeError {
+  const te = headers.get("transfer-encoding")
+  if (te == null) return false
+  const codings = te.toLowerCase().split(",").map((s) => s.trim())
+  if (request &&
+      (codings.length != 1 || codings[0] != "chunked" || headers.has("content-length"))) {
+    throw new TypeError(`bad transfer-encoding: ${te}`)
+  }
+  return codings[codings.length - 1] == "chunked"
+}
+
+/// Whether `s` is a token (RFC 9110 §5.6.2), as methods and header names are.
+function __isToken(s: string): bool {
+  for (const c of s) {
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+        "!#$%&'*+-.^_`|~".includes(`${c}`))) return false
+  }
+  return s.length > 0
+}
+
+/// The URL a request is for, from its target and `Host`: neither may put another host, or
+/// anything but a host, in the other's place (`GET @evil.example/`).
+function __requestUrl(target: string, host: string): string throws TypeError {
+  for (const c of host) {
+    if (c <= ' ' || c == '/' || c == '?' || c == '#' || c == '@' || c == '\\' || c == ',') {
+      throw new TypeError(`bad host: ${host}`)
+    }
+  }
+  if (target.startsWith("/")) return `http://${host}${target}`
+  // (`OPTIONS *`: about the server, not a path of it.)
+  if (target == "*") return `http://${host}/*`
+  // The absolute form, as sent to a proxy, says the host itself.
+  if (target.toLowerCase().startsWith("http://")) return target
+  throw new TypeError(`bad request target: ${target}`)
 }
 
 /// Reads HTTP messages from a connection: the head up to the blank line, then bodies.
@@ -869,6 +913,14 @@ class __HttpReader {
     return ""
   }
 
+  /// The line end after a chunk: anything else there means its size was wrong.
+  async chunkEnd(): Promise<void> throws Error {
+    const end = await this.exact(2)
+    if (end[0] != 13 || end[1] != 10) {
+      throw new TypeError("a chunk is longer than its size")
+    }
+  }
+
   /// The next `n` bytes.
   public async exact(n: int): Promise<Uint8Array> throws Error {
     while (this.buf.length - this.pos < n) {
@@ -904,10 +956,9 @@ class __HttpReader {
   ): ReadableStream<Uint8Array> throws TypeError {
     const st = new __BodyState(onEnd)
     st.max = max
-    const te = headers.get("transfer-encoding")
-    if (te != null && te.toLowerCase().includes("chunked")) {
+    if (__isChunked(headers, !untilEnd)) {
       st.chunked = true
-    } else {
+    } else if (!headers.has("transfer-encoding")) {
       const cl = headers.get("content-length")
       if (cl != null) {
         st.remaining = __contentLength(cl)
@@ -943,7 +994,7 @@ class __HttpReader {
         const max = st.max
         if (max != null && st.total > max) __tooLarge(max)
         const piece = await this.exact(size)
-        await this.line()
+        await this.chunkEnd()
         // (Cancelled while reading: the stream is gone.)
         if (st.finished) return
         c.enqueue(piece)
@@ -989,8 +1040,7 @@ class __HttpReader {
     untilEnd: bool,
     max: int? = null
   ): Promise<Uint8Array> throws Error {
-    const te = headers.get("transfer-encoding")
-    if (te != null && te.toLowerCase().includes("chunked")) {
+    if (__isChunked(headers, !untilEnd)) {
       const parts: Uint8Array[] = []
       let total = 0
       while (true) {
@@ -1003,7 +1053,7 @@ class __HttpReader {
         total += size
         if (max != null && total > max) __tooLarge(max)
         parts.push(await this.exact(size))
-        await this.line()
+        await this.chunkEnd()
       }
       return __concatBytes(parts)
     }
@@ -1070,6 +1120,12 @@ struct __HttpHead {
 /// `GET /path HTTP/1.1` (or `HTTP/1.1 200 OK`) and `Name: value` lines.
 function __parseHead(text: string): __HttpHead throws TypeError {
   const lines = text.split("\r\n")
+  for (const line of lines) {
+    // (A line end by itself, which some servers take for one.)
+    if (line.includes("\n") || line.includes("\r") || line.includes("\u{0}")) {
+      throw new TypeError("bad character in an HTTP head")
+    }
+  }
   const start = lines[0]
   const a = start.indexOf(" ")
   if (a < 0) {
@@ -1083,10 +1139,11 @@ function __parseHead(text: string): __HttpHead throws TypeError {
   for (let i = 1; i < lines.length; i++) {
     const line = lines[i]
     const colon = line.indexOf(":")
-    if (colon <= 0) {
+    // (Also refused: space before the colon, and a line that continues the one before.)
+    if (colon <= 0 || !__isToken(line.slice(0, colon))) {
       throw new TypeError(`bad HTTP header line: ${line}`)
     }
-    headers.append(line.slice(0, colon).trim(), line.slice(colon + 1))
+    headers.append(line.slice(0, colon), line.slice(colon + 1))
   }
   const head: __HttpHead = { first: start.slice(0, a), second, third, headers }
   return head

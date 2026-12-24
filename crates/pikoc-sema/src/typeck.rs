@@ -1259,8 +1259,46 @@ impl<'p> Checker<'p> {
         }
     }
 
-    /// The facts of an already checked condition.
+    /// The facts of an already checked condition. (None about reactive variables: each read of one
+    /// can give something else.)
     fn facts(&self, cond: &Expr) -> Facts {
+        let mut f = self.all_facts(cond);
+        for known in [&mut f.when_true, &mut f.when_false] {
+            known.retain(|(v, _)| !self.is_cell(*v, cond.span));
+        }
+        f
+    }
+
+    /// Whether `v` holds a reactive cell, which naming `v` reads.
+    fn is_cell(&self, v: Var, at: Span) -> bool {
+        let t = match v {
+            Var::Local(l) => {
+                let f = self.stack.last().expect("inside a function").id;
+                &self.types.locals[f.0 as usize][l.0 as usize]
+            }
+            Var::Global(g) => &self.types.globals[g.0 as usize],
+        };
+        self.reactive_arg(t, at).is_some()
+    }
+
+    /// What to do about using `.name` of an `object` that may be null (or another member of its
+    /// union).
+    fn check_first(&self, object: &Expr, t: &Ty, name: &str) -> Option<String> {
+        if let ExprKind::Var(v) = object.kind
+            && matches!(t, Ty::Nullable(_) | Ty::Union(..) | Ty::Enum(..))
+            && self.is_cell(v, object.span)
+        {
+            let n = &self.var_binding(v).name;
+            return Some(format!(
+                "`{n}` is reactive, so each use reads it again: check a copy (`const value = {n}`) and use that"
+            ));
+        }
+        matches!(t, Ty::Nullable(_)).then(|| {
+            format!("the value may be null: use `?.{name}`, or check it with `!= null` first")
+        })
+    }
+
+    fn all_facts(&self, cond: &Expr) -> Facts {
         match &cond.kind {
             ExprKind::Unary(UnOp::Not, inner) => {
                 let f = self.facts(inner);
@@ -2883,7 +2921,12 @@ impl<'p> Checker<'p> {
                                 format!("`{ot}` has no member `{name}` in every case"),
                             )
                             .primary(*name_span, "check the discriminant first")
-                            .help("narrow it, e.g. `if (e.kind == \"click\") e.x`"),
+                            .help(match object.kind {
+                                ExprKind::Var(v) if self.is_cell(v, object.span) => self
+                                    .check_first(object, &ot, name)
+                                    .expect("help for a cell"),
+                                _ => "narrow it, e.g. `if (e.kind == \"click\") e.x`".into(),
+                            }),
                         );
                         Ty::Error
                     }
@@ -2893,10 +2936,8 @@ impl<'p> Checker<'p> {
                             format!("`{ot}` has no member `{name}`"),
                         )
                         .primary(*name_span, "unknown member");
-                        if let Ty::Nullable(_) = ot {
-                            d = d.help(format!(
-                                "the value may be null: use `?.{name}`, or check it with `!= null` first"
-                            ));
+                        if let Some(help) = self.check_first(object, &ot, name) {
+                            d = d.help(help);
                         }
                         self.diags.push(d);
                         Ty::Error
@@ -7776,13 +7817,15 @@ impl<'p> Checker<'p> {
                     self.infer(a);
                 }
                 if !t.is_error() {
-                    self.diags.push(
-                        Diagnostic::error(
-                            codes::UNKNOWN_MEMBER,
-                            format!("`{t}` has no method `{name}`"),
-                        )
-                        .primary(*name_span, "unknown member"),
-                    );
+                    let mut d = Diagnostic::error(
+                        codes::UNKNOWN_MEMBER,
+                        format!("`{t}` has no method `{name}`"),
+                    )
+                    .primary(*name_span, "unknown member");
+                    if let Some(help) = self.check_first(object, &t, name) {
+                        d = d.help(help);
+                    }
+                    self.diags.push(d);
                 }
                 Ty::Error
             }

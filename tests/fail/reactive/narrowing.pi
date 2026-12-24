@@ -1,0 +1,23 @@
+// error: E0309
+// error: E0309
+// error: E0309
+// error: E0309
+// A check of a reactive variable says nothing about its next read. (The cell itself was taken for
+// the value: a crash.)
+class User { constructor(public name: string) {} }
+reactive user: User? = new User("Ada")
+if (user != null) {
+  println(user.name)
+}
+reactive id: int | string = "abc"
+if (typeof id == "string") {
+  println(id.toUpperCase())
+}
+type Event = { kind: "key", code: int } | { kind: "quit" }
+reactive event: Event = { kind: "key", code: 3 }
+if (event.kind == "key") println(event.code)
+function named(c: Reactive<User?>): string {
+  if (c == null) return ""
+  return c.name
+}
+println(named(user))

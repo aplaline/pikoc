@@ -64,6 +64,9 @@ println(d)                 // 4
 const snapshot = n         // no expected type: the value (int), not the cell
 const alias: Reactive<int> = n                       // the same cell
 ```
+- Each read can give something else, so a check says nothing about later reads: `if (user != null)
+  user.name` is an error for a reactive `user`. Check a copy: `const u = user`, then `if (u != null)
+  u.name`.
 - Any other expression of type `Reactive<T>` (a call of `computed`, or of a function returning
   `Reactive<T>`) gives the cell; where a `T` is expected, it's read.
 - For now, `Reactive<T>` is allowed only as the type of a reactive binding (`const`, parameter,

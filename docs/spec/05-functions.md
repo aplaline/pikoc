@@ -118,6 +118,23 @@ println(count)   // 2
 Arrow functions capture `this` lexically. Plain `function` expressions inside methods can't use
 `this`.
 
+In a **struct**'s method, `this` refers to the struct the method was called on (§2.7), so a function
+that uses it (or a member) must not outlive the call (E0361, decision 414). Calling it is fine, and so
+is passing it to a function that only calls it, such as `map`, `filter` or one of the program's own;
+the compiler follows it there. Returning it, storing it, or passing it to code that may keep it
+(`setTimeout`, `effect`, an interface's method) is refused. A copy can be kept:
+```ts
+struct Counter {
+  n: int
+  add(xs: int[]): int[] { xs.map((x) => x + this.n) }   // only called during `add`
+  reader(): () => int {
+    const self = this                                   // a copy
+    () => self.n
+  }
+}
+```
+Async methods and generators have their own copy of the struct from the start.
+
 ## 5.5.1 Async lambdas
 `async (params) => body` is a lambda returning a promise, as an `async function` does (decision
 338). Its `Promise<T>` result type is written (`async (x: int): Promise<int> throws E => …`) or

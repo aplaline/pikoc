@@ -1,0 +1,37 @@
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// error: E0361
+// Functions using a struct's `this` that are kept after the method: returned, stored, or passed to
+// something that keeps them.
+class Holder { public f: (() => int)? = null
+  public keep(f: () => int): void { this.f = f }
+  public virtual run(f: () => int): int { f() }
+}
+class Loud extends Holder { public override run(f: () => int): int { this.f = f; f() } }
+function same(f: () => int): () => int { f }
+let g: (() => int)? = null
+struct P { x: int; y: int
+  ret(): () => int { () => this.x }
+  implicit(): () => int { () => x }
+  local(): () => int { const f = () => this.x; f }
+  global(): void { g = () => this.x }
+  arr(): (() => int)[] { [() => this.x] }
+  nested(): () => () => int { () => () => 1 + this.x }
+  viaMap(): (() => int)[] { [1, 2].map(n => () => n + this.x) }
+  passed(h: Holder): void { h.keep(() => this.x) }
+  virt(h: Holder): int { h.run(() => this.x) }
+  through(): () => int { same(() => this.x) }
+  timer(): void { setTimeout(() => println(this.x), 1) }
+  asyncArrow(): () => Promise<int> { async (): Promise<int> => this.x }
+}
+println(P { x: 1, y: 2 }.ret()())

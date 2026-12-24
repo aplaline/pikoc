@@ -1,6 +1,7 @@
 //! Name resolution, type checking and typed HIR for pikoc.
 
 pub mod early;
+pub mod escape;
 pub mod exhaust;
 pub mod expansive;
 pub mod format;

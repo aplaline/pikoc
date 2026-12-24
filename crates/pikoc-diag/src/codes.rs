@@ -217,6 +217,7 @@ codes! {
     GENERIC_VIRTUAL = 358: "a generic method that's virtual, abstract, an override or an interface method",
     UNASSIGNED_VARIABLE = 359: "variable used before it's assigned",
     ENDLESS_GENERIC = 360: "generic type or function that needs endlessly many versions",
+    THIS_ESCAPES = 361: "function using a struct's `this` that can outlive the struct",
     // Internal
     NOT_IMPLEMENTED = 900: "feature not implemented yet",
 }

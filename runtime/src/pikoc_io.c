@@ -2112,7 +2112,8 @@ static void spawn_child(Job *j, int64_t argc, int64_t envc, int64_t modes, const
                 cand[dlen] = '/';
                 memcpy(cand + dlen + 1, prog, plen + 1);
             }
-            if (access(cand, X_OK) == 0) {
+            struct stat st; /* (a directory can be "executable" too) */
+            if (stat(cand, &st) == 0 && S_ISREG(st.st_mode) && access(cand, X_OK) == 0) {
                 found = cand;
                 break;
             }

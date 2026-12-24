@@ -90,6 +90,14 @@ impl<'a> Lexer<'a> {
             | TokenKind::Template(_)
             | TokenKind::TemplateTail { .. }
             | TokenKind::Regex { .. } => true,
+            // (`a.default / 2`: a member, whatever its name.)
+            TokenKind::Kw(_)
+                if self.tokens.last().is_some_and(|t| {
+                    matches!(t.kind, TokenKind::Punct(Punct::Dot | Punct::QDot))
+                }) =>
+            {
+                true
+            }
             // (After `operator`, `/` is the operator being declared, not a regex.)
             TokenKind::Kw(k) => matches!(
                 k,
